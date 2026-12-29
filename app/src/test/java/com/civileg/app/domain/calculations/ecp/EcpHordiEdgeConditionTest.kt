@@ -29,15 +29,15 @@ class EcpHordiEdgeConditionTest {
 
     private fun design(edge: EdgeCondition) = ECPAdvancedSlab().designSlab(
         hordi(edge), fcu = 30.0, fy = 420.0, deadLoad = 3.0, liveLoad = 3.0,
-        loadCombination = LoadCombination.DEAD_LIVE
+        inventory = null, loadCombination = LoadCombination.DEAD_LIVE
     )
 
     @Test fun aSimplySupportedHordiDesignsTheSameNumberAsBeforeTheWire() {
         // The wire adds a require that cannot fire for a non-fixed edge and a note; the moment expression and every
         // input to it are untouched, so the required steel is the number the page printed before this patch.
         val r = design(EdgeCondition.SIMPLY_SUPPORTED)
-        val as = r.flexureResult.requiredReinforcement
-        assertTrue("A simply supported hordi still produces a steel area: $as mm2", as > 0.0)
+        val steel = r.flexureResult.requiredReinforcement
+        assertTrue("A simply supported hordi still produces a steel area: $steel mm2", steel > 0.0)
         assertTrue("The note says the condition was read and that it is the one the span moment is formed for.",
             r.flexureResult.codeNotes.any { it.contains("simply supported on all four edges") })
     }
