@@ -21,6 +21,7 @@ import com.civileg.app.domain.plan2d.PlanState
 import com.civileg.app.utils.PageDumpRows
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.*
@@ -2389,6 +2390,25 @@ class PageArtifactTest {
          * later tap depends on.
          */
         val tapsRes: List<Int> = emptyList(),
+    /**
+     * Switches set before the design tap, each by the string resource of its own label and the state it must end in.
+     *
+     * A switch is not a selection: `Modifier.toggleable` puts [ToggleableState] on the node, not
+     * `SemanticsProperties.Selected`, so [tapsRes]' `isSelected()` read-back is false on one by construction. That is
+     * not a defect in the page - it is the wrong instrument for a toggle - and it is why this field exists rather than
+     * the page being changed to make a switch look like a chip.
+     *
+     * [SampleKit.setChecked] does the work: it resolves the toggleable node that belongs to the label, reads the state
+     * and clicks only when it differs, so a switch already in the wanted state is not toggled off and back. It throws
+     * when no toggleable node can be found, which is the behaviour a case needs: a run that carries on with the switch
+     * unflipped designs a member whose governing chapter was never declared and photographs a green page that proves
+     * nothing. The throw stops the case inside its own "page <id>" step, so the run reports the page as never measured
+     * instead of as a page defect.
+     *
+     * After it returns, the state is read back here and a switch that did not take is a failure that names the label,
+     * the state it should be in and the state it is in - the tap is not the evidence.
+     */
+        val preDesignSwitches: List<Pair<Int, Boolean>> = emptyList(),
         /** Dropdowns to set before the design tap. See [Select]. */
         val selects: List<Select> = emptyList(),
         /**
@@ -2723,7 +2743,9 @@ class PageArtifactTest {
             calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             resultTag = "column_export_pdf",
             tagged = listOf(
-                "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
+                // 250 x 250, not the 300 the case opened on: a column below 18.7.2.1(a)'s 300 mm minimum is the
+                // input the chapter-18 refusal exists for, and this page has never been driven at one.
+                "width" to "250", "depth" to "250", "height" to "3.0", "deadLoad" to "350",
                 "liveLoad" to "350", "fcu" to "30", "fy" to "420"
             ),
             changeTag = "deadLoad", changeFrom = "350", changeTo = "450",
@@ -2737,6 +2759,12 @@ class PageArtifactTest {
             // of something the page happens to open on. Tapped before the slenderness chips, because choosing a code
             // can reset them.
             tapsRes = listOf(com.civileg.app.R.string.column_code_sbc),
+            // The seismic-confinement switch, which is the page's own declaration that the member belongs to a seismic
+            // frame. Chapter 18 does not govern a member that was never declared one, so without this the 250 mm column
+            // gets the "Chapter 18 not applicable" row and designs on: the case would be green and would have exercised
+            // nothing. It is a switch, not a chip, so it goes through preDesignSwitches - a toggleable node carries no
+            // `selected` state for tapsRes to read - and the harness reads the state back rather than trusting the tap.
+            preDesignSwitches = listOf(com.civileg.app.R.string.column_seismic_confinement_title to true),
             // The results section's header, printed inside the result branch with no condition in front of it.
             // It proves the page reached its results for this design; the per-check reasons the row asks for are
             // separate sentences and need a fixture that makes a check not run.
@@ -3414,6 +3442,21 @@ class PageArtifactTest {
             if (!k.exists(k.L(t, substring = true) and isSelected())) {
                 k.failures += "SELECTION: '" + t + "' is not selected after the tap on " + id +
                     " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+            }
+        }
+        for ((res, on) in s.preDesignSwitches) {
+            // setChecked reads the state and clicks only when it differs; it throws when the label has no toggleable
+            // node, so the case stops here rather than designing on a page whose switch never moved.
+            k.setChecked(k.RId(res), on)
+            val want = if (on) ToggleableState.On else ToggleableState.Off
+            val state = runCatching {
+                rule.onAllNodes(k.RId(res)).fetchSemanticsNodes()
+                    .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.ToggleableState) }
+            }.getOrNull()
+            if (state != want) {
+                k.failures += "PRE-DESIGN SWITCH: the switch for " + res + " should be " + want + " before the design " +
+                    "tap on " + id + ", and it reads " + state + " - either the toggle did not take or the control " +
+                    "carries no toggleable state, and the page would design with whatever it defaulted to"
             }
         }
         for (tag in s.preDesignTags) {
