@@ -503,11 +503,16 @@ fun ColumnScreen(
                             }
                             uiState.result?.let { result ->
                                 val row = result.coverRow
-                                if (row != null) {
+                                val coverMm = result.coverMm
+                                // Row and number are written together: the column result sets coverMm,
+                                // coverTable and coverRow from one cover read (CalculatorEngine:2827-2834),
+                                // so a row with no number is a record saved before those fields existed.
+                                // It prints nothing rather than "0 mm": no table gives a zero cover.
+                                if (row != null && coverMm != null) {
                                     Spacer(Modifier.height(6.dp))
                                     AppText(
                                         stringResource(R.string.column_cover_answer) + " " +
-                                            "${(result.coverMm ?: 0.0).toInt()} mm - ${result.coverTable}: $row",
+                                            "${coverMm.toInt()} mm - ${result.coverTable}: $row",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold
                                     )
