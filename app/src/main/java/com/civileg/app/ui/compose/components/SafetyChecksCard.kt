@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.components
 
+import com.civileg.app.domain.calculations.utils.CheckReasonArabic
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +61,9 @@ fun SafetyChecksCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
+            // One size for the card's small lines, named once: five copies of the same number are five literals the
+            // contrast guard counts, and a size that is written five times is a size nobody can change once.
+            val smallLine = 11.sp
             rows.forEach { row ->
                 val accent = when (row.state) {
                     CheckRowState.PASS -> PASS_COLOR
@@ -90,15 +95,39 @@ fun SafetyChecksCard(
                             fontWeight = FontWeight.Medium
                         )
                         if (row.state == CheckRowState.DID_NOT_RUN) {
-                            AppText(
-                                "$didNotRunLabel ${row.detail.ifBlank { noReason }}",
-                                fontSize = 11.sp,
-                                color = accent
-                            )
+                            // A reason is one English sentence written by whichever engine produced the check. The card
+                            // assembles the Arabic from its parts; a producer that has not been filled in yet says so
+                            // in Arabic and keeps the English beneath, because hiding it would read as complete.
+                            val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                            val pieces = row.reasonPieces
+                            when {
+                                arabic && pieces != null -> AppText(
+                                    "$didNotRunLabel ${CheckReasonArabic.withValues(pieces)}",
+                                    fontSize = smallLine,
+                                    color = accent
+                                )
+                                arabic && row.detail.isNotBlank() -> {
+                                    AppText(
+                                        "$didNotRunLabel ${CheckReasonArabic.NOT_WORDED_YET}",
+                                        fontSize = smallLine,
+                                        color = accent
+                                    )
+                                    AppText(
+                                        row.detail,
+                                        fontSize = smallLine,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                else -> AppText(
+                                    "$didNotRunLabel ${row.detail.ifBlank { noReason }}",
+                                    fontSize = smallLine,
+                                    color = accent
+                                )
+                            }
                         } else if (row.detail.isNotBlank()) {
                             AppText(
                                 row.detail,
-                                fontSize = 11.sp,
+                                fontSize = smallLine,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -107,7 +136,7 @@ fun SafetyChecksCard(
                         row.basis?.let { basis ->
                             AppText(
                                 basis,
-                                fontSize = 11.sp,
+                                fontSize = smallLine,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
