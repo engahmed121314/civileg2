@@ -82,8 +82,16 @@ class HordiNoNotAssessedTest {
                     assertFalse("$code: an unspecified support must not run the deflection check", res.serviceabilityAssessed)
                 }
                 if (loading == ordinary && support == SlabSupportCondition.SIMPLY_SUPPORTED) {
-                    // Counted from the engines, never executed: a declared simply-supported, ordinary case runs the check.
-                    assertTrue("$code: a declared simply-supported ordinary case must run the deflection check", res.serviceabilityAssessed)
+                    // Counted from the engines, never executed: a declared simply-supported, ordinary case gets a row.
+                    // It used to be "runs the deflection check", asserted through serviceabilityAssessed. What runs
+                    // for a joist is the 9.8 geometry - the deflection itself is not assessed, because 9.8 gives a
+                    // joist no table and 24.2.1 and 24.2.2 require a calculation this page does not make - so the row
+                    // that must appear is the geometry verdict.
+                    assertTrue(
+                        "$code: a declared simply-supported ordinary case must state the 9.8 geometry it checked. " +
+                            "notes: ${res.codeNotes}",
+                        (res.codeNotes + res.warnings).any { it.contains("9.8.1.2") }
+                    )
                 }
                 warningsSeen += res.warnings.size
                 res.warnings.forEach { warning ->
