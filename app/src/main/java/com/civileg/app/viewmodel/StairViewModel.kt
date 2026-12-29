@@ -483,8 +483,7 @@ class StairViewModel @Inject constructor(
                     }
                     val steelWeightBasis = when {
                         stairScheduledKg > 0.0 -> com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE
-                        netSteelKg > 0.0 -> "PRELIMINARY: the net flight bars only. Anchorage, bends, laps, top steel " +
-                            "and landing steel are not in it, and no fabrication schedule was issued for this flight"
+                        netSteelKg > 0.0 -> com.civileg.app.domain.calculations.base.StairSteelBasis.NET_NOTE
                         else -> "no steel quantity was formed, so none is printed"
                     }
                     val resultsMap = mapOf(

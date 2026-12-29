@@ -749,7 +749,11 @@ fun StairScreen(
                                 stringResource(if (stairScheduledKg > 0.0) R.string.st_sched_steel else R.string.st_net_steel),
                                 "${"%.1f".format(if (stairScheduledKg > 0.0) stairScheduledKg else res.steelWeight)} kg"
                             )
+                            // Whichever number the row above printed, the basis travels with it. The net fallback is a
+                            // partial quantity - net flight bars only - so it carries its own sentence, the same one the
+                            // PDF prints, rather than the label alone.
                             if (stairScheduledKg > 0.0) SteelBasisNote(StairSteelBasis.NOTE, R.string.stair_steel_basis)
+                            else SteelBasisNote(StairSteelBasis.NET_NOTE, R.string.stair_steel_net_basis)
                             if (res.cost > 0.0) ResultRow(stringResource(R.string.st_partial_cost), "${"%.2f".format(res.cost)}")
                             }
                         }
