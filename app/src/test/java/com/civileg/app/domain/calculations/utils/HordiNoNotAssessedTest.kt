@@ -52,9 +52,18 @@ class HordiNoNotAssessedTest {
                     assertTrue("$code $support $loading: deflection did not run but no missing-input warning names it", owed.isNotEmpty())
                     assertTrue("$code $support $loading: the missing-input deflection warning is absent from the warnings", owed.all { it in res.warnings })
                 } else {
+                    // The row this owes is the deflection family's own sentence. It used to be found by the
+                    // "Deflection deemed-to-satisfy" prefix; a joist whose geometry satisfies 9.8 now states that
+                    // geometry instead, and the routed case on 9.8.1.8 still prints the prefix. So the row is found
+                    // by either - what the guard is for is that a run which assessed the deflection emits a sentence
+                    // naming it, not that it emits one particular wording.
+                    val deflectionRow = (res.codeNotes + res.warnings).any {
+                        it.contains("Deflection deemed-to-satisfy") || it.contains("9.8.1.2")
+                    }
                     assertTrue(
-                        "$code $support $loading: deflection ran but no 'Deflection deemed-to-satisfy' line exists",
-                        (res.codeNotes + res.warnings).any { it.contains("Deflection deemed-to-satisfy") }
+                        "$code $support $loading: deflection ran but no line names it. notes: ${res.codeNotes} " +
+                            "warnings: ${res.warnings}",
+                        deflectionRow
                     )
                 }
                 if (support == SlabSupportCondition.UNSPECIFIED) {

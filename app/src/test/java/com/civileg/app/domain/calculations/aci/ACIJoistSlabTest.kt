@@ -47,7 +47,7 @@ class ACIJoistSlabTest {
         // Vc = 0.17 x sqrt(24) x 150 x 211 / 1000 = 26.359 kN, x 1.1 (9.8.1.5) = 28.995 kN,
         // x phi 0.75 (Table 21.2.1) = 21.746 kN. Vu 15 kN passes.
         assertEquals(21.746141, r.shearCapacity, 1e-5)
-        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+        HordiPolicyAssertions.assertGeometryIsTheVerdict(r,
             "l/h 12 against 16, and every check this engine performs passes")
         assertEquals(false, r.assessedFailure)
         // Hand case: fc' = 0.8 x 30 = 24 MPa, d = 250 - 25 - 8 - 12/2 = 211 mm (cover 25, link 8, bar 12),
@@ -65,7 +65,7 @@ class ACIJoistSlabTest {
         val below = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.746)
         assertTrue(below.warnings.none { it.startsWith("Shear:") })
         assertEquals(false, below.assessedFailure)
-        HordiPolicyAssertions.assertIncompleteNotCertified(below, "Vu 21.746 kN sits just under phiVc")
+        HordiPolicyAssertions.assertGeometryIsTheVerdict(below, "Vu 21.746 kN sits just under phiVc")
 
         val above = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.747)
         assertFalse(above.isSafe)
@@ -107,7 +107,7 @@ class ACIJoistSlabTest {
         assertEquals(307.88, r.providedReinforcement, 0.5)
         // geometry, steel area and the declared deflection check all pass; the page stays INCOMPLETE on
         // the unassessed deflection, never SAFE.
-        HordiPolicyAssertions.assertIncompleteNotCertified(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
+        HordiPolicyAssertions.assertGeometryIsTheVerdict(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
     }
 
     @Test fun `no bar arrangement means a marked ratio, not a printed 200 percent`() {

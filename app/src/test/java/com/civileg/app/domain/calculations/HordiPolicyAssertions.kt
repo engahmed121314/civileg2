@@ -18,6 +18,12 @@ import org.junit.Assert.assertTrue
  */
 object HordiPolicyAssertions {
 
+    /**
+     * No fixture calls this any more: every case that used to is on the geometry-satisfying branch now and asserts
+     * through [assertGeometryIsTheVerdict]. It is kept because it states the policy that still governs the 9.8.1.8
+     * route - a member designed as slabs and beams on a table the code gives that member is not certified by it -
+     * and because the fixtures that assert that route directly are easier to read against this sentence.
+     */
     fun assertIncompleteNotCertified(r: SlabDesignResult, context: String) {
         assertFalse("$context: the page does not certify a joist by the beam table, so the verdict must " +
             "not read safe. Warnings: ${r.warnings}", r.isSafe)
