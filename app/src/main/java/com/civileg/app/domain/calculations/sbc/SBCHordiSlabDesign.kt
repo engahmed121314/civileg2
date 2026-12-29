@@ -292,7 +292,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             val w = "Enter the inputs for the deflection check: ${serv.summary}"
             warnLtr(warnList, w)
             missingInputWarnings.add(w)
-        } else if (!serv.assessed) {
+        } else if (serv.openItem != null) {
             // INCOMPLETE, not failed: a check was made and it passed (the 9.8 geometry), and a check the code
             // requires was not made (the deflection of 24.2). The note says both, in that order. It is a note and
             // not a warning because nothing failed on this member - a warning here would make every page read as
@@ -329,7 +329,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (!isShearSafe) add("Shear capacity insufficient, SBC 304 22.5.6.1 with the 9.8.1.5 joist factor")
             if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304 21.2.2")
             if (rhoFinal > rhoBal * 1.5) add("Reinforcement ratio above 1.5 times the balanced ratio")
-            if (serv.assessed && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
+            if (serv.failed) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
         }
 
         return SlabDesignResult(
@@ -352,7 +352,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             // deflection assessment, so this stays false and the page can say the deflection is open.
             serviceabilityAssessed = serv.assessed,
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
-            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.assessed && !serv.safe),
+            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || serv.failed,
             failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304 balanced reinforcement, input outside the computed range)" else null

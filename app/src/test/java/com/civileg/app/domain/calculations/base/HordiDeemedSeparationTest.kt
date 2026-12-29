@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.base
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +32,9 @@ class HordiDeemedSeparationTest {
         assertTrue("the summary says the deflection is not assessed: ${r.summary}", r.summary.contains("NOT assessed"))
         assertTrue("the summary names the clauses the deflection owes: ${r.summary}",
             r.summary.contains("24.2.1") && r.summary.contains("24.2.2"))
+        assertEquals("the open check is named on the result, so a caller can tell incomplete from failed.",
+            "deflection (SBC 304 24.2.1, 24.2.2)", r.openItem)
+        assertFalse("nothing failed on this member, so it is not a failure: ${r.summary}", r.failed)
         assertTrue("the summary names the three clauses it checked: ${r.summary}",
             r.summary.contains("9.8.1.2") && r.summary.contains("9.8.1.3") && r.summary.contains("9.8.1.4"))
         // "l/h =" and not "l/h": the sentence says in words that it states no l/h limit, so the bare token is in
@@ -52,6 +57,8 @@ class HordiDeemedSeparationTest {
             r.summary.contains("slabs and beams"))
         assertTrue("the summary gives the l/h verdict the route earns: ${r.summary}", r.summary.contains("l/h"))
         assertFalse("the approximate wording is gone: ${r.summary}", r.summary.contains("APPROXIMATE", ignoreCase = true))
+        assertTrue("the routed joist's ratio was formed and missed, so this one IS a real failure: ${r.summary}", r.failed)
+        assertNull("nothing is left open on the routed check: the table was applied and its ratio met or missed.", r.openItem)
         assertFalse("nothing here is an acceptance the code gives: ${r.summaryAr}", r.summaryAr.contains("اعتماد"))
     }
 }

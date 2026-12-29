@@ -244,7 +244,7 @@ class ACIJoistSlab : HordiSlabDesign {
             !serv.evaluated -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
                 DesignCode.ACI, false, "the deflection check needs the support condition and loading: " + serv.summary, servSite,
                 extraClauses = listOf("ACI 318 9.3.1.1"))
-            !serv.assessed -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+            serv.openItem != null -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
                 DesignCode.ACI, false, serv.summary, servSite,
                 extraClauses = listOf("ACI 318 24.2.1", "ACI 318 24.2.2"))
             !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
@@ -255,7 +255,7 @@ class ACIJoistSlab : HordiSlabDesign {
         }
         if (!serv.evaluated) {
             servWarnings.add("Deflection check needs the support condition and loading: " + servNote.text)
-        } else if (!serv.assessed) {
+        } else if (serv.openItem != null) {
             servNotes.add(servNote.text)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + servNote.text)
@@ -279,7 +279,7 @@ class ACIJoistSlab : HordiSlabDesign {
             if (asProvided < astRequired) addAll(fitWarnings)
             if (!isFlexureSafe) addAll(flexureWarnings)
             if (!isShearSafe) addAll(shearWarnings)
-            if (serv.assessed && !serv.safe) addAll(servWarnings)
+            if (serv.failed) addAll(servWarnings)
         }
 
         return SlabDesignResult(
@@ -316,7 +316,7 @@ class ACIJoistSlab : HordiSlabDesign {
             // True only when the deflection check itself was assessed; a passing geometry is not one.
             serviceabilityAssessed = serv.assessed,
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
-            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.assessed && !serv.safe),
+            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || serv.failed,
             failedCheckReasons = failedCheckReasons
         )
     }

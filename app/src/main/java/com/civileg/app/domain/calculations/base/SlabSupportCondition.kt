@@ -31,9 +31,18 @@ enum class DeflectionLoadingApplicability {
  * undeclared); safe is meaningless unless assessed is true. */
 data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed,
     /** The same summary in Arabic, when the producer builds one. Empty until it does. */
-    val summaryAr: String = "") {
+    val summaryAr: String = "",
+    /** The check this result leaves open, named, when a check was made and another one the code requires was not.
+     *  Null when nothing is open. A result with an open item is neither a pass nor a failure: it is incomplete, and
+     *  every caller has to say so rather than read [safe] for a verdict. */
+    val openItem: String? = null) {
     /** A ratio was actually evaluated (code-grounded or approximate). Approximate results keep their honest pass/fail but are never "assessed". */
     val evaluated: Boolean get() = assessed || computed
+
+    /** A real, evaluated failure: something was checked, it did not meet its limit, and nothing was left open.
+     *  An incomplete result is not a failure, and a result that only routes the member somewhere is not one either
+     *  unless its own ratio was formed and missed. */
+    val failed: Boolean get() = openItem == null && evaluated && !safe
 }
 
 /**
@@ -237,6 +246,7 @@ object HordiDeemedToSatisfy {
             return DeemedToSatisfy(false, false,
                 "Joist geometry satisfies ACI 318 9.8: ${geometry.summary}. Deflection is NOT assessed: no table in 9.8 gives a joist a span/depth limit, and 24.2.1 and 24.2.2 require a flexural member's deflection to be calculated and to stay within Table 24.2.2's limits. This page does not calculate it.",
                 computed = true,
+                openItem = "deflection (ACI 318 24.2.1, 24.2.2)",
                 summaryAr = "هندسة الأعصاب تحقق ACI 318 9.8: ${geometry.summaryAr}. الترخيم غير مُقيَّم: لا يوجد في البند 9.8 جدول يعطي العصب حداً لبحر/عمق، والبندان 24.2.1 و24.2.2 يوجبان حساب ترخيم العنصر المعرض للانحناء وبقاءه داخل حدود جدول 24.2.2. هذه الصفحة لا تحسبه.")
         }
         return DeemedToSatisfy(false, ratio <= limit,
@@ -279,6 +289,7 @@ object HordiDeemedToSatisfy {
             return DeemedToSatisfy(false, false,
                 "Joist geometry satisfies SBC 304 9.8: ${geometry.summary}. Deflection is NOT assessed: no table in 9.8 gives a joist a span/depth limit, and 24.2.1 and 24.2.2 require a flexural member's deflection to be calculated and to stay within Table 24.2.2's limits. This page does not calculate it.",
                 computed = true,
+                openItem = "deflection (SBC 304 24.2.1, 24.2.2)",
                 summaryAr = "هندسة الأعصاب تحقق SBC 304 9.8: ${geometry.summaryAr}. الترخيم غير مُقيَّم: لا يوجد في البند 9.8 جدول يعطي العصب حداً لبحر/عمق، والبندان 24.2.1 و24.2.2 يوجبان حساب ترخيم العنصر المعرض للانحناء وبقاءه داخل حدود جدول 24.2.2. هذه الصفحة لا تحسبه.")
         }
         return DeemedToSatisfy(false, ratio <= limit,
