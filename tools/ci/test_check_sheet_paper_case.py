@@ -18,6 +18,20 @@ leaves the other unguarded:
   nts      the same overflow on a sheet that prints no scale  must fail the same way: the share of the border is
                                                           the measurement that survives a missing scale
 
+The census gained a second question, and it gets its own three cases: which of the three frame paths drew a sheet,
+because the same body height on paper means three different things depending on the answer.
+
+  A  the border is a paper edge at the sheet's own scale - A3 at 1:100 is a 42000 x 29700 border - so the sheet is
+     the paper multiplied by the denominator and its text is the paper's text height times that same number
+  B  a model-space frame that states a scale which is not the sheet's: the seismic sheet is 470 x 580 model mm with
+     a title block reading 1:100, so its "1:100" describes the drawing inside the frame, not the sheet
+  C  no scale at all: the composer fitted no standard denominator, kept the model drawing and wrote NTS, so its text
+     is sized from the drawing's short side and prints at no fixed height on any paper
+
+The census is asked for the family, not told: it reads the border and the scale and decides, so these cases feed it
+the three shapes and check the letter it prints. The declared paper name is not part of the decision - a sheet can be
+on the paper path and carry no declaration, and one of these three is exactly that sheet.
+
 The files are written as the smallest DXF the checker reads: a SHEET border, a scale string, the declaration line
 and the text being measured. The checker is run as a subprocess, the way CI runs it, so the cases exercise the
 same entry point the gate does.
@@ -117,6 +131,19 @@ bad += [] if run_census("census  a sheet the verdict fails still exits 0 and get
 bad += [] if run_census("census  a border crossing is counted separately from the text height",
                         dxf(420.0, 297.0, "A3 LANDSCAPE", note=note_of_width(46000)),
                         want_lines=["1 run text past their border", "0 print body text under"]) else ["census-columns"]
+# The frame family. One page per fixture, so the summary line says which family it was filed under without any
+# column arithmetic: exactly one of the three counts is 1 and the other two are 0.
+bad += [] if run_census("frame   a border that is the paper at its own scale is A",
+                        dxf(420.0, 297.0, "A3 LANDSCAPE"),
+                        want_lines=["scale  frame", "frames: A (paper x scale) 1, B (model frame with a scale) 0, C (no scale) 0"]) else ["frame-a"]
+bad += [] if run_census("frame   a model-space frame that states a scale is B",
+                        dxf(470.0, 580.0, "A3 LANDSCAPE"),
+                        want_lines=["frames: A (paper x scale) 0, B (model frame with a scale) 1, C (no scale) 0"]) else ["frame-b"]
+bad += [] if run_census("frame   a sheet with no scale is C, and says no scale rather than no border",
+                        dxf(A4_W_MM, A4_H_MM, "A4 LANDSCAPE", scale="SCALE: NTS"),
+                        want_lines=["frames: A (paper x scale) 0, B (model frame with a scale) 0, C (no scale) 1",
+                                    "no scale"],
+                        forbid_lines=["no border"]) else ["frame-c"]
 bad += [] if run("fail    a sheet that declares A3 and draws A4", dxf(A4_W_MM, A4_H_MM, "A3 LANDSCAPE"), False,
                  want_lines=["declares A3 LANDSCAPE but its border is"]) else ["mismatch"]
 bad += [] if run("fail    a sheet that declares nothing", dxf(420.0, 297.0, None), False,
