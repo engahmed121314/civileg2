@@ -108,11 +108,28 @@ object SoilStructureDxfDrawing {
             ex.addLine2D(x, ySoffit, x - 60.0, ySoffit - 90.0, "GROUND")
         }
 
+        // The ground's own body, down to the deeper of the embedment and the water table. The section claims an
+        // embedment and drew no ground for it - only the ticks above and a dimension - so a water table below the base
+        // was drawn under the whole section with nothing around it, and the paper fit then shrank the drawing to make
+        // room for a line in paper. The ground is drawn to the depth the drawing already refers to, so the level the
+        // page was given lands inside ground at every depth it accepts. No strata, no layer, no number that was not
+        // entered: the ground the ticks mark, given a body.
+        val waterDepthMm = if (waterTableDepthM != null && waterTableDepthM > 0.0) waterTableDepthM * 1000.0 else 0.0
+        val yGroundBottom = yGround - maxOf(embedmentDepthMm, waterDepthMm)
+        if (yGroundBottom < yGround) {
+            ex.addLine2D(-0.25 * l, yGround, -0.25 * l, yGroundBottom, "GROUND")
+            ex.addLine2D(1.25 * l, yGround, 1.25 * l, yGroundBottom, "GROUND")
+            ex.addLine2D(-0.25 * l, yGroundBottom, 1.25 * l, yGroundBottom, "GROUND")
+        }
+
         // Groundwater, only when a level was entered: the depth is measured from the ground line.
         if (waterTableDepthM != null && waterTableDepthM > 0.0) {
             val yGwt = yGround - waterTableDepthM * 1000.0
-            ex.addLine2D(-0.25 * l, yGwt, 1.25 * l, yGwt, "WATER")
-            ex.addText(-0.25 * l, yGwt + 60.0, "GWT ${"%.2f".format(waterTableDepthM)} m below ground", 90.0, "TEXT")
+            // The water table is drawn across the footing it acts on, not past both of its edges: the line used to run
+            // a quarter of the length beyond each end, which on the sheet reads as groundwater under ground the drawing
+            // says nothing about. Its level is unchanged; only its span is the footing's own.
+            ex.addLine2D(0.0, yGwt, l, yGwt, "WATER")
+            ex.addText(0.0, yGwt + 60.0, "GWT ${"%.2f".format(waterTableDepthM)} m below ground", 90.0, "TEXT")
         }
 
         // Contact pressure under the base: q_max at the left edge, q_min at the right, the shape the statics give.
@@ -187,7 +204,9 @@ object SoilStructureDxfDrawing {
 
         // ── Notes: every row this sheet does not hold says so in words ──
         val notes = mutableListOf(
-            "STATUS: $verdict",
+            // The verdict is not repeated here. It is printed once, above, as the last row of the results block - the
+            // block a reader looks at for the answer - and this list used to open with the same sentence, so the sheet
+            // carried "STATUS: ..." twice.
             "REVIEW SHEET, NOT FOR CONSTRUCTION. This page designs no reinforcement: no bar is drawn, scheduled or priced on this sheet.",
             "No cover is drawn: this page has no cover input, and a cover line would be a number nobody entered.",
             "No settlement figure is printed: this page has no soil modulus input and no printed settlement formula behind it, so the row says not computed rather than carrying a zero or a number nobody computed.",

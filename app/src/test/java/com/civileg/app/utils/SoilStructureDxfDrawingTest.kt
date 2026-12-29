@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,8 +83,104 @@ class SoilStructureDxfDrawingTest {
         assertTrue(render(verdict = "").contains("no verdict returned"))
     }
 
+    /**
+     * The verdict is on the sheet once. It used to be printed twice - as the last row of the results block and again as
+     * the first line of the notes - the same sentence twice on one page. Counted, not merely present: the case above
+     * asks whether the string is there, which it was and would have stayed with the duplicate on the sheet.
+     */
+    @Test
+    fun `the verdict is printed once, in the results block`() {
+        val dxf = render(verdict = "UNSAFE - bearing exceeded")
+        val count = Regex("STATUS: UNSAFE - bearing exceeded").findAll(dxf).count()
+        assertTrue("the verdict is on the sheet exactly once, and it is on it $count times", count == 1)
+    }
+
     @Test
     fun `dxf is ascii only`() {
         assertTrue(render().all { it.code < 128 })
+    }
+
+    /**
+     * The water table is drawn across the footing it acts on, and not past both of its edges.
+     *
+     * It used to run from a quarter of the length before the toe to a quarter past the heel, which reads on the sheet as
+     * groundwater under ground the drawing says nothing about: the section draws one footing, and a line that leaves it
+     * at both ends describes a stratum nobody measured. The level is the reader's - the depth he entered, measured from
+     * the ground line - and only the span is the drawing's.
+     *
+     * Read off the entity's own group codes rather than off the file's text: the exporter formats a coordinate by
+     * trimming its zeros, so a string test for `-750.0` would pass on a sheet that still draws `-750`, which is the
+     * quiet pass this case exists to remove.
+     */
+    @Test
+    fun `the water table spans the footing and no more`() {
+        val lines = render(waterTableM = 2.0).split("\n")
+        // The entity's layer is group 8, written just before its geometry; the LINE's own coordinates are 10 and 11.
+        val at = lines.indices.firstOrNull { lines[it].trim() == "8" && lines.getOrNull(it + 1)?.trim() == "WATER" }
+        assertTrue("the sheet draws no WATER entity", at != null)
+        fun code(c: String): String? {
+            val i = lines.indices.firstOrNull { it > at!! && lines[it].trim() == c } ?: return null
+            return lines.getOrNull(i + 1)?.trim()
+        }
+        assertEquals("the water line starts at the footing's toe", "0", code("10"))
+        assertEquals("the water line ends at the footing's heel", "3000", code("11"))
+    }
+
+    /** One LINE entity, by the group codes the file states for it. */
+    private data class DxfLine(val layer: String, val y1: Double, val y2: Double)
+
+    /**
+     * The file's LINE entities, read by group code rather than by searching the text: a coordinate the exporter writes is
+     * formatted by trimming its zeros, so a substring is not the entity's own number.
+     */
+    private fun String.lineEntities(): List<DxfLine> {
+        val rows = lines()
+        val out = ArrayList<DxfLine>()
+        var i = 0
+        while (i + 1 < rows.size) {
+            if (rows[i].trim() == "0" && rows[i + 1].trim() == "LINE") {
+                val codes = HashMap<String, String>()
+                i += 2
+                while (i + 1 < rows.size && rows[i].trim() != "0") {
+                    codes[rows[i].trim()] = rows[i + 1].trim()
+                    i += 2
+                }
+                val y1 = codes["20"]?.toDoubleOrNull()
+                val y2 = codes["21"]?.toDoubleOrNull()
+                if (y1 != null && y2 != null) out.add(DxfLine(codes["8"] ?: "", y1, y2))
+            } else i++
+        }
+        return out
+    }
+
+    /**
+     * The groundwater line has to land inside ground. The section claims an embedment and, until this case, drew no
+     * ground for it - so a level below the base was drawn under the whole section with nothing around it, and the paper
+     * fit shrank the drawing to make room for it. The fixture puts the water table at 2.00 m against a 1.50 m embedment,
+     * which is the case that was wrong: the lowest ground line must reach the water line, not stop above it.
+     */
+    @Test
+    fun `the ground is drawn down to the water table, so the line lands inside it`() {
+        val lines = render(waterTableM = 2.0).lineEntities()
+        val water = lines.filter { it.layer == "WATER" }
+        assertTrue("the sheet draws the water table", water.isNotEmpty())
+        val waterY = water.minOf { minOf(it.y1, it.y2) }
+        val groundLowest = lines.filter { it.layer == "GROUND" }.minOf { minOf(it.y1, it.y2) }
+        assertTrue(
+            "the lowest ground line ($groundLowest) has to reach the water table ($waterY) instead of stopping above it",
+            groundLowest <= waterY
+        )
+    }
+
+    /**
+     * The body is the ground the section already claims, so it does not depend on a water level being entered: with no
+     * level, the ground still goes down to the embedment - 1400 at the ground line less the 1500 entered.
+     */
+    @Test
+    fun `the ground body reaches the embedment with no water level entered`() {
+        val lines = render(waterTableM = null).lineEntities()
+        assertTrue("no water line", lines.none { it.layer == "WATER" })
+        val groundLowest = lines.filter { it.layer == "GROUND" }.minOf { minOf(it.y1, it.y2) }
+        assertTrue("the ground reaches the embedment (-100), not the ticks at 810: $groundLowest", groundLowest <= -100.0)
     }
 }
