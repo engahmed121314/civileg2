@@ -410,9 +410,9 @@ class SteelViewModel @Inject constructor(
                     "Shear Force" to "${stored.inputs.shear} kN"
                 )
                 val resultsMap = buildMap {
-                    put("Axial Capacity", "${String.format("%.2f", res.axialCapacity)} kN")
-                    put("Moment Capacity", "${String.format("%.2f", res.flexuralCapacity)} kN.m")
-                    put("Shear Capacity", "${String.format("%.2f", res.shearCapacity)} kN")
+                    put("Axial Capacity", "${sheetNumber2(res.axialCapacity)} kN")
+                    put("Moment Capacity", "${sheetNumber2(res.flexuralCapacity)} kN.m")
+                    put("Shear Capacity", "${sheetNumber2(res.shearCapacity)} kN")
                     put("Utilization", "${(res.utilizationRatio * 100).toInt()}%")
                     put("Status", steelMemberPdfStatus(res))
                     // The end connection the engine designed, with its own numbers, so a connection that fails does not
@@ -617,7 +617,7 @@ class SteelViewModel @Inject constructor(
                 )
                 // A refused weld has no capacity to report: the refusal carries the size that is required instead.
                 val resultsMap = buildMap<String, String> {
-                    capacity?.let { put("Total Capacity", "${String.format("%.1f", it)} kN") }
+                    capacity?.let { put("Total Capacity", "${sheetNumber(it)} kN") }
                     put("Status", withheldReason ?: ConnectionExportStatus.statusText(utilizationRatio, designIsSafe))
                 }
                 val safetyChecks = capacity
@@ -665,7 +665,7 @@ class SteelViewModel @Inject constructor(
                     "Design Basis" to basis
                 )
                 val resultsMap = mapOf(
-                    "Total Capacity" to "${String.format("%.1f", capacity)} kN",
+                    "Total Capacity" to "${sheetNumber(capacity)} kN",
                     "Status" to ConnectionExportStatus.statusText(utilizationRatio, designIsSafe)
                 )
                 val safetyChecks = ConnectionExportStatus.checks("Bolt Capacity", capacity, utilizationRatio, designIsSafe)
@@ -731,11 +731,11 @@ class SteelViewModel @Inject constructor(
                     "Anchor Fabrication" to result.anchorBolts.anchorFabrication.displayNameEn
                 )
                 val resultsMap = mapOf(
-                    "Plate Width" to "${String.format("%.1f", result.plateWidth)} mm",
-                    "Plate Length" to "${String.format("%.1f", result.plateLength)} mm",
-                    "Plate Thickness" to "${String.format("%.1f", result.plateThickness)} mm",
-                    "Bearing phi" to String.format("%.2f", result.bearingPhi),
-                    "A2/A1" to String.format("%.2f", result.a2OverA1),
+                    "Plate Width" to "${sheetNumber(result.plateWidth)} mm",
+                    "Plate Length" to "${sheetNumber(result.plateLength)} mm",
+                    "Plate Thickness" to "${sheetNumber(result.plateThickness)} mm",
+                    "Bearing phi" to sheetNumber2(result.bearingPhi),
+                    "A2/A1" to sheetNumber2(result.a2OverA1),
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
                     "Anchor Hole Dia" to "Ø${result.anchorBolts.holeDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
@@ -814,6 +814,9 @@ fun steelDemandLine(axialLoadKn: Double, capacityKn: Double): String {
  * this is a sheet an engineer hands over, not a screen. Locale.US is the sheet's own convention, not an American one.
  */
 fun sheetNumber(value: Double): String = String.format(java.util.Locale.US, "%.1f", value)
+
+/** Two decimals, on the same digits: the capacity lines and the base-plate geometry print to 2 dp. */
+fun sheetNumber2(value: Double): String = String.format(java.util.Locale.US, "%.2f", value)
 
 /** The moment line, on the sheet's digits. */
 fun steelMomentLine(momentKnM: Double, capacityKnM: Double): String =

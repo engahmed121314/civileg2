@@ -36,6 +36,14 @@ class SteelSheetNumberLocaleTest {
     }
 
     @Test
+    fun theReportsTwoDecimalLinesKeepAsciiDigits() {
+        // The member, weld, bolt and base-plate reports print on the same English paper (ADR-005/009), so they share
+        // the sheet's digits rather than the device's.
+        assertEquals("1120.62", sheetNumber2(1120.615))
+        assertEquals("0.90", sheetNumber2(0.9))
+    }
+
+    @Test
     fun theMomentLineKeepsAsciiDigits() {
         assertEquals("Mu = 100.0 kN.m / 120.5 kN.m", steelMomentLine(100.0, 120.5))
     }
