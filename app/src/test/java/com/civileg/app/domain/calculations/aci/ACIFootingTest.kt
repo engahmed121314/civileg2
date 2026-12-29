@@ -35,9 +35,7 @@ class ACIFootingTest {
         // number passes through, so the engine no longer multiplies 0.8 into the formula. At the same input
         // every capacity is sqrt(1/0.8) = 1.11803 times the old one:
         //   1441.6 kN x 1.11803 = 1611.7 kN   (b0 2960 mm, d 440 mm, phi 0.75)
-        //   1461.047 kN x 1.11803 = 1633.5 kN (perimeter 3000 mm, d 440 mm)
         private const val CAPACITY_ON_THE_OLD_CUBE_BASIS_KN = 1441.6
-        private const val CONVERTED_CAPACITY_ON_THE_OLD_CUBE_BASIS_KN = 1461.047
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -465,21 +463,4 @@ class ACIFootingTest {
         assertEquals(75.0, footing.getMinCover(), 1e-6)
     }
 
-    @Test
-    fun punchingShearCapacity_convertsNewtonsToKilonewtons() {
-        val cap = footing.getPunchingShearCapacity(FCU, 3000.0, 440.0)
-        // ACIFooting.kt:586-591, direct helper at f'c = 25 MPa used as entered:
-        // 0.75 x 0.33 x sqrt(25) x 3000 x 440 / 1000 = 1633.5 kN. On the old cube basis the helper read
-        // 0.8 x 25 and reported CONVERTED_CAPACITY_ON_THE_OLD_CUBE_BASIS_KN.
-        assertEquals(
-            "punching capacity in kN; before the basis change this was " +
-                "$CONVERTED_CAPACITY_ON_THE_OLD_CUBE_BASIS_KN kN",
-            1633.5, cap, 0.001
-        )
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun punchingShearCapacity_zeroPerimeter_throwsException() {
-        footing.getPunchingShearCapacity(FCU, 0.0, 440.0)
-    }
 }

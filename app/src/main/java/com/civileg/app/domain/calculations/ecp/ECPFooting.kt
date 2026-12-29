@@ -917,20 +917,6 @@ class ECPFooting : FootingDesign {
             "as your own input; no constant stands in for it."
     )
 
-    override fun getPunchingShearCapacity(
-        fcu: Double,
-        perimeter: Double,
-        effectiveDepth: Double
-    ): Double {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("perimeter", perimeter)
-        InputGuard.positive("effectiveDepth", effectiveDepth)
-
-        // qp = 0.316 * sqrt(fcu/γc) * bo * d (kN)
-        val qp = 0.316 * sqrt(fcu / GAMMA_C)
-        return qp * perimeter * effectiveDepth / 1000.0
-    }
-
     private fun selectBarDiameter(asRequired: Double): Double {
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         return availableBars.firstOrNull { dia ->

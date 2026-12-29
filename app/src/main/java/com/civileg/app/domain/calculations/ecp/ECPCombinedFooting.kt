@@ -831,20 +831,6 @@ class ECPCombinedFooting {
     }
 
     /**
-     * Calculate punching shear capacity of concrete per ECP 203.
-     * qp = 0.316 * sqrt(fcu / gamma_c): ECP 203-2025 Eq 4-46-c upper bound only (PDF), WITHOUT ls,
-     * Eq 4-46-a and the 1.70 cap. Not used by the design path; use ECP2025ConcreteShear.punchingQcup.
-     *
-     * @param fcu Concrete strength (MPa)
-     * @return Punching shear stress capacity (MPa)
-     */
-    fun calculatePunchingShearCapacity(fcu: Double): Double {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fcu", fcu)
-        return 0.316 * sqrt(fcu / GAMMA_C)
-    }
-
-    /**
      * Calculate minimum reinforcement area per ECP 203.
      * Both branches read [EcpMinSteel.ratioEq49]: ECP 203-2025 4-2-1-2-ح item 1, Eq 4-9 with the
      * clause's percentage floors. The former beam branch, 0.26 * (fcu / fy), carried no square root
