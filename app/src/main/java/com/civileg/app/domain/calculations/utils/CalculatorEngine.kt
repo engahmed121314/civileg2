@@ -5128,17 +5128,31 @@ class CalculatorEngine @Inject constructor(
         // here are gone with the schedule's: neither had a clause behind it, and the priced figure and the cutting list
         // have to measure the same bars, or the basis sentence printed beside this number is false. These two expressions
         // are the schedule's own; when either side moves, both move.
-        fun padSteelKg(n: Int, d: Double, length: Double, width: Double): Double {
+        // A pad is one mesh both ways, but a mesh both ways is not one count both ways: barsX counts the bars spread
+        // across the pad's width, which is the row the engine designs, and the row along the length is that same steel
+        // at the same spacing spread over a different dimension. Copying barsX into barsY states a count for a length it
+        // was never computed on, and the two agree only on a square pad - which is why no test caught it: every fixture
+        // here has a square second pad.
+        fun acrossPadLength(lengthMm: Double, spacingMm: Double): Int =
+            if (spacingMm > 0.0) com.civileg.app.domain.calculations.base.PlacedBarCount.across(lengthMm, spacingMm, inputs.cover) else 0
+
+        fun padSteelKg(nX: Int, nY: Int, d: Double, length: Double, width: Double): Double {
             // The cover the design ran on, the same one the schedule reads from the record; a literal here only agreed by luck.
             val lenX = (length - 2 * inputs.cover).coerceAtLeast(0.0)
             val lenY = (width - 2 * inputs.cover).coerceAtLeast(0.0)
-            return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
+            return (nX * lenX + nY * lenY) / 1000.0 * (d * d / 162.0)
         }
         fun strapBarsKg(n: Int, d: Double): Double = n * distance / 1000.0 * (d * d / 162.0)
         val r1 = res.footing1.reinforcement
         val r2 = res.footing2.reinforcement
-        val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
-        val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
+        val steel1 = padSteelKg(
+            r1.numberOfBars, acrossPadLength(res.footing1.length, r1.spacing), r1.barDiameter.toInt().toDouble(),
+            res.footing1.length, res.footing1.width
+        )
+        val steel2 = padSteelKg(
+            r2.numberOfBars, acrossPadLength(res.footing2.length, r2.spacing), r2.barDiameter.toInt().toDouble(),
+            res.footing2.length, res.footing2.width
+        )
         val steelStrap = (if (res.strapBeam.topReinforcement.placeable)
             strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble())
         else 0.0) + // a refused mat is not issued, so it is not priced: the engine's own rule, stated in the refusal
@@ -5258,14 +5272,6 @@ class CalculatorEngine @Inject constructor(
                     )
                 )
             )
-
-        // A pad is one mesh both ways, but a mesh both ways is not one count both ways: barsX counts the bars spread
-        // across the pad's width, which is the row the engine designs, and the row along the length is that same steel
-        // at the same spacing spread over a different dimension. Copying barsX into barsY states a count for a length it
-        // was never computed on, and the two agree only on a square pad - which is why no test caught it: every fixture
-        // here has a square second pad.
-        fun acrossPadLength(lengthMm: Double, spacingMm: Double): Int =
-            if (spacingMm > 0.0) com.civileg.app.domain.calculations.base.PlacedBarCount.across(lengthMm, spacingMm, inputs.cover) else 0
 
         return StrapFootingResult(
             code = code,
