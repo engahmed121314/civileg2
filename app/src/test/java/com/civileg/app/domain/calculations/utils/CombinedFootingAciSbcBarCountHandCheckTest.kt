@@ -31,7 +31,8 @@ import org.junit.Test
  *    re-derived; the SBC line was outside it and is re-derived above.)
  *   Bars: smallest diameter with spacing >= 100 mm (the app's own selection rule, NOT a code clause):
  *   phi12: ceil(1200/113.1) = 11 -> floor(1000/11) = 90 < 100, rejected. phi14: ceil(1200/153.94) = 8 -> 125 mm. Provided 8 x 153.94 = 1231.5 mm2/m.
- *   Whole width: ceil(2100/125) = 17 bars (derivation, not a clause: edge distance is not deducted).
+ *   Whole width: floor((2100 - 2 x 75) / 125) + 1 = 16 bars (derivation, not a clause: the covers are deducted and a bar
+ *   sits at the far cover; ceil(width / spacing) alone answers 17, which ignores the cover at each end).
  *
  * TOP (hogging at zero shear x = 2.58 m, M- = 510.0 kNm -> 242.9 kNm/m): Rn = 1.018, rho = 0.002597, As = 1337.2 mm2/m (> As,min).
  *   phi12: ceil(1337.2/113.1) = 12 -> floor(83.3) = 83 < 100, rejected. phi14: ceil(1337.2/153.94) = 9 -> spacing floor(1000/9) = 111 mm.
@@ -108,7 +109,15 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
         assertEquals(1900.0, r.requiredWidth, 0.1)
         assertEquals(14.0, r.reinforcement.barDiameter, 1e-9)
         assertEquals(125.0, r.reinforcement.spacing, 1e-9)
-        assertEquals(8, r.reinforcement.numberOfBars)
+        // The row is the longitudinal row, spaced across the width, and it states the bars it places there:
+        // floor((1900 - 2 x 75) / 125) + 1 = 15. It used to state the rate the per-metre sub-design returns,
+        // ceil(1000 / 125) = 8, which is one fewer than the row places. Pinned to the design's own geometry rather
+        // than to the 15, so an adapter that recomputed the number from ceil(width / spacing) still fails here.
+        assertEquals(
+            "the bottom row states the bars it places across the width, not the per-metre rate",
+            PlacedBarCount.across(r.requiredWidth, r.reinforcement.spacing, FootingCover.defaultMm(DesignCode.SBC)),
+            r.reinforcement.numberOfBars
+        )
         assertEquals(1231.5, r.reinforcement.astProvided, 0.5)
         val top = r.topReinforcement!!
         // Hand-derived above: 0.002853 * 1000 * 517 = 1475. The engine solves for As directly and lands 2.9 mm2
@@ -116,7 +125,13 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
         assertEquals(1475.0, top.astRequired, 3.0)
         assertEquals(14.0, top.barDiameter, 1e-9)
         assertEquals(100.0, top.spacing, 1e-9)
-        assertEquals(10, top.numberOfBars)
+        // The top row is a longitudinal row too, so the same rule: floor((1900 - 2 x 75) / 100) + 1 = 18 placed,
+        // not the rate ceil(1000 / 100) = 10.
+        assertEquals(
+            "the top row states the bars it places across the width, not the per-metre rate",
+            PlacedBarCount.across(r.requiredWidth, top.spacing, FootingCover.defaultMm(DesignCode.SBC)),
+            top.numberOfBars
+        )
         assertEquals(1539.4, top.astProvided, 0.5)
         assertEquals(2, r.transverseReinforcement.size)
         // Hand-derived above at d = 517: 0.002568 * 1000 * 517 = 1328. The engine solves for As directly and lands
@@ -133,13 +148,24 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
         val r = design(code)
         assertEquals(14.0, r.reinforcement.barDiameter, 1e-9)
         assertEquals(125.0, r.reinforcement.spacing, 1e-9)
-        assertEquals(8, r.reinforcement.numberOfBars)
+        // As on the SBC lane: the row states the bars it places across the width, floor((2100 - 2 x 75) / 125) + 1 = 16,
+        // not the per-metre rate ceil(1000 / 125) = 8. Pinned to the geometry, so a recomputed count still fails.
+        assertEquals(
+            "the bottom row states the bars it places across the width, not the per-metre rate",
+            PlacedBarCount.across(r.requiredWidth, r.reinforcement.spacing, FootingCover.defaultMm(code)),
+            r.reinforcement.numberOfBars
+        )
         assertEquals(1231.5, r.reinforcement.astProvided, 0.5)
         val top = r.topReinforcement!!
         assertEquals(1337.1, top.astRequired, 2.0)
         assertEquals(14.0, top.barDiameter, 1e-9)
         assertEquals(111.0, top.spacing, 1e-9)
-        assertEquals(10, top.numberOfBars)
+        // floor((2100 - 2 x 75) / 111) + 1 = 18 placed, not the rate ceil(1000 / 111) = 10.
+        assertEquals(
+            "the top row states the bars it places across the width, not the per-metre rate",
+            PlacedBarCount.across(r.requiredWidth, top.spacing, FootingCover.defaultMm(code)),
+            top.numberOfBars
+        )
         assertEquals(1539.4, top.astProvided, 0.5)
         assertEquals(2, r.transverseReinforcement.size)
         assertEquals(1558.0, r.transverseReinforcement[0].astRequired, 2.0)
