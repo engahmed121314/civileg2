@@ -566,27 +566,20 @@ fun SeismicScreen(
                 importanceFactor = baseShearResult.importanceFactor,
                 responseModification = baseShearResult.responseModification,
                 // The spectrum column the page kept as its default, said out loud, and the detailing that decides
-                // whether the R above is the typed value or 85% of it. The sentence names the code the base shear
-                // actually ran under: this block serves the ECP and the ASCE selections, and only the ECP engine
-                // sets a spectrum type, so an ASCE design read "ECP 201 ... Type 1 ... all zones of the Republic"
-                // here - a code it did not run under, a type the result never held and a zone scope that belongs
-                // to another country. A default is a fabricated value on a basis line, so where the result holds
-                // nothing the sentence carries "-" instead.
-                basis = if (selectedCode == SeismicCodeOption.ECP_201)
-                    "ECP 201 design spectrum " +
-                        (baseShearResult.spectrumType?.displayName ?: "-") +
-                        " (" + (baseShearResult.spectrumType?.appliesTo ?: "-") + ")" +
-                        "; Ct = $ct" +
-                    (if (baseShearResult.redSeaCoastFloorApplied)
-                        "; ag raised to ${ECPSeismic.AG_FLOOR_RED_SEA_COAST} g by 8-4-2-1 item 4 (Red Sea coast)" else "") +
-                    (if (detailingMet) "; limited-ductility detailing confirmed, R as entered"
-                    else "; limited-ductility detailing not confirmed, R reduced to 85%")
-                else
-                    // ASCE 7-16: the result carries no spectrum type and no zone scope, so the line names the
-                    // code that ran and prints "-" where it has nothing, rather than another code's defaults.
-                    "ASCE 7-16 design spectrum; type and zone scope: -; Ct = $ct" +
-                        (if (detailingMet) "; limited-ductility detailing confirmed, R as entered"
-                        else "; limited-ductility detailing not confirmed, R reduced to 85%")
+                // whether the R above is the typed value or 85% of it. The sentence itself is SeismicBasisLine.of: a
+                // pure function, so a test can assert what it prints for each code instead of grepping this file for a
+                // literal. It names the code the base shear actually ran under - this block serves the ECP and the
+                // ASCE selections, and only the ECP engine sets a spectrum type, so an ASCE design read
+                // "ECP 201 ... Type 1 ... all zones of the Republic" here: a code it did not run under, a type the
+                // result never held and a zone scope that belongs to another country. Where the result holds nothing
+                // the sentence carries "-", because a default on a basis line is a fabricated value.
+                basis = SeismicBasisLine.of(
+                    code = selectedCode.designCode,
+                    spectrumType = baseShearResult.spectrumType,
+                    ct = ct,
+                    redSeaCoastFloorApplied = baseShearResult.redSeaCoastFloorApplied,
+                    detailingConfirmed = detailingMet
+                )
             )
             val ecpResult = SeismicUiResult(
                 baseShearResult = baseShearResult,
