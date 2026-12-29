@@ -56,7 +56,11 @@ object HordiPolicyAssertions {
         val n = note!!
         assertTrue("$context: the note names 9.8.1.3 as well as 9.8.1.2: $n", n.contains("9.8.1.3"))
         assertTrue("$context: the note names 9.8.1.4 as well: $n", n.contains("9.8.1.4"))
-        assertFalse("$context: 9.8 gives a joist no span/depth limit, so the note states none: $n", n.contains("l/h"))
+        // "l/h =" and not "l/h": the sentence says in words that it states no l/h limit, so the bare token is
+        // present in the very sentence that gives no verdict. What must be absent is a ratio - the token followed
+        // by an equals sign and a number.
+        assertFalse("$context: 9.8 gives a joist no span/depth limit, so the note states no ratio: $n",
+            n.contains("l/h ="))
         assertFalse("$context: nothing is borrowed from another member, so nothing is approximate: $n",
             n.contains("APPROXIMATE", ignoreCase = true))
     }

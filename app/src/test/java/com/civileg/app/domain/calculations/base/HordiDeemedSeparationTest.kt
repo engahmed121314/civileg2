@@ -32,8 +32,10 @@ class HordiDeemedSeparationTest {
             r.summary.contains("24.2.1") && r.summary.contains("24.2.2"))
         assertTrue("the summary names the three clauses it checked: ${r.summary}",
             r.summary.contains("9.8.1.2") && r.summary.contains("9.8.1.3") && r.summary.contains("9.8.1.4"))
+        // "l/h =" and not "l/h": the sentence says in words that it states no l/h limit, so the bare token is in
+        // the very sentence that gives no verdict. What must be absent is a ratio.
         assertFalse("no span/depth verdict is given for a member 9.8 gives no table to: ${r.summary}",
-            r.summary.contains("l/h"))
+            r.summary.contains("l/h ="))
         assertFalse("the approximate wording is gone, because nothing is being borrowed: ${r.summary}",
             r.summary.contains("APPROXIMATE", ignoreCase = true))
         assertFalse("nothing here is an acceptance the code gives: ${r.summaryAr}", r.summaryAr.contains("اعتماد"))
