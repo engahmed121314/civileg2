@@ -73,6 +73,23 @@ object SheetTextRecorder {
         paths?.add(name)
     }
 
+    /** The scale the sheet draws its text at, as a fraction of the DXF height. The same 1.2 as DxfSheetView's own. */
+    const val TEXT_SCALE = 1.2
+
+    /**
+     * The advance the sheet's monospace glyphs take for [text] at [heightMm].
+     *
+     * The view records the width its paint measured, and a sheet exported from a builder has no paint of its own - so
+     * this builds the paint the view builds, at the size the DXF height means, and measures with it. It is a
+     * measurement and not a constant on purpose: 0.62 x height is the sheet's wrap convention, not its ink, and a box
+     * built on the convention certifies the number the overlap gate already knows is too narrow.
+     */
+    fun advance(text: String, heightMm: Double): Float {
+        val paint = android.graphics.Paint().apply { typeface = android.graphics.Typeface.MONOSPACE }
+        paint.textSize = (heightMm * TEXT_SCALE).toFloat().coerceAtLeast(1f)
+        return paint.measureText(text)
+    }
+
     /**
      * Called at the start of every draw pass, so the caller can drop the boxes of the pass this one replaces.
      *
