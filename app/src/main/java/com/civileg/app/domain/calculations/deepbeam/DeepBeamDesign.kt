@@ -33,6 +33,15 @@ enum class DeepBeamCode(
 /** ECP 203's partial factor on steel, the same 1.15 every other ECP path in the repo divides by. */
 private const val GAMMA_S_ECP = 1.15
 
+/** The bar diameters this engine models for the distributed web steel, mm, smallest first. */
+private val WEB_STEEL_DIAS = doubleArrayOf(8.0, 10.0, 12.0, 16.0)
+
+/** The fewest legs a closed stirrup has in one section. */
+private const val MIN_WEB_LEGS = 2
+
+/** The most legs this engine models in one section. Past this the answer is a wider bar or a smaller spacing, not more legs. */
+private const val MAX_WEB_LEGS = 8
+
 data class DeepBeamInput(
     val code: DeepBeamCode = DeepBeamCode.ECP,
     val span: Double,
@@ -47,6 +56,13 @@ data class DeepBeamInput(
     val bearingPlateWidth: Double = 300.0,
     val providedTieArea: Double = 0.0,
     val providedStirrupArea: Double = 0.0,
+    /**
+     * The distributed web steel as a leg set: the legs in one section and the bar diameter. Legs are added until the
+     * required area is met, so the provided area the result carries is the one the legs actually chosen give.
+     * Leave both at zero to pass a typed area in [providedStirrupArea] instead; that path is unchanged.
+     */
+    val stirrupLegs: Int = 0,
+    val stirrupBarDiaMm: Double = 0.0,
     val stirrupSpacing: Double = 200.0,
     val isContinuous: Boolean = false
 )
@@ -56,7 +72,15 @@ data class DeepBeamCheck(
     val calculated: Double,
     val limit: Double,
     val unit: String,
-    val passed: Boolean
+    val passed: Boolean,
+    /**
+     * What the first number is, printed beside it. The two columns hold a requirement and a supply on most rows and a
+     * demand and a capacity on the rest, so the row says which on every line rather than leaving the reader to guess.
+     * Null keeps the old unlabelled form for callers that have not named theirs.
+     */
+    val labelA: String? = null,
+    /** What the second number is. */
+    val labelB: String? = null
 )
 
 data class DeepBeamResult(
@@ -216,12 +240,53 @@ class DeepBeamDesign {
         }
         val webAreaPerMetre = webRatio * input.width * 1000.0 // mm2/m, the same requirement in both directions
         val maxWebSpacing = if (aciBase) minOf(effectiveDepth / 5.0, 300.0) else 200.0
-        val avProvidedPerMetre = input.providedStirrupArea * 1000.0 / input.stirrupSpacing
+        // Declared here because the refusal below names the clause, and a local declared after its use does not compile.
         val webClause = when {
             input.code == DeepBeamCode.SBC -> "SBC 304 9.9.3.1"
             input.code == DeepBeamCode.ACI -> "ACI 318 9.9.3.1"
             else -> "ECP 203 4-2-2-7-1 item k"
         }
+
+        // The provided area is printed from the LEGS actually chosen, never from the requirement. The requirement is per
+        // metre, so what one layer has to carry is that requirement over the spacing entered; legs are added one at a
+        // time from the count given, and the bar steps up the modelled list only when the widest count still falls short.
+        // When the widest set this engine models cannot reach it, the design is refused by name with the required area,
+        // because a requirement printed in the provided column is not a design.
+        val requiredPerLayer = webAreaPerMetre * input.stirrupSpacing / 1000.0
+        var webLegs = input.stirrupLegs
+        var webDia = input.stirrupBarDiaMm
+        var providedLegArea = input.providedStirrupArea
+        if (webLegs > 0 && webDia > 0.0) {
+            var found = false
+            for (dia in WEB_STEEL_DIAS) {
+                if (dia + 1e-9 < webDia) continue
+                var legs = maxOf(webLegs, MIN_WEB_LEGS)
+                while (legs <= MAX_WEB_LEGS) {
+                    val a = legs * Math.PI * dia * dia / 4.0
+                    if (a + 1e-9 >= requiredPerLayer) {
+                        webLegs = legs
+                        webDia = dia
+                        providedLegArea = a
+                        found = true
+                        break
+                    }
+                    legs++
+                }
+                if (found) break
+            }
+            if (!found) {
+                val widestDia = WEB_STEEL_DIAS.last()
+                val widest = MAX_WEB_LEGS * Math.PI * widestDia * widestDia / 4.0
+                throw IllegalArgumentException(
+                    "The distributed web steel required here is ${"%.1f".format(requiredPerLayer)} mm2 in one layer at " +
+                        "s = ${"%.0f".format(input.stirrupSpacing)} mm (${"%.0f".format(webAreaPerMetre)} mm2/m, $webClause). " +
+                        "The widest set this page models, $MAX_WEB_LEGS bars of dia ${"%.0f".format(widestDia)} mm, carries " +
+                        "${"%.1f".format(widest)} mm2, so adding legs cannot reach it: reduce the spacing, widen the section, " +
+                        "or design this steel outside this page."
+                )
+            }
+        }
+        val avProvidedPerMetre = providedLegArea * 1000.0 / input.stirrupSpacing
         val webSpacingClause = if (aciBase) "SBC 304 9.9.4.3" else "ECP 203 4-2-2-7-1 item k"
         // ECP ties the cap to each direction's own symbol, s_v for the transverse side steel and s_h for the
         // longitudinal; both are 200 mm in the print, so the number is shared and only the names differ.
@@ -240,7 +305,7 @@ class DeepBeamDesign {
         // The stirrups are steel: on the ECP and SBC paths their yield is divided by gamma_s, as everywhere else in the
         // repo. Crediting the full fy made the stirrup contribution 15 per cent strong on the ECP lane.
         val vsN = if (input.stirrupSpacing > 0.0) {
-            input.providedStirrupArea * fySteel * effectiveDepth / input.stirrupSpacing
+            providedLegArea * fySteel * effectiveDepth / input.stirrupSpacing
         } else 0.0
         val phiShear = if (input.code.usesAciBaseProvisions) 0.75 else 1.0
         val sectionShear = phiShear * (vcN + vsN) / 1000.0
@@ -263,21 +328,25 @@ class DeepBeamDesign {
                 spanToDepthRatio,
                 limit,
                 "-",
-                deep
+                deep,
+                "ratio",
+                "limit"
             ),
-            DeepBeamCheck("Strut force", strutForce, strutCapacity, "kN", strutForce <= strutCapacity),
-            DeepBeamCheck("Tie reinforcement", tieAreaRequired, tieAreaProvided, "mm²", tieAreaProvided >= tieAreaRequired),
-            DeepBeamCheck("Minimum reinforcement", minimumReinforcement, tieAreaProvided, "mm²", tieAreaProvided >= minimumReinforcement),
+            DeepBeamCheck("Strut force", strutForce, strutCapacity, "kN", strutForce <= strutCapacity, "force", "capacity"),
+            DeepBeamCheck("Tie reinforcement", tieAreaRequired, tieAreaProvided, "mm²", tieAreaProvided >= tieAreaRequired, "required", "provided"),
+            DeepBeamCheck("Minimum reinforcement", minimumReinforcement, tieAreaProvided, "mm²", tieAreaProvided >= minimumReinforcement, "required", "provided"),
             DeepBeamCheck(
                 "Distributed transverse steel Av",
                 webAreaPerMetre,
                 avProvidedPerMetre,
                 "mm²/m",
-                avProvidedPerMetre >= webAreaPerMetre
+                avProvidedPerMetre >= webAreaPerMetre,
+                "required",
+                "provided"
             ),
-            DeepBeamCheck("Distributed steel spacing s", input.stirrupSpacing, maxWebSpacing, "mm", input.stirrupSpacing <= maxWebSpacing),
-            DeepBeamCheck("Shear capacity", factoredShear, shearCapacity, "kN", factoredShear <= shearCapacity),
-            DeepBeamCheck("Node bearing stress", bearingStress, bearingCapacity, "MPa", bearingStress <= bearingCapacity)
+            DeepBeamCheck("Distributed steel spacing s", input.stirrupSpacing, maxWebSpacing, "mm", input.stirrupSpacing <= maxWebSpacing, "used", "cap"),
+            DeepBeamCheck("Shear capacity", factoredShear, shearCapacity, "kN", factoredShear <= shearCapacity, "demand", "capacity"),
+            DeepBeamCheck("Node bearing stress", bearingStress, bearingCapacity, "MPa", bearingStress <= bearingCapacity, "stress", "capacity")
         )
 
         val warnings = mutableListOf<String>()
@@ -362,6 +431,13 @@ class DeepBeamDesign {
             "The tie area ${"%.0f".format(minimumReinforcement)} mm² is the main longitudinal steel; Avh is the distributed steel on the side faces, " +
                 "and neither counts toward the other"
         )
+        if (input.stirrupLegs > 0 && input.stirrupBarDiaMm > 0.0) {
+            notes.add(
+                "Distributed web steel chosen as $webLegs bars of dia ${"%.0f".format(webDia)} mm at s = ${"%.0f".format(input.stirrupSpacing)} mm " +
+                    "= ${"%.0f".format(avProvidedPerMetre)} mm²/m provided against ${"%.0f".format(webAreaPerMetre)} mm²/m required; " +
+                    "the legs were added until the requirement was met and the area printed is the one these legs give, not the requirement"
+            )
+        }
 
         val isSafe = deep &&
             strutForce <= strutCapacity &&
