@@ -26,7 +26,10 @@ a monospace paint at 1.2 times the text height, so a character advances about 0.
 the checker built was a fifth too narrow, and the beam's BBS header row printed three touching header
 pairs while this reported zero overlapping pairs. A recomputed model drifts from the renderer and the
 drift is invisible until somebody looks at a sheet; a recorded box cannot drift, because it is the
-drawing. A DXF with no boxes file beside it is NOT MEASURED, not clean. A PDF goes through pdftotext -bbox, so the boxes are the ones the reader
+drawing. A DXF with no boxes file beside it is NOT MEASURED, not clean. A boxes file that is a header and nothing else is
+NOT MEASURED too, unless the page's own declaration says its screen draws no sheet surface ("# sheet surface: none -
+<reason>", written by SheetSurfaceDeclaration): that page is DECLARED NONE, which is clean and printed, because the
+page answered for itself rather than the checker assuming it from an empty body. A PDF goes through pdftotext -bbox, so the boxes are the ones the reader
 sees. Overlap is measured as the shared area over the smaller of the two boxes, in per cent.
 
 A PDF's boxes are per page: two boxes on different pages are not in one coordinate space and can
@@ -56,6 +59,14 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ADVANCE = 0.62          # SheetText.ADVANCE_PER_HEIGHT: width of a character per unit of text height
+# A page whose screen draws no sheet surface says so in its own boxes file, and that declaration is the only thing
+# that can excuse an empty body. It is a separate verdict from NOT_MEASURED on purpose: "nothing to measure here,
+# and the page said why" and "nothing was measured" must not arrive at the job as the same number.
+DECLARED_NONE = "declared-none"
+
+# The line SheetSurfaceDeclaration.header writes at the top of a boxes file for such a page.
+DECLARED_NONE_PREFIX = "# sheet surface: none - "
+
 MIN_OVERLAP_PCT = 15.0  # shared area over the smaller box; below this two boxes are touching, not stacked
 PAGE_EDGE_TOL = 1.0     # points a PDF box may hang past its page edge before it is reported
 SCHEDULE_LAYER = re.compile(r"(?i)bbs|schedule|table")
@@ -304,6 +315,28 @@ def boxes_items(path):
         if text:
             items.append(Item(text, box(x, y, w, h), f"{path.name}:{i + 1}", "", sheet_box=sheet_box))
     return items
+
+
+def sheet_surface_declaration(path):
+    """The page's own statement that its screen draws no sheet surface, or None.
+
+    The artifact writes `# sheet surface: none - <reason>.` as the first line of the boxes file for a page whose screen
+    composes no sheet (SheetSurfaceDeclaration.header): twelve pages export a DXF their screen never draws, and their
+    boxes file is a header with nothing under it.
+
+    Reading the declaration is the only way to tell that page from a sheet nobody read. Both are an empty body, and the
+    two are not the same fact: one is a page with nothing to measure, the other is a drawing this checker never looked
+    at. So the file has to say which, and an empty file that says nothing stays NOT MEASURED.
+
+    Only the header is read. A declaration below the first box is not a declaration about the sheet - it is text the
+    file got wrong - so the scan stops at the first non-comment line.
+    """
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith(DECLARED_NONE_PREFIX):
+            return line[len(DECLARED_NONE_PREFIX):].strip().rstrip(".") or "no reason given"
+        if line.strip() and not line.startswith("#"):
+            return None
+    return None
 
 
 def boxes_path_for(dxf):
@@ -630,7 +663,14 @@ def report(path):
             return NOT_MEASURED
         items = boxes_items(bp)
         if not items:
-            print(f"== {path.name}: NOT MEASURED - {bp.name} carries no box, so nothing was compared.")
+            declared = sheet_surface_declaration(bp)
+            if declared is not None:
+                print(f"== {path.name}: DECLARED NONE - {bp.name} states that this page's screen draws no sheet "
+                      f"surface ({declared}), so there is no placement to compare. The declaration is in the file, not "
+                      "inferred from an empty one.")
+                return DECLARED_NONE
+            print(f"== {path.name}: NOT MEASURED - {bp.name} carries no box and no declaration, so nothing was "
+                  "compared. An empty body is not a statement that the page draws no sheet.")
             return NOT_MEASURED
         pairs = findings(items)
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
@@ -1008,6 +1048,10 @@ def main(argv):
             continue
         if got is None:
             bad = 1
+        elif got is DECLARED_NONE:
+            # Clean, and said out loud: the page declared no sheet surface and the file carries that declaration, so
+            # there was nothing here to measure rather than something that went unmeasured.
+            print(f"{arg}: DECLARED NONE - the page states its screen draws no sheet surface; nothing to compare")
         elif got is NOT_MEASURED:
             # Counted as a failure, never as a pass: a file with nothing in it was not checked, and a caller that
             # treats it as clean is reporting a verdict it does not have.
