@@ -207,14 +207,21 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val tr = chosen ?: firstOk ?: firstFailing ?: last
         // Effective depth for the deep-beam checks uses the smallest stirrup/bar trial.
         val d = tr?.d ?: (h - cover - STIRRUP_DIAS[0] - BAR_DIAS[0] / 2.0)
-        val noSection = h - cover - STIRRUP_DIAS[0] - BAR_DIAS[0] / 2.0 <= 0.0
+        // The depth the smallest bars could form. It is the one the refusal quotes, because a trial's depth depends on
+        // which bars the loop happened to try, and on a refused section the number that matters is the one that proves
+        // no arrangement fits.
+        val dSmallest = h - cover - STIRRUP_DIAS[0] - BAR_DIAS[0] / 2.0
+        val noSection = dSmallest <= 0.0
 
         val status: WallOpeningDesign.Status
         var util = 0.0
         if (noSection) {
+            // The refusal names every input that formed the depth and the depth itself, in both languages: the reader
+            // has the numbers in front of them rather than a verdict with nothing to act on. It is the same sentence
+            // the ECP lane prints for the same case.
             warn(warnList,
-                "ارتفاع العتب فوق الفتحة صغير (h = ${fmt(h)} مم) لا يستوعب الغطاء والكانة والسيخ. زد المسافة بين الفتحة وأعلى الحائط.",
-                "Lintel depth above the opening is too small (h = ${fmt(h)} mm) for cover, stirrup and bar. Increase the distance between the opening and the top of the wall.")
+                "ارتفاع العتب فوق الفتحة h = ${fmt(h)} مم لا يكفي الغطاء والكانة والسيخ: بالغطاء ${fmt(cover)} مم وأصغر كانة Φ${STIRRUP_DIAS[0].toInt()} وأصغر سيخ Φ${BAR_DIAS[0].toInt()} يكون العمق الفعال d = h − الغطاء − قطر الكانة − نصف قطر السيخ = ${fmt(dSmallest)} مم، وهو ليس موجباً. ارفع الفتحة أو زد ارتفاع الحائط؛ ولا يُعرض تصميم للعتب.",
+                "Lintel depth above the opening h = ${fmt(h)} mm does not fit the cover, the stirrup and the bars: with cover ${fmt(cover)} mm, the smallest stirrup Φ${STIRRUP_DIAS[0].toInt()} and the smallest bar Φ${BAR_DIAS[0].toInt()}, the effective depth is d = h - cover - stirrup diameter - half the bar diameter = ${fmt(dSmallest)} mm, which is not positive. Raise the opening or increase the wall height; no lintel design is reported.")
             status = WallOpeningDesign.Status.FAIL
         } else if (deep) {
             // STRUT_AND_TIE mode: 9.9.1.3 sends deep beams to Chapter 23, not implemented here.
@@ -323,7 +330,11 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         } ?: Double.NaN
         val detail = WallOpeningDesign.LintelDetail(
             depthMm = h,
-            effectiveDepthMm = max(d, 0.0),
+            // The depth as computed, not clamped: on a refused section it is the number that could not be formed, and
+            // a zero here printed as a plausible depth beside a design that was never produced. On a refused section it
+            // is the smallest bars' depth, the same figure the refusal quotes, so the row and its reason agree; a trial's
+            // depth there would be an artefact of which bars the loop tried first.
+            effectiveDepthMm = if (noSection) dSmallest else d,
             spanMm = tr?.spanMm ?: 0.0,
             clearSpanMm = clear,
             spanToDepth = if (d > 0.0 && tr != null) tr.spanMm / d else 0.0,

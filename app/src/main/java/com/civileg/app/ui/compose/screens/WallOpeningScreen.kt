@@ -536,7 +536,18 @@ fun WallOpeningScreen(
                     Box(modifier = Modifier.testTag("wo_result_status")) {
                     when (res.status) {
                         WallOpeningDesign.Status.PASS ->
-                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                            // The verdict is the result's, not a literal: a surface told "safe" in the call cannot say
+                            // anything else, whatever the ratio beside it says. And the ratio is assessed here - it is
+                            // a real utilisation when a lintel row exists - so the banner can colour above 1.0. Without
+                            // that flag it printed every design neutral, which is why this page could not show a
+                            // failure at all. Where no lintel row exists steelUtilization() returns 0.0, a placeholder
+                            // rather than a measurement, and the ratioAssessed contract is what keeps it from reading
+                            // as a comfortable zero.
+                            DesignStatusBanner(
+                                ratio = res.steelUtilization().toFloat(),
+                                isSafe = res.isSafe,
+                                ratioAssessed = res.lintel != null
+                            )
                         WallOpeningDesign.Status.NOT_ASSESSED ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
