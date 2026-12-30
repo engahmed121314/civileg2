@@ -200,7 +200,12 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         // not printed as a quantity anywhere on the sheet.
         steelBasis = TankSteelBasis.NOTE,
         steelIsQuantity = false,
-        codeNotes = listOf("Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable"),
+        codeNotes = listOf(
+            "Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable",
+            // The same sentence the calculation step prints: the thickness rule is an app assumption, and a sheet that
+            // stayed silent about it would read as a code value the reader can rely on.
+            TankWallThicknessBasis.note(result.code, result.type.name.contains("CIRCULAR"))
+        ),
         designCodeLabel = result.code.version
     )
 
