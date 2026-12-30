@@ -1496,6 +1496,15 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
                 },
                 fontSize = AppFontSize.Body, fontWeight = FontWeight.Medium
             )
+            // The sentence behind a short name, under the row it explains. It is printed whether the row ran or not:
+            // the reasoning belongs to the row, not to the case where it did not run.
+            check.detail?.let {
+                AppText(
+                    it,
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (check.notAssessed) {
                 AppText(
                     check.reason.orEmpty(),

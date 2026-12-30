@@ -38,7 +38,14 @@ data class CheckCardRow(
      * The parts the [detail] reason was written from, on a row that did not run. Null means the producer has not been
      * filled in: the card then prints an Arabic sentence saying the reason is not worded yet, with the English beneath.
      */
-    val reasonPieces: CheckReasonPieces? = null
+    val reasonPieces: CheckReasonPieces? = null,
+    /**
+     * The sentence behind a short [name], printed under the row. Null on a row that has none.
+     *
+     * Not [detail], which is the reason a row that did not run prints: this one belongs to the row itself and prints
+     * whether it ran or not.
+     */
+    val explanation: String? = null
 )
 
 /** The one place a check becomes a pass, a failure or a check that did not run. */
@@ -60,5 +67,8 @@ fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     detail = if (notAssessed) checkReasonText(reason.orEmpty()) else checkNumbers(value, limit, unit),
     state = checkRowState(isSafe, notAssessed),
     // Only a check that did not run has a reason to word; a row that ran carries its numbers and nothing else.
-    reasonPieces = if (notAssessed) reasonPieces else null
+    reasonPieces = if (notAssessed) reasonPieces else null,
+    // The entity's field is `detail`; the card's is `explanation`, because CheckCardRow already has a `detail` meaning
+    // the reason a row that did not run prints. Two fields with one name is how a card starts printing the wrong one.
+    explanation = detail
 )
