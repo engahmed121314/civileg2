@@ -901,10 +901,19 @@ class ColumnViewModel @Inject constructor(
                 res.reinforcement.numBars
             )
             val bars = placement.points ?: return null
+            // The tie is not the boundary the bars sit on: it is inside them, its own centreline at cover + half a tie
+            // from the faces. Drawing it on the bar centres would put the tie through the bars and shorten the cut
+            // length by twice the bar diameter at every side.
+            val tieCentre = com.civileg.app.domain.calculations.column.ColumnBarPlacement.offsetPolygon(
+                outline.pointsMm, cover + res.stirrups.diameter.toDouble() / 2.0
+            )
             return com.civileg.app.utils.ElementDxfDrawings.columnSectionPolygon(
                 title = "COLUMN ${res.columnType}",
                 outlineMm = outline.pointsMm,
-                tieOutlineMm = placement.insetPoints,
+                tieOutlineMm = tieCentre,
+                tieCutMm = com.civileg.app.utils.ElementDxfDrawings.Detailing.tieCutPolygon(
+                    tieCentre, res.stirrups.diameter.toDouble()
+                ),
                 barPointsMm = bars,
                 mainBarDiaMm = res.reinforcement.diameter.toDouble(),
                 tieDiaMm = res.stirrups.diameter.toDouble(),

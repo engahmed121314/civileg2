@@ -1028,6 +1028,11 @@ object ElementDxfDrawings {
         tieSpacingMm: Double,
         /** One entry per number the page entered, so every one of them is dimensioned on the sheet. */
         dimensions: List<PolygonSectionDimension>,
+        /**
+         * The tie's cutting length, mm, from [Detailing.tieCutPolygon] on the same centreline this draws the tie along.
+         * Null prints no line: a sheet does not invent a length it was not given.
+         */
+        tieCutMm: Double? = null,
         fcuMpa: Double? = null,
         fyMpa: Double? = null,
         statusWord: String? = null,
@@ -1062,7 +1067,9 @@ object ElementDxfDrawings {
             heightMm,
             "TIES \u00d8${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
             "MAIN ${barPointsMm.size}\u00d8${fmt(mainBarDiaMm)}",
-            summaryLines = sectionFactLines(null, fcuMpa, fyMpa, statusWord) + warningLines(warnings),
+            summaryLines = sectionFactLines(null, fcuMpa, fyMpa, statusWord) +
+                listOfNotNull(tieCutMm?.let { "TIE CUT ${fmt(it)} mm, closed tie with 2 x 135 hooks" }) +
+                warningLines(warnings),
             topGap = sectionDimBand(widthMm, heightMm),
             titleBelowNotes = true
         )
@@ -4519,6 +4526,49 @@ object ElementDxfDrawings {
             val per = Math.PI * (innerDiameterMm - db)
             val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
             return kotlin.math.ceil((per + hook) / 10.0) * 10.0
+        }
+
+        /**
+         * Cutting length of a closed tie whose centreline is the polygon [centrelineMm], for a bar of diameter [db].
+         *
+         * The same physics [stirrupCut] applies to a rectangle, written for any corner angle instead of four right
+         * angles: the centreline path, less what each bend eats (two straight tangents replaced by one arc) and plus the
+         * arc itself, plus the two 135 degree hooks. A tie around a T has six convex corners and two re-entrant ones, and
+         * an L five and one - the bend at a re-entrant corner turns the other way, and this reads the sign of each turn
+         * rather than assuming every corner is square.
+         *
+         * Rounded up to the next 10 mm, as [stirrupCut] is, so the schedule and the cutting list agree.
+         */
+        fun tieCutPolygon(centrelineMm: List<Pair<Double, Double>>, db: Double): Double {
+            val n = centrelineMm.size
+            require(n >= 3) { "a tie needs at least three centreline vertices, not $n" }
+            val rc = stirrupBendDia(db) / 2.0 + db / 2.0
+            var path = 0.0
+            for (i in 0 until n) {
+                val a = centrelineMm[i]
+                val b = centrelineMm[(i + 1) % n]
+                path += kotlin.math.hypot(b.first - a.first, b.second - a.second)
+            }
+            var bends = 0.0
+            for (i in 0 until n) {
+                val prev = centrelineMm[(i - 1 + n) % n]
+                val here = centrelineMm[i]
+                val next = centrelineMm[(i + 1) % n]
+                val inX = here.first - prev.first; val inY = here.second - prev.second
+                val outX = next.first - here.first; val outY = next.second - here.second
+                val inLen = kotlin.math.hypot(inX, inY); val outLen = kotlin.math.hypot(outX, outY)
+                if (inLen <= 0.0 || outLen <= 0.0) continue
+                val cross = (inX * outY - inY * outX) / (inLen * outLen)
+                val dot = (inX * outX + inY * outY) / (inLen * outLen)
+                // The turn, unsigned: a bend of a given angle costs the same whichever way it turns.
+                val turn = kotlin.math.abs(kotlin.math.atan2(cross, dot))
+                require(turn < Math.PI - 1e-6) {
+                    "the tie folds back on itself at vertex $i (turn ${Math.toDegrees(turn)} degrees), which is not a bend"
+                }
+                if (turn > 1e-9) bends += 2.0 * rc * kotlin.math.tan(turn / 2.0) - rc * turn
+            }
+            val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
+            return kotlin.math.ceil((path - bends + hook) / 10.0) * 10.0
         }
 
         fun stirrupCut(w: Double, h: Double, db: Double): Double {
