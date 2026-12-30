@@ -134,6 +134,31 @@ class ShearWallCouplingBeamTest {
     }
 
     @Test
+    fun atOrAboveFourTheDiagonalChecksDoNotRunBecauseTheClauseAsksForNone() {
+        // 3000/600 = 5. 6-8-3-7 (أ) sends the beam to 6-8-2-3-1, whose items are the width-to-depth ratio, the
+        // positive-to-negative capacity ratio, tension splices with hoops, the design shear from the plastic moments
+        // and the hoop spacing: none of them is a diagonal bar, a group count or Eq 6-66. (د) governs only a beam
+        // «يتم تسليحها باستخدام التسليح القطري», and this band is not offered that route.
+        val res = ECPShearWall().designWall(wall(ln = 3000.0, h = 600.0, shear = 400.0))
+        assertNull("no four-bars row in this band", row(res, "Diagonal bars per group"))
+        assertNull("no Eq 6-66 row in this band", row(res, "Eq 6-66"))
+        assertNull("no demand row in this band", row(res, "Coupling beam shear"))
+        assertTrue("no diagonal refusal in this band: ${res.unassessed}",
+            res.unassessed.none { it.contains("Coupling beam") })
+        val note = res.codeNotes.first { it.contains("6-8-3-7 أ") }
+        assertTrue("the note says why: $note", note.contains("ask for no diagonal reinforcement"))
+        assertTrue("the note carries the ratio, not a format string: $note", note.contains("Ln/h = 5.00"))
+    }
+
+    @Test
+    fun atOrBelowTwoTheDiagonalChecksStillRun() {
+        // 900/600 = 1.5: (ب) requires the two intersecting diagonal groups, so (د) applies to this beam.
+        val res = ECPShearWall().designWall(wall(ln = 900.0, h = 600.0))
+        assertNotNull(row(res, "Diagonal bars per group"))
+        assertNotNull(row(res, "Eq 6-66"))
+    }
+
+    @Test
     fun anOrdinaryWallGetsNoCouplingBeamRows() {
         val res = ECPShearWall().designWall(wall(wallType = WallType.ORDINARY))
         assertNull(row(res, "Coupling beam"))
