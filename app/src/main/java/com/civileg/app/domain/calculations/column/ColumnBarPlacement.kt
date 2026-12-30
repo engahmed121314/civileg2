@@ -68,6 +68,53 @@ object ColumnBarPlacement {
      * [reason] says which - nothing is guessed and no bar is moved onto a corner the section does not have.
      */
     /**
+     * [outlineMm] moved inward by [insetMm]: each edge shifted by the inset along its inward normal, consecutive edges
+     * joined where their offset lines meet.
+     *
+     * This is the boundary a tie and the bars inside it follow, and the two use different insets - the bars sit at cover
+     * plus the tie plus half a bar, the tie's own centreline at cover plus half a tie - so the offset is one function
+     * rather than arithmetic repeated at each caller. [outlineMm] must run counter-clockwise in the section's own axes,
+     * which is the convention [ColumnSectionGeometry] keeps; for such an outline the inward normal of an edge is its
+     * left normal.
+     */
+    fun offsetPolygon(outlineMm: List<Pair<Double, Double>>, insetMm: Double): List<Pair<Double, Double>> {
+        val n = outlineMm.size
+        if (n < 3) return outlineMm
+        fun edgeNormal(i: Int): Pair<Double, Double> {
+            val (x0, y0) = outlineMm[i]
+            val (x1, y1) = outlineMm[(i + 1) % n]
+            val len = kotlin.math.hypot(x1 - x0, y1 - y0)
+            return if (len <= 0.0) 0.0 to 0.0 else (-(y1 - y0) / len) to ((x1 - x0) / len)
+        }
+        fun offsetEdge(i: Int): Pair<Pair<Double, Double>, Pair<Double, Double>> {
+            val (x0, y0) = outlineMm[i]
+            val (x1, y1) = outlineMm[(i + 1) % n]
+            val (nx, ny) = edgeNormal(i)
+            return ((x0 + insetMm * nx) to (y0 + insetMm * ny)) to ((x1 + insetMm * nx) to (y1 + insetMm * ny))
+        }
+        fun intersection(
+            a: Pair<Pair<Double, Double>, Pair<Double, Double>>,
+            b: Pair<Pair<Double, Double>, Pair<Double, Double>>
+        ): Pair<Double, Double>? {
+            val (p1, p2) = a
+            val (p3, p4) = b
+            val d1x = p2.first - p1.first; val d1y = p2.second - p1.second
+            val d2x = p4.first - p3.first; val d2y = p4.second - p3.second
+            val den = d1x * d2y - d1y * d2x
+            if (kotlin.math.abs(den) < 1e-9) return null
+            val t = ((p3.first - p1.first) * d2y - (p3.second - p1.second) * d2x) / den
+            return (p1.first + t * d1x) to (p1.second + t * d1y)
+        }
+        val out = ArrayList<Pair<Double, Double>>(n)
+        for (i in 0 until n) {
+            val prev = offsetEdge((i - 1 + n) % n)
+            val here = offsetEdge(i)
+            out += intersection(prev, here) ?: here.first
+        }
+        return out
+    }
+
+    /**
      * How many convex corners [outlineMm] has: the fewest bars the section can hold, one on each.
      *
      * A T has six and an L five, so a T cannot be placed with the four bars a rectangular column's minimum names - and a
@@ -94,37 +141,8 @@ object ColumnBarPlacement {
     ): Placement {
         if (outlineMm.size < 3) return Placement(null, "an outline of ${outlineMm.size} vertices is not a section")
         val inset = coverMm + tieDiaMm + barDiaMm / 2.0
-        // The offset boundary: each edge moved inward by the edge distance, consecutive edges joined where their offset
-        // lines meet. For a counter-clockwise outline the inward normal of an edge is its left normal.
         val n = outlineMm.size
-        fun edgeNormal(i: Int): Pair<Double, Double> {
-            val (x0, y0) = outlineMm[i]
-            val (x1, y1) = outlineMm[(i + 1) % n]
-            val len = kotlin.math.hypot(x1 - x0, y1 - y0)
-            return if (len <= 0.0) 0.0 to 0.0 else (-(y1 - y0) / len) to ((x1 - x0) / len)
-        }
-        fun offsetEdge(i: Int): Pair<Pair<Double, Double>, Pair<Double, Double>> {
-            val (x0, y0) = outlineMm[i]
-            val (x1, y1) = outlineMm[(i + 1) % n]
-            val (nx, ny) = edgeNormal(i)
-            return ((x0 + inset * nx) to (y0 + inset * ny)) to ((x1 + inset * nx) to (y1 + inset * ny))
-        }
-        fun intersection(a: Pair<Pair<Double, Double>, Pair<Double, Double>>, b: Pair<Pair<Double, Double>, Pair<Double, Double>>): Pair<Double, Double>? {
-            val (p1, p2) = a
-            val (p3, p4) = b
-            val d1x = p2.first - p1.first; val d1y = p2.second - p1.second
-            val d2x = p4.first - p3.first; val d2y = p4.second - p3.second
-            val den = d1x * d2y - d1y * d2x
-            if (kotlin.math.abs(den) < 1e-9) return null
-            val t = ((p3.first - p1.first) * d2y - (p3.second - p1.second) * d2x) / den
-            return (p1.first + t * d1x) to (p1.second + t * d1y)
-        }
-        val insetPoints = ArrayList<Pair<Double, Double>>(n)
-        for (i in 0 until n) {
-            val prev = offsetEdge((i - 1 + n) % n)
-            val here = offsetEdge(i)
-            insetPoints += intersection(prev, here) ?: here.first
-        }
+        val insetPoints = offsetPolygon(outlineMm, inset)
         // Distance from a point to the outline, and whether it is inside it: the two tests that decide whether the
         // offset boundary is a section at all. A cover that does not fit produces an offset boundary that folds
         // outside the section, which this catches rather than placing bars in the concrete or outside the member.
