@@ -50,7 +50,8 @@ fun localizedBoqText(text: String): String {
         HordiSlabSteelBasis.TOTAL_NOTE to stringResource(R.string.hordi_steel_total),
         HordiSlabSteelBasis.NONE_NOTE to stringResource(R.string.hordi_steel_none),
         HordiSlabSteelBasis.STRIP_NOTE to stringResource(R.string.hordi_steel_strip),
-        TankSteelBasis.NOTE to stringResource(R.string.tank_steel_basis),
+        TankSteelBasis.SCHEDULE_NOTE to stringResource(R.string.tank_steel_schedule),
+        TankSteelBasis.NO_SCHEDULE_NOTE to stringResource(R.string.tank_steel_no_schedule),
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
         // The project BOQ's stored-aggregate sentences: whole sentences, before the short fragments below them.

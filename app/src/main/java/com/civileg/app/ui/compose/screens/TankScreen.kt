@@ -423,7 +423,12 @@ fun TankScreen(
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
-                            SteelBasisNote(com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE, R.string.tank_steel_basis)
+                            // The basis follows the figure: the schedule's total, or the statement that no schedule was
+                            // issued and no weight is computed.
+                            SteelBasisNote(
+                                com.civileg.app.domain.calculations.base.TankSteelBasis.note(res.steelFromSchedule),
+                                if (res.steelFromSchedule) R.string.tank_steel_schedule else R.string.tank_steel_no_schedule
+                            )
                         }
                     }
                 }
