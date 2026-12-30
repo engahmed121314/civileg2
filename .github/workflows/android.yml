@@ -484,6 +484,17 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # Only on a failing run: this is the artifact that answers "why did the UI stop answering". Without it a
+      # hang is a symptom with no thread, which is what the reachability failures were for three days.
+      - name: Upload hang diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: anr-diagnostics
+          path: app/build/anr/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # The play flavour is compiled and packaged on every run and its UI was never exercised, so a crash in
   # the flavour-specific code - AdManager, AdComponents, BillingManager, the BILLING permission, the AdMob
   # meta-data - would reach a build Ahmed ships without anything noticing. This job runs the two smoke

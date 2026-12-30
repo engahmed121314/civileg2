@@ -45,6 +45,27 @@ if [ "$TEST_EXIT" -ne 0 ] && python3 tools/ci/only_compose_launch_failures.py; t
   ./gradlew connectedFreeDebugAndroidTest $RUNNER_ARGS -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
   TEST_EXIT=$?
 fi
+# A hang is the one failure this suite cannot describe after the fact. The report says a wait expired and
+# nothing else, and the emulator takes /data/anr with it when the runner tears down - so on 28, 29 and 30 Dec
+# the same failure happened six times and not one artifact named a blocked thread. Capture the evidence while
+# the device is still up, on the failing path only: traces name the thread that was stuck, logcat carries the
+# ANR line with its reason, and the bugreport is the only source that also covers SystemUI and the launcher,
+# which is what a "the UI stopped answering" row needs before it can name a culprit rather than a symptom.
+capture_hang_diagnostics() {
+  local out="app/build/anr"
+  mkdir -p "$out"
+  # The google_apis image is debuggable, so root is available; without it /data/anr is unreadable and the
+  # capture is a bugreport and a logcat instead of nothing.
+  adb root >/dev/null 2>&1 || true
+  sleep 2
+  # One traces.txt on older images, one file per hang on newer ones: dump the directory, then every file in it.
+  adb exec-out sh -c 'ls -l /data/anr 2>&1; for f in /data/anr/*; do echo "===== $f"; cat "$f"; done' > "$out/traces.txt" 2>&1 || true
+  adb shell dumpsys activity processes > "$out/processes.txt" 2>&1 || true
+  adb logcat -d -v threadtime > "$out/logcat.txt" 2>&1 || true
+  adb bugreport "$out/bugreport.zip" >/dev/null 2>&1 || true
+  ls -l "$out" || true
+}
+if [ "$TEST_EXIT" -ne 0 ]; then capture_hang_diagnostics; fi
 # Read the actual variant application id, never assume a suffix.
 PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])')
 if [ -z "$PACKAGE" ]; then exit 1; fi
