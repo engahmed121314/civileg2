@@ -71,6 +71,12 @@ ROOTS = ["app/src", "core"]
 EXTS = {".kt", ".xml", ".java"}
 BASELINE = Path("tools/guards/page_citations_baseline.json")
 
+# Set by --root: the tree to read, and the base its file keys are relative to. Without it the guard reads the
+# repository it lives in and keys its findings the way the checked-in baseline is keyed, which is what CI runs;
+# with it the guard is a program that can be pointed at a fixture, which is the only way its own rules can be
+# exercised - an import-only case test proves the matcher and never the program CI starts.
+ROOT_BASE = None
+
 PATTERNS = [
     re.compile(r"printed\s+pp?\.\s*\d"),
     re.compile(r"PDF\s+page\s+\d"),
@@ -264,7 +270,7 @@ def cites():
                 if matches(line):
                     n += 1
             if n:
-                found[str(path)] = n
+                found[str(path.relative_to(ROOT_BASE)) if ROOT_BASE is not None else str(path)] = n
     return found
 
 
@@ -287,6 +293,23 @@ def scan_problems():
 
 
 def main(argv):
+    global ROOTS, BASELINE, ROOT_BASE
+    argv = list(argv)
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("usage: --root takes the path of the repository to read")
+            return 2
+        ROOT_BASE = Path(argv[i + 1]).resolve()
+        ROOTS = [str(ROOT_BASE)]
+        del argv[i:i + 2]
+    if "--baseline" in argv:
+        i = argv.index("--baseline")
+        if i + 1 >= len(argv):
+            print("usage: --baseline takes the path of the baseline file to read or write")
+            return 2
+        BASELINE = Path(argv[i + 1])
+        del argv[i:i + 2]
     if "--write-baseline" in argv or "--ratchet" in argv:
         found = cites()
         broken = scan_problems()
