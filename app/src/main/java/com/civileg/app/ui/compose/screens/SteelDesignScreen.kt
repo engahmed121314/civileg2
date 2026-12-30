@@ -3312,6 +3312,7 @@ private fun frictionClassLabel(cls: String): String = stringResource(
     }
 )
 
+@Composable
 fun PropertyLine(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
