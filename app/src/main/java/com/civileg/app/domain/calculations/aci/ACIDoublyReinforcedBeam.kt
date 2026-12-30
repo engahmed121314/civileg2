@@ -218,7 +218,7 @@ class ACIDoublyReinforcedBeam {
         val muExcess = Mu - PHI_FLEXURE * mn1  // N.mm
 
         // Compression steel stress by strain compatibility at the tension-controlled neutral axis c = a1 / beta1:
-        // eps's = eps_cu (c - d')/c, fs' = min(fy, Es eps's) (ACI 318-19 22.2.1 strain compatibility; section number from recall, printed page not checked).
+        // eps's = eps_cu (c - d')/c, fs' = min(fy, Es eps's) (ACI 318-14 22.2.1 strain compatibility; section number from recall, printed page not checked).
         // The old form assumed fs' = fy with no check.
         val cLimit = a1 / beta1
         val fsComp = (E_S * EPSILON_CU * (cLimit - dPrime) / cLimit).coerceIn(0.0, fy)
@@ -265,7 +265,7 @@ class ACIDoublyReinforcedBeam {
 
         // Capacity Check (provided steel): section equilibrium by strain compatibility, solved for c by bisection.
         // T = As fst, fst = min(fy, Es eps_t); C = 0.85 f'c b beta1 c + As' (fs' - 0.85 f'c), fs' = min(fy, Es eps's).
-        // phi from net tensile strain eps_t: 0.9 at eps_t >= 0.005, 0.65 at eps_t <= fy/Es, linear between (ACI 318-19 Table 21.2.2; section from recall, page not checked).
+        // phi from net tensile strain eps_t: 0.9 at eps_t >= 0.005, 0.65 at eps_t <= fy/Es, linear between (ACI 318-14 Table 21.2.2; section from recall, page not checked).
         var cLo = 1e-3
         var cHi = d
         fun fsT(c: Double) = (E_S * EPSILON_CU * (d - c) / c).coerceIn(0.0, fy)

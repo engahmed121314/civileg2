@@ -719,7 +719,7 @@ data class FrameAnalysisSettings(
                 LoadCombinationFrame("0.9DL + 1.3WL (ECP 203 مع.3-8)", 0.9, 0.0, 1.3, "0.9DL + 1.3WL (ECP 203 Eq 3-8)")
             )
             DesignCode.ACI -> listOf(
-                // ACI 318-19 البند 5.3 (الرياح بمستوى القوة 1.0W منذ ACI 318-11)
+                // ACI 318-14 البند 5.3 (الرياح بمستوى القوة 1.0W منذ ACI 318-11)
                 LoadCombinationFrame("1.2DL + 1.6LL (ACI 318)", 1.2, 1.6, 0.0, "1.2DL + 1.6LL (ACI 318)"),
                 LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (ACI 318)", 1.2, 1.0, 1.0, "1.2DL + 1.0LL + 1.0WL (ACI 318)"),
                 LoadCombinationFrame("0.9DL + 1.0WL (ACI 318)", 0.9, 0.0, 1.0, "0.9DL + 1.0WL (ACI 318)")
