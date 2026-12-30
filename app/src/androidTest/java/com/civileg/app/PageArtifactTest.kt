@@ -2267,9 +2267,9 @@ class PageArtifactTest {
             // there a DXF to have drawn text in.
             if (SheetTextRecorder.everWritten == 0) {
                 k.failures += "SHEET TEXT: " + page + " exported a DXF and the recorder wrote no box for any text in " +
-                    "it - the sheet was never drawn on screen during the run, so 03-drawing-boxes.txt carries a " +
-                    "header and no boxes and the overlap gate has nothing to measure. Drawing the sheet before the " +
-                    "export is what measures this page."
+                    "it - the export drew no sheet text, so 03-drawing-boxes.txt carries a header and no boxes " +
+                    "and the overlap gate has nothing to measure. Drawing the sheet before the export is what " +
+                    "measures this page."
             }
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -4069,6 +4069,19 @@ class PageArtifactTest {
      * recovered anyway in case a device still shows it.
      */
     private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = SampleKit.EXPORT_WINDOW_MS): File? {
+        // The boxes file is named after 03-drawing and tied to its sha, so it has to be 03-drawing's own drawing. The
+        // screen's sheet is cleared here and the export's text recorded in its place: the DXF adds the paper frame and
+        // the title block, which the screen never draws, so the screen's boxes are short of them. On the column sheet
+        // of run 52558287392 the file held 62 boxes for a drawing of 70 texts and the eight it missed were the title
+        // block. Both calls are needed and neither is enough alone: beginPass clears the file, beginExport lets the
+        // exporter write into it.
+        //
+        // Only for 03-drawing. A page that also exports 09-combined writes a different drawing, and this file is not
+        // that drawing's: leaving the guard in place for it keeps the file describing the sheet the checker reads.
+        if (name == "03-drawing") {
+            SheetTextRecorder.beginPass()
+            SheetTextRecorder.beginExport()
+        }
         val before = dxfFiles().keys
         val startedAt = System.currentTimeMillis()
         val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
