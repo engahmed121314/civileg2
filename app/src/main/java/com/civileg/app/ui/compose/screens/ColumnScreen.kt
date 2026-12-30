@@ -1412,7 +1412,7 @@ private fun ColumnResultCard(
             if (result.stirrups.zones.isNotEmpty()) {
                  AppText(stirrupCaption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
                  result.stirrups.zones.forEach { zone ->
-                     ResultDataRow("${zone.name} (${String.format(java.util.Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
+                     ResultDataRow("${zoneLabel(zone.name)} (${String.format(java.util.Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
                  }
             } else {
                 ResultDataRow(stirrupRowLabel, result.stirrups.description)
@@ -1709,4 +1709,26 @@ internal fun columnBarInfos(
     val pts = p.points.orEmpty()
     // The four corner bars are the first four points the rule emits, in its own order (x0,y0), (x1,y0), (x0,y1), (x1,y1).
     return pts.mapIndexed { i, (x, y) -> BarInfo(x, y, diameter, isCorner = i < 4) }
+}
+
+/**
+ * The name of a stirrup zone as the card prints it.
+ *
+ * The engine names its zones in English because the sheet, the DXF and the PDF are English (ADR-005/009). The card is
+ * prose in the reader's language, so the page words the four names the engine produces rather than printing the engine's
+ * own words in an Arabic card, where a row label in English sits beside a row label in Arabic and the card reads as two
+ * apps.
+ *
+ * An engine name this map does not know is printed as it came rather than guessed at: a zone the page has not been
+ * taught is better named in English than named wrongly in Arabic, and the count of names is small enough that a new one
+ * is a decision, not an accident. The clause references and the lengths beside the label stay Latin and left to right -
+ * only the prose becomes Arabic.
+ */
+@androidx.compose.runtime.Composable
+private fun zoneLabel(engineName: String): String = when (engineName.trim().lowercase()) {
+    "confined zone, bottom" -> androidx.compose.ui.res.stringResource(R.string.column_zone_confined_bottom)
+    "confined zone, top" -> androidx.compose.ui.res.stringResource(R.string.column_zone_confined_top)
+    "between the zones" -> androidx.compose.ui.res.stringResource(R.string.column_zone_between)
+    "stair stirrups" -> androidx.compose.ui.res.stringResource(R.string.column_zone_stair_stirrups)
+    else -> engineName
 }

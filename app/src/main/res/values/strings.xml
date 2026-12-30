@@ -4559,4 +4559,8 @@
     <string name="steel_conn_end_note">Bolted and hybrid connections are not offered here: the bolt diameter, the number of bolts and the pattern decide the net area and the shear-lag factor, and this page does not collect them.</string>
     <string name="steel_conn_welded_note">Welded: the design takes the full gross area with U = 1.0, the Table D3.1 value for a transverse weld. Weld length and direction are not read, so a longitudinal weld is not designed here.</string>
     <string name="steel_pu_demand_kn">Pu = %1$s kN in tension</string>
+    <string name="column_zone_confined_bottom">confined zone, bottom</string>
+    <string name="column_zone_confined_top">confined zone, top</string>
+    <string name="column_zone_between">between the zones</string>
+    <string name="column_zone_stair_stirrups">stair stirrups</string>
 </resources>
