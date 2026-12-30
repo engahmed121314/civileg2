@@ -80,7 +80,9 @@ object RaftTakeoff {
         val dia = strip.bottom.barDiameter
         if (dia <= 0.0) return null
         val row = aciSbcRow(dia, strip.bottom.spacing, res.coverMm)
-        val code = if (input.code == DesignCode.ACI) "ACI 318M-14" else "SBC 304-CR-18"
+        // The printed citation carries the code name, not the edition year: the year is not what a reader acts on,
+        // and this line is printed rather than commented.
+        val code = if (input.code == DesignCode.ACI) "ACI 318" else "SBC 304"
         return "Bar lap: $code Table 25.5.2.1 Class B = 1.3 ld, ld from 25.4.2 at k=" + row.k + " (" +
             (if (row.met) "clear cover " else "other cases: clear cover ") +
             "%.0f mm, clear spacing %.0f mm".format(row.clearCoverMm, row.clearSpacingMm) + "), " +
