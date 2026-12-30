@@ -109,3 +109,5 @@ Release APK: `CivilEngineerPro-1.8.0.apk` (versionCode 8, minSdk 26, targetSdk 3
 
 Baseline public release: reinforced concrete, steel, seismic, frame analysis,
 quantity surveying, drawings and PDF reports for ECP / ACI / SBC.
+
+<!-- APK build vehicle for 9c245591d: this line exists only so the pull_request run carries android.yml, which an empty diff skips. Close the PR without merging. -->
