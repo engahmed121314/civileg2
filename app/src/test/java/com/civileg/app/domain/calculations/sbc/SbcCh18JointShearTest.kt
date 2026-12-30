@@ -259,4 +259,23 @@ class SbcCh18JointShearTest {
         assertEquals(160000.0, row.jointAreaMm2, 1e-9)
         assertEquals(0.85 * 1.7 * sqrtFc24 * 160000.0 / 1000.0, row.capacityKn, 0.001)
     }
+
+    @Test
+    fun narrowBeamIntoAWideColumn_capsTheEffectiveJointWidth() {
+        // 18.8.4.3: an 800 wide column with 250 wide beams framing into it. The beam axis is at the column centre, so
+        // twice the distance from the axis to the column side is 800 and does not bind; beam width plus joint depth
+        // is 250 + 400 = 650, which does. Aj is 650 x 400 = 260000, not the column section area of 320000.
+        val (nodes, members) = frame(columnWidth = 800.0, columnDepth = 400.0, beamWidth = 250.0)
+        val r = SbcCh18JointShear.check(
+            nodes = nodes, members = members, designs = designsOf(members, 800.0, 800.0),
+            solves = listOf(solve(1, 60.0)), isPartOfSfrs = true
+        )
+        val row = r.rows.single { it.nodeId == 2 }
+        // 250 is below 0.75 x 800, so no in-plane face is confined by its beam and k = 1.0.
+        assertEquals(0, row.confinedSides)
+        assertEquals(1.0, row.strengthFactor, 1e-9)
+        assertEquals(260000.0, row.jointAreaMm2, 1e-9)
+        assertEquals(0.85 * 1.0 * sqrtFc24 * 260000.0 / 1000.0, row.capacityKn, 0.001)
+        assertTrue(row.notFormed.any { it.contains("650") && it.contains("800") })
+    }
 }
