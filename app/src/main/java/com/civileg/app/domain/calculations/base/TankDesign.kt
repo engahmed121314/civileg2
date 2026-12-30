@@ -252,7 +252,7 @@ object TankSheetBarNotes {
  * The tank wall thickness rule, and the sentence that says where it comes from.
  *
  * No printed ECP 203, ACI or SBC clause gives a tank wall thickness. ECP 203 names a tank only to class its exposure
- * (Table 4-11, printed 4-68) and does not size its wall; the ACI and SBC paths here are generic member checks, since
+ * (Table 4-11) and does not size its wall; the ACI and SBC paths here are generic member checks, since
  * SBC 304 1.4.8 excludes tanks. The rule the engines apply is an app assumption, so every surface that prints the
  * thickness prints one of these sentences and none of them cites a clause for it.
  */
