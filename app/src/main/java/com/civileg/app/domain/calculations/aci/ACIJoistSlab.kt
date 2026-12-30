@@ -234,7 +234,7 @@ class ACIJoistSlab : HordiSlabDesign {
         // ── Serviceability — ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy l/h ──
         // (supplied bilingual ACI translation; TOC provenance
         // matched to the official ACI 318M-14 preview per independent recovery check)
-        val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability)
+        val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability, bw, ribSpacing - bw)
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
         // The deflection family's note. ACI 318M-14 9.3.2 is the clause this engine already cited from the
@@ -244,18 +244,26 @@ class ACIJoistSlab : HordiSlabDesign {
             !serv.evaluated -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
                 DesignCode.ACI, false, "the deflection check needs the support condition and loading: " + serv.summary, servSite,
                 extraClauses = listOf("ACI 318 9.3.1.1"))
+            serv.openItem != null -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+                DesignCode.ACI, false, serv.summary, servSite,
+                extraClauses = listOf("ACI 318 24.2.1", "ACI 318 24.2.2"))
             !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
-                DesignCode.ACI, false, serv.summary + "; the beam table applied to a joist is not a code acceptance and its ratio is not met, so the calculated deflection limits of ACI 318 9.3.2 have to be satisfied", servSite,
+                DesignCode.ACI, false, serv.summary + "; the joist fails the geometry of 9.8, 9.8.1.8 designs it as slabs and beams where Table 9.3.1.1 applies, and its ratio is not met, so the calculated deflection limits of ACI 318 9.3.2 have to be satisfied", servSite,
                 extraClauses = listOf("ACI 318 9.3.2"))
             else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(
-                DesignCode.ACI, false, serv.summary, serv.summaryAr, servSite, extraClauses = listOf("ACI 318 9.3.1.1"))
+                DesignCode.ACI, false, serv.summary, serv.summaryAr, servSite, extraClauses = listOf("ACI 318 9.8"))
         }
         if (!serv.evaluated) {
             servWarnings.add("Deflection check needs the support condition and loading: " + servNote.text)
+        } else if (serv.openItem != null) {
+            servNotes.add(servNote.text)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + servNote.text)
         } else {
-            servNotes.add("Deflection deemed-to-satisfy PASS: " + servNote.text)
+            // The summary says what was checked - the 9.8 geometry for a joist that satisfies it, or the span/depth
+            // table on the 9.8.1.8 route - so the note is the summary itself. A PASS prefix over a geometry sentence
+            // would name a check this engine did not make, and it would read differently from the SBC caller.
+            servNotes.add(servNote.text)
         }
 
         val isSafe = isGeometrySafe && coverOk && toppingOk && bondOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
@@ -271,7 +279,7 @@ class ACIJoistSlab : HordiSlabDesign {
             if (asProvided < astRequired) addAll(fitWarnings)
             if (!isFlexureSafe) addAll(flexureWarnings)
             if (!isShearSafe) addAll(shearWarnings)
-            if (serv.evaluated && !serv.safe) addAll(servWarnings)
+            if (serv.failed) addAll(servWarnings)
         }
 
         return SlabDesignResult(
@@ -305,9 +313,10 @@ class ACIJoistSlab : HordiSlabDesign {
             ) + servNotes,
             bondClassAssessed = bondAssessed, // 20.2.2.4 / 20.2.1.4: the declared surface is the check
             barBondClass = barBondClass, // the caller's selection, now assessed against 20.2.2.4
-            serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
+            // True only when the deflection check itself was assessed; a passing geometry is not one.
+            serviceabilityAssessed = serv.assessed,
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
-            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
+            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || serv.failed,
             failedCheckReasons = failedCheckReasons
         )
     }

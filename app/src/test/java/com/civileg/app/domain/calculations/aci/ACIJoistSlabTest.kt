@@ -47,7 +47,7 @@ class ACIJoistSlabTest {
         // Vc = 0.17 x sqrt(24) x 150 x 211 / 1000 = 26.359 kN, x 1.1 (9.8.1.5) = 28.995 kN,
         // x phi 0.75 (Table 21.2.1) = 21.746 kN. Vu 15 kN passes.
         assertEquals(21.746141, r.shearCapacity, 1e-5)
-        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+        HordiPolicyAssertions.assertGeometryIsTheVerdict(r,
             "l/h 12 against 16, and every check this engine performs passes")
         assertEquals(false, r.assessedFailure)
         // Hand case: fc' = 0.8 x 30 = 24 MPa, d = 250 - 25 - 8 - 12/2 = 211 mm (cover 25, link 8, bar 12),
@@ -65,7 +65,7 @@ class ACIJoistSlabTest {
         val below = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.746)
         assertTrue(below.warnings.none { it.startsWith("Shear:") })
         assertEquals(false, below.assessedFailure)
-        HordiPolicyAssertions.assertIncompleteNotCertified(below, "Vu 21.746 kN sits just under phiVc")
+        HordiPolicyAssertions.assertGeometryIsTheVerdict(below, "Vu 21.746 kN sits just under phiVc")
 
         val above = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.747)
         assertFalse(above.isSafe)
@@ -75,12 +75,23 @@ class ACIJoistSlabTest {
         assertTrue(above.codeNotes.any { it.contains("22.5.5.1 at Nu = 0") && it.contains("9.8.1.5") && it.contains("Table 21.2.1") })
     }
 
-    @Test fun `declared failing deflection check is not safe with the failure warning`() {
-        // span 6000 mm: l/h = 6000/250 = 24 > 16
+    @Test fun `a 6 m rib meets the 9_8 geometry and its deflection is not assessed`() {
+        // span 6000 mm on a 250 mm rib: l/h = 24, which used to fail Table 9.3.1.1. 9.3.1.1's subject is beams and
+        // 9.8 gives a joist no span/depth rule, so the ratio was never this member's check; 24.2.1 and 24.2.2 require
+        // a calculated deflection and this page does not make one. Was:
+        //     assertFalse(r.isSafe)
+        //     assertTrue(r.warnings.any { it.contains("Deflection deemed-to-satisfy FAILED") })
+        //     assertEquals(true, r.assessedFailure)
         val r = design(6000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
-        assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Deflection deemed-to-satisfy FAILED") })
-        assertEquals(true, r.assessedFailure)
+        assertFalse("the member is not safe on a deflection that was not assessed", r.isSafe)
+        assertFalse("nothing failed, so assessedFailure must not be true", r.assessedFailure ?: false)
+        val sentence = (r.codeNotes + r.warnings).firstOrNull { it.contains("24.2.1") }
+        assertTrue(
+            "the page must state the deflection it does not assess. notes: ${r.codeNotes} warnings: ${r.warnings}",
+            sentence != null
+        )
+        assertTrue("it names 24.2.2 as well: $sentence", sentence!!.contains("24.2.2"))
+        assertTrue("it states the geometry it did check: $sentence", sentence.contains("9.8.1.2"))
     }
 
     // Bar selection and rib minimum steel, ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin).
@@ -107,7 +118,7 @@ class ACIJoistSlabTest {
         assertEquals(307.88, r.providedReinforcement, 0.5)
         // geometry, steel area and the declared deflection check all pass; the page stays INCOMPLETE on
         // the unassessed deflection, never SAFE.
-        HordiPolicyAssertions.assertIncompleteNotCertified(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
+        HordiPolicyAssertions.assertGeometryIsTheVerdict(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
     }
 
     @Test fun `no bar arrangement means a marked ratio, not a printed 200 percent`() {

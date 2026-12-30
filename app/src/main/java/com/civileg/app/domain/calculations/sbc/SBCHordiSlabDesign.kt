@@ -287,15 +287,24 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("SBC 304 §9.8: one-way joist (hordi) design (independent SBC implementation)")
 
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
-        val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
+        val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing - ribWidth)
         if (!serv.evaluated) {
             val w = "Enter the inputs for the deflection check: ${serv.summary}"
             warnLtr(warnList, w)
             missingInputWarnings.add(w)
+        } else if (serv.openItem != null) {
+            // INCOMPLETE, not failed: a check was made and it passed (the 9.8 geometry), and a check the code
+            // requires was not made (the deflection of 24.2). The note says both, in that order. It is a note and
+            // not a warning because nothing failed on this member - a warning here would make every page read as
+            // if it had, and it would be emitted on a result that claims it assessed the check.
+            codeNotes.add(serv.summary)
         } else if (!serv.safe) {
             warnLtr(warnList, "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
-            codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
+            // The summary says what was checked: the 9.8 geometry for a joist that satisfies it, or the
+            // span/depth table on the 9.8.1.8 route. A "PASS" prefix over a geometry sentence would name the
+            // wrong check, so the note is the summary itself.
+            codeNotes.add(serv.summary)
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
         codeNotes.add("φ_flex = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1, computed from the provided steel); no material partial factors (γc/γs) exist in SBC 304")
@@ -320,7 +329,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (!isShearSafe) add("Shear capacity insufficient, SBC 304 22.5.6.1 with the 9.8.1.5 joist factor")
             if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304 21.2.2")
             if (rhoFinal > rhoBal * 1.5) add("Reinforcement ratio above 1.5 times the balanced ratio")
-            if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
+            if (serv.failed) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
         }
 
         return SlabDesignResult(
@@ -339,9 +348,11 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
-            serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
+            // True only when the deflection check itself was assessed. A geometry check that passed is not a
+            // deflection assessment, so this stays false and the page can say the deflection is open.
+            serviceabilityAssessed = serv.assessed,
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
-            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || serv.failed,
             failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304 balanced reinforcement, input outside the computed range)" else null

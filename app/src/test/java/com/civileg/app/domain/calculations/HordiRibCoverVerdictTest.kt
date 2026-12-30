@@ -41,7 +41,7 @@ class HordiRibCoverVerdictTest {
     fun `cover at the Table 20_6_1_3_1 minimum is not a failure`() {
         val r = sbc(20.0)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.none { it.contains("Table 20.6.1.3.1") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+        HordiPolicyAssertions.assertGeometryIsTheVerdict(r,
             "cover 20 mm is the Table 20.6.1.3.1 minimum and the rib holds two bars per row")
     }
 

@@ -31,9 +31,18 @@ enum class DeflectionLoadingApplicability {
  * undeclared); safe is meaningless unless assessed is true. */
 data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed,
     /** The same summary in Arabic, when the producer builds one. Empty until it does. */
-    val summaryAr: String = "") {
+    val summaryAr: String = "",
+    /** The check this result leaves open, named, when a check was made and another one the code requires was not.
+     *  Null when nothing is open. A result with an open item is neither a pass nor a failure: it is incomplete, and
+     *  every caller has to say so rather than read [safe] for a verdict. */
+    val openItem: String? = null) {
     /** A ratio was actually evaluated (code-grounded or approximate). Approximate results keep their honest pass/fail but are never "assessed". */
     val evaluated: Boolean get() = assessed || computed
+
+    /** A real, evaluated failure: something was checked, it did not meet its limit, and nothing was left open.
+     *  An incomplete result is not a failure, and a result that only routes the member somewhere is not one either
+     *  unless its own ratio was formed and missed. */
+    val failed: Boolean get() = openItem == null && evaluated && !safe
 }
 
 /**
@@ -70,6 +79,12 @@ private fun calculationRequiredAr(reason: String): String = "$reason — حسا�
  * explicit ordinary-loading/no-sensitive-elements declaration.
  */
 object HordiDeemedToSatisfy {
+    /** SBC 304 / ACI 318 9.8.1.2: rib width at least 100 mm at any location along the depth. */
+    const val JOIST_MIN_RIB_WIDTH_MM = 100.0
+
+    /** SBC 304 / ACI 318 9.8.1.4: clear spacing between ribs not over 750 mm. */
+    const val JOIST_MAX_CLEAR_SPACING_MM = 750.0
+
 
     /** The support condition in the words the slab screen prints (slab_sup_*), for the Arabic summary. */
     fun labelAr(cond: SlabSupportCondition): String = when (cond) {
@@ -152,13 +167,61 @@ object HordiDeemedToSatisfy {
             summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ECP 203 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")
     }
 
+    /**
+     * The three geometry limits SBC 304 (and ACI 318) chapter 9.8 prints for a one-way joist:
+     * 9.8.1.2 rib width at least 100 mm at any location along the depth, 9.8.1.3 overall rib depth not over
+     * 3.5 times the minimum width, 9.8.1.4 clear spacing between ribs not over 750 mm.
+     *
+     * These are the limits 9.8 gives this member. The span/depth table (9.3.1.1) is not one of them, which is what
+     * makes the geometry the verdict and 9.8.1.8 the route: a joist that fails any of these is to be designed as
+     * slabs and beams, and there the span/depth table is the right table for the member it becomes.
+     */
+    data class JoistGeometry(
+        val widthOk: Boolean,
+        val depthOk: Boolean,
+        val spacingOk: Boolean,
+        val summary: String,
+        val summaryAr: String
+    ) {
+        val satisfies: Boolean get() = widthOk && depthOk && spacingOk
+    }
+
+    fun joistGeometry(ribWidthMm: Double, totalDepthMm: Double, clearSpacingMm: Double): JoistGeometry {
+        val widthOk = ribWidthMm >= JOIST_MIN_RIB_WIDTH_MM - 1e-9
+        val depthLimit = 3.5 * ribWidthMm
+        val depthOk = totalDepthMm <= depthLimit + 1e-9
+        val spacingOk = clearSpacingMm <= JOIST_MAX_CLEAR_SPACING_MM + 1e-9
+        val summary = String.format(
+            "9.8.1.2 rib width %.0f mm %s 100 mm; 9.8.1.3 overall depth %.0f mm %s 3.5 x width = %.0f mm; " +
+                "9.8.1.4 clear spacing %.0f mm %s 750 mm",
+            ribWidthMm, if (widthOk) ">=" else "<", totalDepthMm, if (depthOk) "<=" else ">", depthLimit,
+            clearSpacingMm, if (spacingOk) "<=" else ">"
+        )
+        val summaryAr = String.format(
+            "9.8.1.2 عرض الضلع %.0f مم %s 100 مم؛ 9.8.1.3 العمق الكلي %.0f مم %s 3.5 × العرض = %.0f مم؛ " +
+                "9.8.1.4 المسافة الصافية %.0f مم %s 750 مم",
+            ribWidthMm, if (widthOk) "≥" else "<", totalDepthMm, if (depthOk) "≤" else ">", depthLimit,
+            clearSpacingMm, if (spacingOk) "≤" else ">"
+        )
+        return JoistGeometry(widthOk, depthOk, spacingOk, summary, summaryAr)
+    }
+
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
      * beams: l/16, l/18.5, l/21, l/8; fy != 420 scales by 9.3.1.1.1: 0.4 + fy/700),
      * read from the supplied bilingual ACI translation,
      * whose TOC/provenance matches the official ACI 318M-14 preview (independent
      * recovery check, Nov 25). Joist routing per §9.8.1 on the overall depth h. */
-    fun aci(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
+    fun aci(
+        spanMm: Double,
+        totalThicknessMm: Double,
+        fy: Double,
+        cond: SlabSupportCondition,
+        loading: DeflectionLoadingApplicability,
+        ribWidthMm: Double,
+        clearSpacingMm: Double
+    ): DeemedToSatisfy {
         gate(cond, loading, "ACI 318 §9.3.1.1 scope")?.let { return DeemedToSatisfy(false, true, it) }
+        val geometry = joistGeometry(ribWidthMm, totalThicknessMm, clearSpacingMm)
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 16.0
             SlabSupportCondition.ONE_END_CONTINUOUS -> 18.5
@@ -171,12 +234,24 @@ object HordiDeemedToSatisfy {
         val factor = 0.4 + fy / 700.0
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
+        // A joist that satisfies 9.8.1.2 to 9.8.1.4 is reported against those limits: 9.8 prints no span/depth
+        // table for this member, so none is applied and no l/h verdict is given. A joist that fails one of them is
+        // the other half of the clause: 9.8.1.8 sends it to be designed as slabs and beams, and there the table is
+        // the right one for the member it becomes - so the l/h line appears on that route and says so.
+        if (geometry.satisfies) {
+            // Two statements, not one: the geometry the code gives was checked and is satisfied, and the
+            // deflection the code requires was not checked at all. assessed stays false so no page can carry a
+            // passing geometry as a serviceability acceptance - a pass on a check the code does not give, over a
+            // check it does and this app does not make, is the failure this branch used to introduce.
+            return DeemedToSatisfy(false, false,
+                "Joist geometry satisfies ACI 318 9.8: ${geometry.summary}. Deflection is NOT assessed: no table in 9.8 gives a joist a span/depth limit, and 24.2.1 and 24.2.2 require a flexural member's deflection to be calculated and to stay within Table 24.2.2's limits. This page does not calculate it.",
+                computed = true,
+                openItem = "deflection (ACI 318 24.2.1, 24.2.2)",
+                summaryAr = "هندسة الأعصاب تحقق ACI 318 9.8: ${geometry.summaryAr}. الترخيم غير مُقيَّم: لا يوجد في البند 9.8 جدول يعطي العصب حداً لبحر/عمق، والبندان 24.2.1 و24.2.2 يوجبان حساب ترخيم العنصر المعرض للانحناء وبقاءه داخل حدود جدول 24.2.2. هذه الصفحة لا تحسبه.")
+        }
         return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true,
-            // The Arabic twin from the same ratio, limit and factor. تقريبي is note_col_pm_limitation's word
-            // for an approximate check and اعتماد is beam_result_not_acceptance's word for an acceptance, so
-            // the sentence does not coin either.
-            summaryAr = "تقريبي (ليس اعتماداً من الكود: جدول الكمرات مطبَّق على عصب؛ ACI 318 9.8.1 لا يذكر ذلك): l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ACI 318 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
+            "Joist geometry does not satisfy ACI 318 9.8: ${geometry.summary}. 9.8.1.8 requires a joist that does not satisfy 9.8.1.1 to 9.8.1.4 to be designed as slabs and beams, and on that route Table 9.3.1.1 is the right table for the member it becomes: l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)}).", computed = true,
+            summaryAr = "هندسة الأعصاب لا تحقق ACI 318 9.8: ${geometry.summaryAr}. يوجب 9.8.1.8 تصميم العصب الذي لا يحقق 9.8.1.1 إلى 9.8.1.4 كبلاطات وكمرات، وعلى هذا المسار يكون جدول 9.3.1.1 هو الجدول الصحيح للعنصر الذي يصير إليه: l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ACI 318 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
     }
 
     /** SBC 304-CR-2018 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -184,8 +259,17 @@ object HordiDeemedToSatisfy {
      * fy != 420 scales by 9.3.1.1.1: 0.4 + fy/700. Scope condition of 9.3.1.1
      * (no deflection-sensitive attached construction) is gated by the explicit
      * loading declaration. */
-    fun sbc(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
+    fun sbc(
+        spanMm: Double,
+        totalThicknessMm: Double,
+        fy: Double,
+        cond: SlabSupportCondition,
+        loading: DeflectionLoadingApplicability,
+        ribWidthMm: Double,
+        clearSpacingMm: Double
+    ): DeemedToSatisfy {
         gate(cond, loading, "SBC 304 §9.3.1.1 scope")?.let { return DeemedToSatisfy(false, true, it) }
+        val geometry = joistGeometry(ribWidthMm, totalThicknessMm, clearSpacingMm)
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 16.0
             SlabSupportCondition.ONE_END_CONTINUOUS -> 18.5
@@ -197,8 +281,20 @@ object HordiDeemedToSatisfy {
         val factor = 0.4 + fy / 700.0
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
+        // Same two states as the ACI twin above: the geometry 9.8 prints is the verdict for a joist, and the
+        // span/depth table belongs to the 9.8.1.8 route where the member is designed as a slab or beam.
+        if (geometry.satisfies) {
+            // Same two statements as the ACI twin: the 9.8 geometry is checked and satisfied; the deflection the
+            // code requires under 24.2.1 and 24.2.2 is not calculated here, so it is not assessed and cannot pass.
+            return DeemedToSatisfy(false, false,
+                "Joist geometry satisfies SBC 304 9.8: ${geometry.summary}. Deflection is NOT assessed: no table in 9.8 gives a joist a span/depth limit, and 24.2.1 and 24.2.2 require a flexural member's deflection to be calculated and to stay within Table 24.2.2's limits. This page does not calculate it.",
+                computed = true,
+                openItem = "deflection (SBC 304 24.2.1, 24.2.2)",
+                summaryAr = "هندسة الأعصاب تحقق SBC 304 9.8: ${geometry.summaryAr}. الترخيم غير مُقيَّم: لا يوجد في البند 9.8 جدول يعطي العصب حداً لبحر/عمق، والبندان 24.2.1 و24.2.2 يوجبان حساب ترخيم العنصر المعرض للانحناء وبقاءه داخل حدود جدول 24.2.2. هذه الصفحة لا تحسبه.")
+        }
         return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; SBC 304 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
+            "Joist geometry does not satisfy SBC 304 9.8: ${geometry.summary}. 9.8.1.8 requires a joist that does not satisfy 9.8.1.1 to 9.8.1.4 to be designed as slabs and beams, and on that route Table 9.3.1.1 is the right table for the member it becomes: l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)}).", computed = true,
+            summaryAr = "هندسة الأعصاب لا تحقق SBC 304 9.8: ${geometry.summaryAr}. يوجب 9.8.1.8 تصميم العصب الذي لا يحقق 9.8.1.1 إلى 9.8.1.4 كبلاطات وكمرات، وعلى هذا المسار يكون جدول 9.3.1.1 هو الجدول الصحيح للعنصر الذي يصير إليه: l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ SBC 304 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
     }
 }
 

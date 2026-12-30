@@ -108,39 +108,55 @@ class SBCAuditRegressionTest {
         assertEquals(226.19, r.providedReinforcement, 0.01)
         assertEquals(2.0 * Math.PI / 4.0 * 12.0 * 12.0, r.providedReinforcement, 0.01)
 
-        // l/h = 4000 / 280 = 14.3 <= 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
-        val deflection = r.codeNotes.first { it.contains("Deflection deemed-to-satisfy") }
-        assertTrue(deflection, deflection.contains("PASS"))
-        assertTrue(deflection, deflection.contains("l/h = 14.3 vs limit 16.0"))
+        // 9.8 gives a joist no span/depth table, so there is no PASS line and no l/h ratio for this member: the page
+        // states the geometry it checked and declares the deflection not assessed, because 24.2.1 and 24.2.2 require
+        // a calculation this page does not make. Was:
+        //     val deflection = r.codeNotes.first { it.contains("Deflection deemed-to-satisfy") }
+        //     assertTrue(deflection, deflection.contains("PASS"))
+        //     assertTrue(deflection, deflection.contains("l/h = 14.3 vs limit 16.0"))
+        val deflection = r.codeNotes.firstOrNull { it.contains("9.8.1.2") }
+        assertTrue("the page must state the geometry it checked. notes: ${r.codeNotes}", deflection != null)
+        assertTrue("it declares the deflection not assessed: $deflection", deflection!!.contains("NOT assessed"))
+        assertTrue(
+            "and names the clauses it owes: $deflection",
+            deflection.contains("24.2.1") && deflection.contains("24.2.2")
+        )
+        assertFalse("no ratio is stated for a member 9.8 gives no table to: $deflection", deflection.contains("l/h ="))
         assertFalse("no assessed check may fail on a passing member", r.assessedFailure ?: true)
         assertTrue("no failed-check reasons on a passing member", r.failedCheckReasons.orEmpty().isEmpty())
 
-        // The verdict stays INCOMPLETE on purpose: the beam table applied to a joist is APPROXIMATE,
-        // so serviceabilityCodeAcceptance is false even though the ratio passes. Asserted so the
-        // approximation is not silently upgraded to a code acceptance later.
+        // The verdict stays INCOMPLETE on purpose, and now for a stronger reason than an approximation: the
+        // deflection this member owes under 24.2 is not calculated, so nothing here is a serviceability acceptance.
         assertEquals(false, r.serviceabilityCodeAcceptance ?: true)
+        assertFalse("an open deflection is not assessed", r.serviceabilityAssessed)
     }
 
     @Test
-    fun `sbc hordi - 6 m rib FAILS the 9_3_1_1 deflection check at l over h 21_4`() {
+    fun `sbc hordi - 6 m rib at 280 mm meets the 9_8 geometry and its deflection is not assessed`() {
         val r = joistResult(6000.0)
 
-        // l/h = 6000 / 280 = 21.4 > 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
-        assertTrue("the deflection check must be assessed, not skipped", r.serviceabilityAssessed)
-        assertTrue("a 6 m rib at 280 mm must fail the ratio", r.assessedFailure ?: false)
+        // This fixture used to assert that the 6 m rib FAILS Table 9.3.1.1 at l/h 21.4. 9.3.1.1's subject is beams
+        // and 9.8 gives a joist no span/depth rule at all, so the ratio was never this member's check; what the code
+        // requires of it is a calculated deflection under 24.2.1 and 24.2.2, which this page does not make. The old
+        // assertions are kept as the record of what the fixture encoded:
+        //     assertTrue("the deflection check must be assessed, not skipped", r.serviceabilityAssessed)
+        //     assertTrue("a 6 m rib at 280 mm must fail the ratio", r.assessedFailure ?: false)
+        //     val warning = r.warnings.first { it.contains("Deflection deemed-to-satisfy FAILED") }
+        //     assertTrue(warning, warning.contains("l/h = 21.4 vs limit 16.0"))
+        assertFalse("the deflection is not assessed: this page does not calculate it", r.serviceabilityAssessed)
+        assertFalse("so it cannot be carried as a code acceptance", r.serviceabilityCodeAcceptance ?: false)
+        assertFalse("and the member is not reported safe on a check that was not made", r.isSafe)
+        assertFalse("nothing failed, so assessedFailure must not be true", r.assessedFailure ?: false)
+        val sentence = (r.codeNotes + r.warnings).firstOrNull { it.contains("24.2.1") }
         assertTrue(
-            "the failure must be named in the reasons",
-            r.failedCheckReasons.orEmpty().any { it.contains("Deflection deemed-to-satisfy check failed") }
+            "the page must state the deflection it does not assess. notes: ${r.codeNotes} warnings: ${r.warnings}",
+            sentence != null
         )
-        assertTrue(
-            "the failed check must cite the table it fails",
-            r.failedCheckReasons.orEmpty().any { it.contains("Table 9.3.1.1") }
-        )
-        val warning = r.warnings.first { it.contains("Deflection deemed-to-satisfy FAILED") }
-        assertTrue(warning, warning.contains("l/h = 21.4 vs limit 16.0"))
+        assertTrue("it names 24.2.2 as well: $sentence", sentence!!.contains("24.2.2"))
+        assertTrue("it states the geometry it did check: $sentence", sentence.contains("9.8.1.2"))
         assertFalse(
-            "a failed member must not also print a passing deflection note",
-            r.codeNotes.any { it.contains("Deflection deemed-to-satisfy PASS") }
+            "it does not claim a failed table ratio this member never had: $sentence",
+            sentence.contains("l/h = 21.4")
         )
     }
 }
