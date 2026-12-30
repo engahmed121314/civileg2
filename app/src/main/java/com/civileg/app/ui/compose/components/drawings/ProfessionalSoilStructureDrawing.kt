@@ -438,9 +438,13 @@ private fun DrawScope.drawSoilStructureElevation(
             }, color = pressureColor.copy(alpha = 0.6f))
         }
     } else {
-        // Triangular distribution with uplift separation (e > L/6)
-        val compressionLengthRatio = (3.0 * (layoutL / 2.0 - eccentricityMm) / layoutL).toFloat().coerceIn(0.2f, 0.95f)
-        val compDrawL = drawL * compressionLengthRatio
+        // Triangular distribution with uplift separation (e > L/6).
+        // The contact length is 3(L/2 - e) and L is the DESIGN length: a footing under 600 mm is drawn at the layout
+        // size, and forming this ratio on that size moved the separation point on the sheet for a design that had not
+        // changed. The ratio is clamped below only so the triangle stays visible, and the clamp is a drawing value.
+        val contactRatioDesign = 3.0 * (designLengthMm / 2.0 - eccentricityMm) / designLengthMm
+        val contactRatioLayout = contactRatioDesign.toFloat().coerceIn(0.2f, 0.95f)
+        val compDrawL = drawL * contactRatioLayout
         val sepX = footX + compDrawL
 
         pPath.moveTo(footX, pDiagY)
@@ -481,6 +485,13 @@ private fun DrawScope.drawSoilStructureElevation(
             footX + drawL - 10f, pDiagY + pMinDrawH + 14f,
             pressureColor, cfg.annotationTextSmall * 0.9f)
     }
+
+    // The moment is entered as a magnitude and the engine takes its absolute value, so nothing on this page carries
+    // which edge the resultant leans toward. The diagram draws q_max at the left edge and says so, rather than
+    // implying a side it cannot know.
+    drawTextAnnotated("q_max at the left edge; M entered as a magnitude",
+        footX + drawL / 2f, pDiagY + pMaxDrawH + 42f,
+        textColor, cfg.annotationTextSmall * 0.8f, center = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────
     // Footing length (bottom)
