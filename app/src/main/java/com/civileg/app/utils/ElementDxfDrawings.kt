@@ -4448,14 +4448,17 @@ object ElementDxfDrawings {
             return kotlin.math.ceil((per + hook) / 10.0) * 10.0
         }
 
-        fun stirrupCut(w: Double, h: Double, db: Double): Double {
-            val bd = stirrupBendDia(db)
-            val rc = bd / 2.0 + db / 2.0
-            val per = 2.0 * (w - db) + 2.0 * (h - db)
-            val corners = 4.0 * (2.0 * rc - (Math.PI / 2.0) * rc)
-            val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
-            return kotlin.math.ceil((per - corners + hook) / 10.0) * 10.0
-        }
+        /**
+         * Cutting length of a rectangular closed link, mm, rounded up to the next 10 mm as every cut on this schedule is.
+         * The arithmetic is [com.civileg.app.domain.entities.BarShapeGeometry.closedLinkCutMm] and only that: the inside
+         * bend diameter of 4 db up to 16 mm and 6 db above it, the centreline radius, the four 90 degree corner
+         * deductions and the two 135 degree hooks with the greater of 6 db and 75 mm tail. This function used to carry
+         * its own copy of all six terms, term for term, which is how one number acquires a second home. The rounding
+         * stays here because it belongs to the schedule and not to the geometry: the plain length is what the drawing
+         * measures, and the bar to be cut is that length to the next 10 mm.
+         */
+        fun stirrupCut(w: Double, h: Double, db: Double): Double =
+            kotlin.math.ceil(com.civileg.app.domain.entities.BarShapeGeometry.closedLinkCutMm(w, h, db) / 10.0) * 10.0
         /** Tension development length, SBC 304-CR-2018 Table 25.4.2.2 (good-spacing row), psi_e = 1, lambda = 1. */
         fun ld(db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Double {
             val k = if (db <= 20.0) 2.1 else 1.7
