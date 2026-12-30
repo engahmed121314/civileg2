@@ -2907,8 +2907,11 @@ class CalculatorEngine @Inject constructor(
             shearDesign = shearDesign,
             detailing = detailing,
             columnLap = columnLap,
+            // The section's own name when it is not the rectangle width x depth describes: the sheet's title and its
+            // choice of drawing read this, and a T titled RECTANGULAR is a sheet that pictures a member nobody designed.
             columnType = when {
                 isCircular -> "CIRCULAR"
+                section != null -> section.shapeName.uppercase()
                 hasCap -> "RECTANGULAR_WITH_CAP"
                 else -> "RECTANGULAR"
             },
@@ -2997,8 +3000,8 @@ class CalculatorEngine @Inject constructor(
         // designed, the quantities zero, the reason named. It is never designed as its bounding rectangle, which carries
         // about a quarter more moment than the T does at the same steel (855.04 kN.m against 669.76 kN.m at Pu = 2000 kN
         // with 12 x 25 mm bars), so the rectangle would take about a quarter less steel than the section needs. The probe
-        // is the smallest reinforcement a column may have: if the bars cannot be placed on the outline at that count, no
-        // larger count makes the section formable.
+        // is the fewest bars the section can hold - one on every convex corner - because a count that fails on a T says
+        // nothing about the section, only about the count.
         // ACI's column path has no section of its own: ACIColumn.calculateReinforcement sizes the steel from the entered
         // width x depth, and ACIColumn.biaxialUtilization lays the bars on the perimeter of that rectangle. An L or a T
         // would therefore come back with its bounding rectangle's capacity - a different section, so the refusal is
@@ -3025,9 +3028,17 @@ class CalculatorEngine @Inject constructor(
             } else null
         val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? =
             if (section != null && !isCircular && aciSectionRefusal == null) {
+                // The fewest bars this section can hold, not the rectangle's minimum: a T has six convex corners and an
+                // L five, and four bars cannot be placed on either, so probing at four would call every T unformable
+                // and report a refusal about the count as a fact about the section.
+                val probeBars = maxOf(
+                    com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false),
+                    com.civileg.app.domain.calculations.column.ColumnBarPlacement.convexCornerCount(
+                        section.outline?.pointsMm ?: emptyList()
+                    )
+                )
                 val probe = com.civileg.app.domain.calculations.column.ColumnSectionPm.ecp(
-                    section, designCoverMm, 10.0, 20.0,
-                    com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false), fcu, fy
+                    section, designCoverMm, 10.0, 20.0, probeBars, fcu, fy
                 )
                 if (probe.points.isEmpty()) {
                     // The parts, not a finished string: the refusal is printed in English on the sheet and worded in

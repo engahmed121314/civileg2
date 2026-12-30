@@ -996,6 +996,79 @@ object ElementDxfDrawings {
     }
 
     /**
+     * One dimension line on a polygon section, in the section's own axes before the sheet's offset is applied.
+     *
+     * A T has four numbers and an L has three, and a section sheet that prints two of them is a sheet a reader cannot
+     * check the member against. [atMm] is the line's position: the y of a horizontal dimension, the x of a vertical one.
+     */
+    data class PolygonSectionDimension(
+        val horizontal: Boolean,
+        val fromMm: Double,
+        val toMm: Double,
+        val atMm: Double,
+        val text: String
+    )
+
+    /**
+     * The cross-section of a column whose boundary is a polygon - a T or an L - drawn from the section the design was
+     * formed on, not from a rectangle that would picture a member nobody designed.
+     *
+     * The boundary is [outlineMm] (the section's own vertices, counter-clockwise, x from the left fibre and y from the
+     * bottom one), the tie is [tieOutlineMm] (that boundary offset inward by the edge distance the bars were placed at),
+     * and the bars are [barPointsMm] - the positions the design actually used. Every one of the three comes from the
+     * geometry and the placement, so the sheet cannot draw a section the engine did not form.
+     */
+    fun columnSectionPolygon(
+        title: String,
+        outlineMm: List<Pair<Double, Double>>,
+        tieOutlineMm: List<Pair<Double, Double>>?,
+        barPointsMm: List<Pair<Double, Double>>,
+        mainBarDiaMm: Double,
+        tieDiaMm: Double,
+        tieSpacingMm: Double,
+        /** One entry per number the page entered, so every one of them is dimensioned on the sheet. */
+        dimensions: List<PolygonSectionDimension>,
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null,
+        statusWord: String? = null,
+        warnings: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        if (outlineMm.size < 3) return@DxfDrawable
+        val minX = outlineMm.minOf { it.first }
+        val minY = outlineMm.minOf { it.second }
+        val widthMm = outlineMm.maxOf { it.first } - minX
+        val heightMm = outlineMm.maxOf { it.second } - minY
+        val ox = sectionLeftBand(widthMm, heightMm)
+        fun place(p: Pair<Double, Double>) = (p.first - minX + ox) to (p.second - minY)
+        ex.addPolyline(outlineMm.map(::place), "COLUMNS", closed = true)
+        tieOutlineMm?.takeIf { it.size >= 3 }?.let { ex.addPolyline(it.map(::place), "COLUMNS", closed = true) }
+        barPointsMm.forEach { p ->
+            val q = place(p)
+            ex.rebar(q.first, q.second, mainBarDiaMm)
+        }
+        // The dimension band is taken from the section's smaller side, the same rule dimensionOutline uses, so a T and
+        // an L are dimensioned at the scale a rectangle is.
+        val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
+        for (d in dimensions) {
+            if (d.horizontal) {
+                ex.addDimensionH(d.fromMm - minX + ox, d.toMm - minX + ox, d.atMm - minY, d.text, offset = dim)
+            } else {
+                ex.addDimensionV(d.fromMm - minY, d.toMm - minY, d.atMm - minX + ox, d.text, offset = dim)
+            }
+        }
+        ex.notes(
+            title,
+            widthMm + ox,
+            heightMm,
+            "TIES \u00d8${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
+            "MAIN ${barPointsMm.size}\u00d8${fmt(mainBarDiaMm)}",
+            summaryLines = sectionFactLines(null, fcuMpa, fyMpa, statusWord) + warningLines(warnings),
+            topGap = sectionDimBand(widthMm, heightMm),
+            titleBelowNotes = true
+        )
+    }
+
+    /**
      * Clear band under a section for its horizontal dimension (line at y = -dim, text above it) so the notes and the title block start below the dimension,
      * not on it. Same [dim] as dimensionOutline.
      */

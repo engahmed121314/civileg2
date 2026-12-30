@@ -13,7 +13,13 @@ object ColumnBarPlacement {
         val points: List<Pair<Double, Double>>?,
         val reason: String?,
         val perHorizontalFace: Int = 0,
-        val perVerticalFace: Int = 0
+        val perVerticalFace: Int = 0,
+        /**
+         * The boundary the bars sit on, when the section is a polygon: the outline offset inward by the same edge
+         * distance [points] uses, which is where the tie is drawn and what its cut length is measured along. Null for a
+         * placement that was refused, and for the rectangular and circular rules, whose boundary is not a polygon here.
+         */
+        val insetPoints: List<Pair<Double, Double>>? = null
     ) { val placed: Boolean get() = points != null }
 
     fun rectangular(widthMm: Double, depthMm: Double, coverMm: Double, tieDiaMm: Double, barDiaMm: Double, count: Int): Placement {
@@ -61,6 +67,24 @@ object ColumnBarPlacement {
      * hold a bar on every convex corner, or the offset boundary does not fit inside the section, [points] is null and
      * [reason] says which - nothing is guessed and no bar is moved onto a corner the section does not have.
      */
+    /**
+     * How many convex corners [outlineMm] has: the fewest bars the section can hold, one on each.
+     *
+     * A T has six and an L five, so a T cannot be placed with the four bars a rectangular column's minimum names - and a
+     * count that fails on a T says nothing about the section, only about the count. The design path asks this before it
+     * calls a section unformable.
+     */
+    fun convexCornerCount(outlineMm: List<Pair<Double, Double>>): Int {
+        if (outlineMm.size < 3) return 0
+        val n = outlineMm.size
+        return (0 until n).count { i ->
+            val (x0, y0) = outlineMm[(i - 1 + n) % n]
+            val (x1, y1) = outlineMm[i]
+            val (x2, y2) = outlineMm[(i + 1) % n]
+            (x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1) > 0.0
+        }
+    }
+
     fun polygon(
         outlineMm: List<Pair<Double, Double>>,
         coverMm: Double,
@@ -223,7 +247,7 @@ object ColumnBarPlacement {
                 return Placement(null, "two bars land ${"%.1f".format(d)} mm apart, under the ${"%.0f".format(minCentre)} mm least centre spacing for ${"%.0f".format(barDiaMm)} mm bars")
             }
         }
-        return Placement(points, null)
+        return Placement(points, null, insetPoints = insetPoints)
     }
 
     fun circular(diameterMm: Double, coverMm: Double, tieDiaMm: Double, barDiaMm: Double, count: Int): Placement {

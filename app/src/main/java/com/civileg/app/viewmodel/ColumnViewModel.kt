@@ -622,55 +622,33 @@ class ColumnViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                val columnSection = when (state.shape) {
-                    com.civileg.app.domain.calculations.column.ColumnShape.TEE -> {
-                        val fw = state.flangeWidth.trim().toDoubleOrNull()
-                        val ft = state.flangeThickness.trim().toDoubleOrNull()
-                        val ww = state.webWidth.trim().toDoubleOrNull()
-                        val wd = state.webDepth.trim().toDoubleOrNull()
-                        val built = if (fw == null || ft == null || ww == null || wd == null) null else runCatching {
-                            com.civileg.app.domain.calculations.column.ColumnSectionGeometry.tee(fw, ft, ww, wd)
-                        }.getOrNull()
-                        if (built == null) {
-                            _uiState.update {
-                                it.copy(
-                                    isLoading = false, result = null, snapshot = null, validationReport = null,
-                                    errors = listOf(
-                                        LocaleHelper.text(
-                                            "لا يمكن بناء مقطع T من الأرقام المدخلة (عرض الشفة وسمكها، عرض الساق وعمقها)، فلا يُصمَّم العمود",
-                                            "The T section cannot be built from the entered numbers (flange width and thickness, web width and depth), so the column is not designed"
-                                        )
-                                    )
+                val columnSection = sectionOf(state)
+                if (columnSection == null && state.shape != null &&
+                    state.shape != com.civileg.app.domain.calculations.column.ColumnShape.RECTANGULAR &&
+                    state.shape != com.civileg.app.domain.calculations.column.ColumnShape.CIRCULAR
+                ) {
+                    // The numbers do not make a section. Designing it as its width x depth rectangle would print a
+                    // capacity nobody computed for this section, so the page stops and says which shape failed.
+                    val isTee = state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE
+                    val isEll = state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false, result = null, snapshot = null, validationReport = null,
+                            errors = listOf(
+                                if (isTee) LocaleHelper.text(
+                                    "لا يمكن بناء مقطع T من الأرقام المدخلة (عرض الشفة وسمكها، عرض الساق وعمقها)، فلا يُصمَّم العمود",
+                                    "The T section cannot be built from the entered numbers (flange width and thickness, web width and depth), so the column is not designed"
+                                ) else if (isEll) LocaleHelper.text(
+                                    "لا يمكن بناء مقطع L من الأرقام المدخلة (عرض الضلع وعمقه وسمكه)، فلا يُصمَّم العمود",
+                                    "The L section cannot be built from the entered numbers (leg width, leg depth and thickness), so the column is not designed"
+                                ) else LocaleHelper.text(
+                                    "هذا الشكل ليس من الأشكال التي تصممها هذه الصفحة، فلا يُصمَّم العمود",
+                                    "This shape is not one this page designs, so the column is not designed"
                                 )
-                            }
-                            return@launch
-                        }
-                        built
+                            )
+                        )
                     }
-                    com.civileg.app.domain.calculations.column.ColumnShape.ELL -> {
-                        val lw = state.legWidth.trim().toDoubleOrNull()
-                        val ld = state.legDepth.trim().toDoubleOrNull()
-                        val lt = state.legThickness.trim().toDoubleOrNull()
-                        val built = if (lw == null || ld == null || lt == null) null else runCatching {
-                            com.civileg.app.domain.calculations.column.ColumnSectionGeometry.ell(lw, ld, lt)
-                        }.getOrNull()
-                        if (built == null) {
-                            _uiState.update {
-                                it.copy(
-                                    isLoading = false, result = null, snapshot = null, validationReport = null,
-                                    errors = listOf(
-                                        LocaleHelper.text(
-                                            "لا يمكن بناء مقطع L من الأرقام المدخلة (عرض الضلع وعمقه وسمكه)، فلا يُصمَّم العمود",
-                                            "The L section cannot be built from the entered numbers (leg width, leg depth and thickness), so the column is not designed"
-                                        )
-                                    )
-                                )
-                            }
-                            return@launch
-                        }
-                        built
-                    }
-                    else -> null
+                    return@launch
                 }
                 val auto = calculatorEngine.designColumn(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
@@ -802,8 +780,78 @@ class ColumnViewModel @Inject constructor(
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
         val snap = _uiState.value.snapshot ?: return null
+        // A T's or an L's full sheet is not drawn yet: the elevation and the bar-shapes parts are a rectangle's, and a
+        // sheet that pictured this section as one would be a drawing of a member nobody designed. The section part is
+        // drawn from the section itself, and the other parts say on the page that they are not drawn.
         val full = res.columnType == "RECTANGULAR" && res.reinforcement.numBars >= 4 && snap.heightM > 0.0
         return DrawingViews(full, res.columnType.contains("CIRCULAR", ignoreCase = true))
+    }
+
+    /**
+     * The section the page's own numbers describe, or null for a rectangle and a circle, which [widthMm] and [depthMm]
+     * already describe.
+     *
+     * One construction for the design and the sheet: the design hands it to the engine, the sheet draws its outline, its
+     * tie and its bars, so the picture and the capacity are of the same section by construction rather than by two
+     * agreeing copies. Null when the numbers do not make a section - the design path stops with the reason, and the
+     * drawing has nothing honest to draw.
+     */
+    private fun sectionOf(state: ColumnUiState): com.civileg.app.domain.calculations.column.ColumnSectionGeometry? =
+        when (state.shape) {
+            com.civileg.app.domain.calculations.column.ColumnShape.TEE -> runCatching {
+                com.civileg.app.domain.calculations.column.ColumnSectionGeometry.tee(
+                    state.flangeWidth.trim().toDouble(),
+                    state.flangeThickness.trim().toDouble(),
+                    state.webWidth.trim().toDouble(),
+                    state.webDepth.trim().toDouble()
+                )
+            }.getOrNull()
+            com.civileg.app.domain.calculations.column.ColumnShape.ELL -> runCatching {
+                com.civileg.app.domain.calculations.column.ColumnSectionGeometry.ell(
+                    state.legWidth.trim().toDouble(),
+                    state.legDepth.trim().toDouble(),
+                    state.legThickness.trim().toDouble()
+                )
+            }.getOrNull()
+            else -> null
+        }
+
+    /**
+     * One dimension line per number the page entered, in the section's own axes: the T's flange width across the top and
+     * its thickness at the right of the flange, the web width under the web and its depth at the web's left; the L's leg
+     * width under the horizontal leg, its depth at the left edge and the thickness at the vertical leg's outer face.
+     */
+    private fun sectionDimensionsOf(
+        state: ColumnUiState,
+        section: com.civileg.app.domain.calculations.column.ColumnSectionGeometry
+    ): List<com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension> {
+        fun n(text: String): Double = text.trim().toDoubleOrNull() ?: 0.0
+        fun fmt(v: Double): String =
+            if (kotlin.math.abs(v - Math.round(v).toDouble()) < 0.05) Math.round(v).toString()
+            else String.format(java.util.Locale.US, "%.1f", v)
+        return when (state.shape) {
+            com.civileg.app.domain.calculations.column.ColumnShape.TEE -> {
+                val bf = n(state.flangeWidth); val hf = n(state.flangeThickness)
+                val bw = n(state.webWidth); val hw = n(state.webDepth)
+                val total = hf + hw
+                val webLeft = (bf - bw) / 2.0
+                listOf(
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(true, 0.0, bf, total, fmt(bf)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, hw, total, bf, fmt(hf)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(true, webLeft, webLeft + bw, 0.0, fmt(bw)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, 0.0, hw, webLeft, fmt(hw))
+                )
+            }
+            com.civileg.app.domain.calculations.column.ColumnShape.ELL -> {
+                val lw = n(state.legWidth); val ld = n(state.legDepth); val lt = n(state.legThickness)
+                listOf(
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(true, 0.0, lw, 0.0, fmt(lw)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, 0.0, ld, 0.0, fmt(ld)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, 0.0, lt, lw, fmt(lt))
+                )
+            }
+            else -> emptyList()
+        }
     }
 
     /**
@@ -837,6 +885,37 @@ class ColumnViewModel @Inject constructor(
         // InclinedColumnElevation and reaches every output through the same scene, so the sheet, the DXF and the PDF cannot
         // disagree with the results card. The section and schedule parts stay with the vertical sheet: a cross-section does
         // not change with the lean, and re-deriving it here would be a second drawing of the same section.
+        // A T or an L is drawn from its own section: the boundary the design formed, the tie inside it and the bars
+        // where the design placed them, with one dimension line per entered number. The elevation and the bar-shapes
+        // parts are a rectangle's, so they are not drawn for these shapes and the page says so rather than drawing a
+        // rectangle - a sheet that pictures a rectangle under a T's results is a picture of a member nobody designed.
+        val drawnSection = sectionOf(_uiState.value)
+        if (drawnSection != null) {
+            if (part == 1 || part == 3) return null
+            val outline = drawnSection.outline ?: return null
+            val placement = com.civileg.app.domain.calculations.column.ColumnBarPlacement.polygon(
+                outline.pointsMm,
+                cover,
+                res.stirrups.diameter.toDouble(),
+                res.reinforcement.diameter.toDouble(),
+                res.reinforcement.numBars
+            )
+            val bars = placement.points ?: return null
+            return com.civileg.app.utils.ElementDxfDrawings.columnSectionPolygon(
+                title = "COLUMN ${res.columnType}",
+                outlineMm = outline.pointsMm,
+                tieOutlineMm = placement.insetPoints,
+                barPointsMm = bars,
+                mainBarDiaMm = res.reinforcement.diameter.toDouble(),
+                tieDiaMm = res.stirrups.diameter.toDouble(),
+                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                dimensions = sectionDimensionsOf(_uiState.value, drawnSection),
+                fcuMpa = res.fcuMpa,
+                fyMpa = res.fyMpa,
+                statusWord = dxfStatusWord(res),
+                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            )
+        }
         val detailing = res.detailing
         if (res.inclinationDeg > 0.0 && detailing != null && snap != null && snap.heightM > 0.0 && (part == 0 || part == 1)) {
             val theta = Math.toRadians(res.inclinationDeg)
