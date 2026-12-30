@@ -59,9 +59,26 @@ class StrapFootingReinforcementTextTest {
             listOf("Reinforcement 1", "Reinforcement 2", "Top Rebar", "Bottom Rebar", "Stirrups"),
             rows.keys.toList()
         )
-        // One source: every row is the engine's own bar string for that member, not a sentence written here.
-        assertEquals(r.footing1.reinforcementBottom.barString, rows["Reinforcement 1"])
-        assertEquals(r.footing2.reinforcementBottom.barString, rows["Reinforcement 2"])
+        // One source: every row is the engine's own bar string for that member, not a sentence written here. For a
+        // pad that is both directions, because a pad is designed twice and this row used to state only the first -
+        // the row is pinned by the engine's two rows rather than by the writer's own function, so the assertion still
+        // fails if the second direction is dropped or the two are printed in the other order.
+        val pad1Across = requireNotNull(r.footing1.reinforcementAcross) { "a strap pad states both directions" }
+        val pad2Across = requireNotNull(r.footing2.reinforcementAcross) { "a strap pad states both directions" }
+        assertEquals(
+            "${r.footing1.reinforcementBottom.barString} along the length, ${pad1Across.barString} across the width",
+            rows["Reinforcement 1"]
+        )
+        assertEquals(
+            "${r.footing2.reinforcementBottom.barString} along the length, ${pad2Across.barString} across the width",
+            rows["Reinforcement 2"]
+        )
+        // A pad with no second direction states the one row it has, with no separator and no empty half.
+        assertEquals(
+            "a single-direction pad keeps its one row",
+            r.footing1.reinforcementBottom.barString,
+            StrapFootingReinforcementText.padLine(r.footing1.copy(reinforcementAcross = null))
+        )
         assertEquals(r.strapTopReinforcement.barString, rows["Top Rebar"])
         assertEquals(r.strapBottomReinforcement.barString, rows["Bottom Rebar"])
         assertTrue("the medium case carries stirrups: ${r.stirrupDiaMm} @ ${r.stirrupSpacingMm}", r.stirrupDiaMm > 0.0)

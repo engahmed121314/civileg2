@@ -47,6 +47,7 @@ import com.civileg.app.ui.compose.components.drawings.strapFootingDrawingSummary
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ExportUtils
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.StrapFootingReinforcementText
 import com.civileg.app.viewmodel.StrapFootingViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
@@ -483,12 +484,15 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             HorizontalDivider()
             
             ResultRow(stringResource(R.string.lbl_footing1_edge), "${res.footing1.width.toInt()} x ${res.footing1.length.toInt()} x ${res.footing1.thickness.toInt()} mm")
-            ResultRow(stringResource(R.string.lbl_reinf1), res.footing1.reinforcementBottom.barString)
+            // Both directions of the pad, from the one writer the report reads (StrapFootingReinforcementText): the
+            // card used to print the engine's first row itself, which is how a page could state one direction of a pad
+            // that is designed twice.
+            ResultRow(stringResource(R.string.lbl_reinf1), StrapFootingReinforcementText.padLine(res.footing1))
             
             Spacer(Modifier.height(8.dp))
             
             ResultRow(stringResource(R.string.lbl_footing2_int), "${res.footing2.width.toInt()} x ${res.footing2.length.toInt()} x ${res.footing2.thickness.toInt()} mm")
-            ResultRow(stringResource(R.string.lbl_reinf2), res.footing2.reinforcementBottom.barString)
+            ResultRow(stringResource(R.string.lbl_reinf2), StrapFootingReinforcementText.padLine(res.footing2))
             
             Spacer(Modifier.height(8.dp))
             
