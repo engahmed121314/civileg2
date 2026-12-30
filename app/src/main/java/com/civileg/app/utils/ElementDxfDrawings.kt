@@ -2177,6 +2177,43 @@ object ElementDxfDrawings {
             }
             ex.addViewTitle(0.0, planY0 + widthMm + th * 1.5, "PLAN", th * 1.1, "TEXT")
         }
+        // Bar shapes and the schedule. The three rows this sheet marks are the three the design holds: mark 1 along
+        // the length, mark 2 across the width, mark 3 the top mat with its single hook. Each row's cut length comes from
+        // Detailing.cutLength on the path the sheet draws - the bend deductions are taken off, which is what the note
+        // below already claims - and each goes through Detailing.stockWire for the 12 m stock split and its lap rule,
+        // exactly as the footing and strap sheets cut the bars they draw. The bottom rows are stated straight, cover to
+        // cover, because that is the length the design states for them: a bend-up is the isolated footing's own
+        // convention and this sheet never claimed one.
+        val straight1 = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
+        val straight2 = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthMm, coverMm)
+        val path1 = listOf(0.0 to 0.0, straight1 to 0.0)
+        val path2 = listOf(0.0 to 0.0, straight2 to 0.0)
+        // The hook runs down the section, so the path turns at the bar's end. With no hook that fits, the bar is
+        // straight and the notes already say the hook is not included.
+        val path3 = if (topHook > 0.0) listOf(0.0 to 0.0, topStraight to 0.0, topStraight to -topHook)
+        else listOf(0.0 to 0.0, topStraight to 0.0)
+        val cut1 = Detailing.cutLength(path1, barDiaMm)
+        val cut2 = Detailing.cutLength(path2, transDiaMm)
+        val cut3 = Detailing.cutLength(path3, topDiaMm)
+        val wire1 = Detailing.stockWire(code, "1", cut1, barDiaMm, fyMpa, fcuMpa, 0.0, false)
+        val wire2 = Detailing.stockWire(code, "2", cut2, transDiaMm, fyMpa, fcuMpa, 0.0, false)
+        val wire3 = Detailing.stockWire(code, "3", cut3, topDiaMm, fyMpa, fcuMpa, 0.0, true)
+        // The pitch each row is laid at, the same span the plan and the section draw: cover to cover over the count.
+        val pitch1 = if (longBottomCount > 1) (widthMm - 2.0 * coverMm) / (longBottomCount - 1) else 0.0
+        val pitch2 = if (transCount > 1) (lengthMm - 2.0 * coverMm) / (transCount - 1) else 0.0
+        val pitch3 = if (topCount > 1) (widthMm - 2.0 * coverMm) / (topCount - 1) else 0.0
+        // A row the design does not hold gets no shape: an empty mark would be a bar nobody designed.
+        val shapes = listOfNotNull(
+            if (longBottomCount > 0 && barDiaMm > 0.0) BarShape("1", path1, barDiaMm, pitch1, longBottomCount,
+                cutMm = wire1.first?.totalCutMm ?: cut1, stock = wire1.first, basis = listOfNotNull(wire1.second)) else null,
+            if (transCount > 0 && transDiaMm > 0.0) BarShape("2", path2, transDiaMm, pitch2, transCount,
+                cutMm = wire2.first?.totalCutMm ?: cut2, stock = wire2.first, basis = listOfNotNull(wire2.second)) else null,
+            if (topCount > 0 && topDiaMm > 0.0) BarShape("3", path3, topDiaMm, pitch3, topCount,
+                cutMm = wire3.first?.totalCutMm ?: cut3, stock = wire3.first, basis = listOfNotNull(wire3.second)) else null
+        )
+        // The panel keeps a column of the paper and is drawn after the sheet is fitted, so the drawing chooses the scale
+        // and the panel follows it; captions are set in the paper's body size rather than the panel's own.
+        val panelColumnMm = SheetColumns.panelColumnMm(PANEL_LONGEST_TOKEN_CHARS)
         dimensionOutline(ex, lengthMm, sheetH)
         // Mark notes go through notes() so they wrap to the sheet and the border drops clear of them;
         // drawn loose at the section they ran into the title block.
@@ -2220,7 +2257,16 @@ object ElementDxfDrawings {
             // subtitle can reach the DATE cell of the title block.
             if (hasCounts) "BOTTOM $longBottomCount x ${fmt(barDiaMm)} mm" + (if (topCount > 0) ", TOP $topCount x ${fmt(topDiaMm)} mm" else "") else "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(lengthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm),
             "L=${fmt(lengthMm)} mm",
-            markNotes
+            markNotes,
+            panelColumnMm = panelColumnMm,
+            drawPanel = { panelEx, denominator, columnLeft, columnTop ->
+                barShapesPanel(
+                    panelEx, columnLeft, columnTop,
+                    SheetColumns.columnModelMm(panelColumnMm, denominator), 0.0,
+                    shapes, "BAR SHAPES",
+                    labelHeightMm = SheetPaper.BODY_TEXT_MM * denominator
+                )
+            }
         )
     }
 

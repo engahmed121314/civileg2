@@ -8,7 +8,8 @@ import org.junit.Test
 /**
  * Combined footing DXF carries the engine's bars. Hand count for the ECP golden case (L 5700, B 2300, t 500, cover 75):
  * bottom 20 D14 across the width (20 circles in the cross-section), transverse 49 D14 along the length (49 circles in the elevation),
- * top 22 D22 across the width (22 circles in the cross-section) = 91 CIRCLE entities. The captions print millimetres,
+ * top 22 D22 across the width (22 circles in the cross-section) = 91 CIRCLE entities in the drawing, and one more for each
+ * mark the schedule panel carries (three with a top mat, two without). The captions print millimetres,
  * not a D prefix - "22 x 22 mm" - which is the form the sheet uses everywhere. The longitudinal bottom bars are one LINE in the elevation.
  */
 class CombinedFootingDxfTest {
@@ -28,7 +29,9 @@ class CombinedFootingDxfTest {
                 col2WidthMm = 400.0, col2DepthMm = 500.0, fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         )
-        assertEquals(91, count(r, "CIRCLE"))
+        // 91 in the drawing + one circle per scheduled mark (1, 2, 3) in the panel.
+        assertEquals(94, count(r, "CIRCLE"))
+        assertTrue(r.contains("BAR SHAPES"))
         // L = 5700 - 2*75 = 5550 straight + 12*22 = 264 hook
         assertTrue(r.contains("5550 + 264 HOOK"))
         assertFalse(r.contains("NOT ASSESSED"))
@@ -42,7 +45,8 @@ class CombinedFootingDxfTest {
                 col2WidthMm = 400.0, col2DepthMm = 500.0, fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         )
-        assertEquals(69, count(r, "CIRCLE"))
+        // 69 in the drawing + the two marks the panel carries when the design holds no top mat.
+        assertEquals(71, count(r, "CIRCLE"))
         assertFalse(r.contains("NOT ASSESSED"))
     }
 
@@ -55,8 +59,9 @@ class CombinedFootingDxfTest {
                 col2WidthMm = 400.0, col2DepthMm = 500.0, fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         )
-        // Circles come only from the elevation and the cross-section; the plan uses lines and rectangles.
-        assertEquals(91, count(r, "CIRCLE"))
+        // Circles come only from the elevation and the cross-section; the plan uses lines and rectangles, and the
+        // schedule panel adds one per mark (three here) on top of the drawing's 91.
+        assertEquals(94, count(r, "CIRCLE"))
         assertTrue(r.contains("PLAN"))
         assertTrue(r.contains("TOP MAT (MARK 3): 22 x 22 mm"))
         // Plan adds 20 + 22 horizontal bar lines and 49 transverse lines on top of the elevation's lines.

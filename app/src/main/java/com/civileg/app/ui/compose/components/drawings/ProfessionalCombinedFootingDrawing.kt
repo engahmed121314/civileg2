@@ -423,19 +423,35 @@ fun ProfessionalCombinedFootingDrawing(
             val transSpacing = spanSpacing(lenMm, transBottomCount)
             val topSpacing = spanSpacing(widMm, longTopCount)
 
-            val headers = listOf("No.", "Dir.", "Dia", "Qty", "Spc", "Len. mm")  // short headers: the table is narrowed beside the sheet block; Dia and Spc are in mm
+            // "Cut" is the fabrication length the sheet's own schedule prints: the bar's path with its 90 degree bend
+            // deductions taken off, from the same Detailing.cutLength the DXF panel uses. "Len." stays the design length
+            // (cover to cover), because that is what the design states and what the bar's anchorage is judged on; the two
+            // are printed side by side rather than one replacing the other, and the note under the table says which is which.
+            val headers = listOf("No.", "Dir.", "Dia", "Qty", "Spc", "Len. mm", "Cut mm")  // short headers: the table is narrowed beside the sheet block; Dia, Spc, Len and Cut are in mm
+            // Seven columns over the same width: the six that were there keep their proportions and the new one takes
+            // the remainder, so the table still fits whatever width the sheet block leaves it.
             val colWidths = listOf(
                 tblWidth * 0.08f, tblWidth * cfg.tableHeightFraction, tblWidth * 0.14f,
                 tblWidth * 0.14f, tblWidth * 0.20f, tblWidth * cfg.tableHeightFraction
-            )
+            ).map { it * 0.86f } + (tblWidth * 0.14f)
             val topLenMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover)
             val topHookMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(longTopDia, footingThickness, cover)
             val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() else ""
+            // The cut length of a bar: the path the sheet draws, less its bend deductions. One helper, so the screen and
+            // the exported sheet cannot print two different cutting lengths for the same bar.
+            fun cutMmOf(straightMm: Double, hookMm: Double, diaMm: Double): Int {
+                val path = if (hookMm > 0.0) listOf(0.0 to 0.0, straightMm to 0.0, straightMm to -hookMm)
+                else listOf(0.0 to 0.0, straightMm to 0.0)
+                return com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(path, diaMm).toInt()
+            }
+            val longBotStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover)
+            val transBotStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widMm, cover)
             val rows = buildList {
-                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover).toInt().toString()))
-                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widMm, cover).toInt().toString()))
+                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), longBotStraight.toInt().toString(), cutMmOf(longBotStraight, 0.0, longBottomDia).toString()))
+                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), transBotStraight.toInt().toString(), cutMmOf(transBotStraight, 0.0, transBottomDia).toString()))
                 if (longTopCount > 0) {
-                    add(listOf("\u2462", "Long.top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
+                    // cover to cover + one hook: CombinedTopBar sources both, so the cut follows the hook it states.
+                    add(listOf("\u2462", "Long.top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText, cutMmOf(topLenMm, topHookMm, longTopDia).toString()))
                 }
             }
 
@@ -461,6 +477,17 @@ fun ProfessionalCombinedFootingDrawing(
             // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
             val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
             var noteY = noteStartY
+            // Two length columns are two different facts, and a table that prints both without saying which is which
+            // invites the reader to take the wrong one to the cutter.
+            wrapNote(
+                "Len. is the bar cover to cover, the length the design states. Cut. is that path with its 90 degree bend " +
+                    "deductions taken off, as the exported sheet's schedule prints it; it excludes the bend arc, so it is " +
+                    "not a fabrication length on its own.",
+                maxChars
+            ).forEach { line ->
+                drawTextAnnotated(line, tblLeft, noteY, textColor, cfg.tableTextSize)
+                noteY += cfg.tableTextSize * 1.3f
+            }
             if (longTopCount > 0) {
                 // Source and bend statement for the top length (same text family as the PDF footnote and the DXF sheet).
                 // The table number prints only on an ECP design: the title above already names the
