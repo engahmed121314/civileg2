@@ -2463,6 +2463,22 @@ class CalculatorEngine @Inject constructor(
         // Computed from a strain-compatibility interaction curve; independent of the
         // moments the user happened to enter (a zero applied moment must not report a
         // zero capacity).
+        // The ECP biaxial check is formed in one place, ColumnMomentReview.ecpSection, and the advanced page reads the
+        // same function: the two pages used to form the same Eq 6-47 from two capacity solvers, two bar idealisations,
+        // two covers and two axial capacities, and one column could read passed on one page and failed on the other.
+        // The ACI and SBC lanes keep the capacities and the stated contour below; Eq 6-47 is ECP's method.
+        // The axial capacity is the page's own, passed in, so the exponent this page has always used is the one it
+        // keeps - including the zero it reports when the eccentricity is outside Eq 4-12-a's domain.
+        val ecpBiaxial = if (domainCode == DesignCode.ECP)
+            com.civileg.app.domain.calculations.utils.ColumnMomentReview.ecpSection(
+                circular = isCircular, widthMm = width, depthMm = depth,
+                astProvidedMm2 = res.astProvided, barDiameterMm = res.barDiameter,
+                numberOfBars = res.numberOfBars, tiesDiameterMm = res.tiesDiameter,
+                coverMm = designCoverMm, position = ecpSteelPosition,
+                fcu = fcu, fy = fy, puKn = puDesign, mxKn = designMx, myKn = designMy,
+                axialCapacityKn = axialCapacity
+            )
+        else null
         val momentWidth = if (isCircular) width * sqrt(PI / 4.0) else width
         val momentDepth = if (isCircular) width * sqrt(PI / 4.0) else depth
         // ECP 203-2025 3-2-1-2, Eq 3-16-a/b: bending with axial compression raises gamma_c and gamma_s at the DESIGN e
@@ -2490,7 +2506,7 @@ class CalculatorEngine @Inject constructor(
         // One number. coverRead carries the table and the row the cover was read from, for the sheet; the number itself
         // is the one the steel was sized on, so the capacity cannot be checked on a cover the design did not use.
         val cover = designCoverMm
-        val placement = when {
+        val placement = ecpBiaxial?.placement ?: when {
             isCircular -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                 "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
             abs(res.numberOfBars * barAreaMm2 - res.astProvided) > 0.005 * res.astProvided + 1.0 ->
@@ -2502,14 +2518,14 @@ class CalculatorEngine @Inject constructor(
         }
         val rowsForMx = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
         val rowsForMy = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.first }, barAreaMm2) }
-        val mxCapacity = columnMomentCapacity(
+        val mxCapacity = ecpBiaxial?.mxCapacity ?: columnMomentCapacity(
             code = domainCode, width = momentWidth, depth = momentDepth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
             gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx,
             coverMm = designCoverMm
         )
-        val myCapacity = columnMomentCapacity(
+        val myCapacity = ecpBiaxial?.myCapacity ?: columnMomentCapacity(
             code = domainCode, width = momentDepth, depth = momentWidth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
@@ -2545,7 +2561,7 @@ class CalculatorEngine @Inject constructor(
                     )
                 }
             } else null
-        val momentReview = ColumnMomentReview.assess(
+        val momentReview = ecpBiaxial?.review ?: ColumnMomentReview.assess(
             domainCode, designMx, designMy, mxCapacity, myCapacity, puDesign, axialCapacity,
             statedContourUtilization = statedContour
         )
@@ -3110,65 +3126,9 @@ class CalculatorEngine @Inject constructor(
         steelRows: List<Pair<Double, Double>>? = null,
         /** The cover the design ran on, so the capacity's bar positions are the design's own and not a constant. */
         coverMm: Double = if (code == DesignCode.SBC) 50.0 else 40.0
-    ): Double {
-        if (width <= 0.0 || depth <= 0.0 || reinforcementArea <= 0.0) return 0.0
-        val cover = coverMm
-        val dPrime = (cover + 10.0 + barDiameter / 2.0).coerceAtMost(depth * 0.45)
-        val d = depth - dPrime
-        val halfSteel = reinforcementArea / 2.0
-
-        val fcDesign = when (code) {
-            DesignCode.ECP -> 0.67 * fcu / gammaC
-            DesignCode.ACI, DesignCode.SBC -> 0.85 * 0.8 * fcu
-        }
-        val fsDesign = when (code) {
-            DesignCode.ECP -> minOf(fy,420.0) / gammaS
-            DesignCode.ACI, DesignCode.SBC -> fy
-        }
-        val phi = if (code == DesignCode.ECP) 1.0 else 0.65
-        val beta1 = when {
-            code == DesignCode.ECP -> 0.80
-            0.8 * fcu <= 28.0 -> 0.85
-            else -> (0.85 - 0.05 * (0.8 * fcu - 28.0) / 7.0).coerceAtLeast(0.65)
-        }
-        val es = 200000.0
-        val epsilonCu = 0.003
-        val placed = steelRows != null
-
-        fun solve(rows: List<Pair<Double, Double>>): Double {
-            fun stress(c: Double, y: Double) = (epsilonCu * (c - y) / c * es).coerceIn(-fsDesign, fsDesign)
-
-            fun axialAt(c: Double): Double {
-                val a = min(beta1 * c, depth)
-                var f = fcDesign * width * a
-                for ((y, area) in rows) f += area * (stress(c, y) - if (placed && y <= a) fcDesign else 0.0)
-                return f
-            }
-
-            fun momentAt(c: Double): Double {
-                val a = min(beta1 * c, depth)
-                var m = fcDesign * width * a * (depth / 2.0 - a / 2.0)
-                for ((y, area) in rows) m += area * (stress(c, y) - if (placed && y <= a) fcDesign else 0.0) * (depth / 2.0 - y)
-                return phi * m / 1e6
-            }
-
-            // Convert the factored demand to the code's nominal/design axial scale.
-            val target = if (code == DesignCode.ECP) axialKn * 1000.0 else axialKn / phi * 1000.0
-            val pureCompression = axialAt(depth * 20.0)
-            val cappedTarget = min(target, pureCompression * 0.98)
-            var lo = 1.0
-            var hi = depth * 20.0
-            repeat(60) {
-                val mid = (lo + hi) / 2.0
-                if (axialAt(mid) < cappedTarget) lo = mid else hi = mid
-            }
-            val c = (lo + hi) / 2.0
-            return momentAt(c).coerceAtLeast(0.0)
-        }
-
-        if (steelRows == null) return solve(listOf(dPrime to halfSteel, d to halfSteel))
-        return min(solve(steelRows), solve(steelRows.map { (depth - it.first) to it.second }))
-    }
+    ): Double = com.civileg.app.domain.calculations.column.ColumnMomentCapacity.at(
+        code, width, depth, reinforcementArea, barDiameter, fcu, fy, axialKn, gammaC, gammaS, steelRows, coverMm
+    )
 
     private fun columnSteps(
         code: DesignCode, pu: Double, puDesign: Double, selfWeightKn: Double,

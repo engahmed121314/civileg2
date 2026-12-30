@@ -423,9 +423,11 @@ class ECPAdvancedColumn : ColumnDesign {
             analyzeInventory(reinforcementResult, unsupportedLength, inv)
         }
         
-        val biaxialCheck = if (abs(momentX) > 0.1 && abs(momentY) > 0.1) {
-            checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult.astProvided, steelPosition)
-        } else null
+        // The biaxial check is the column page's check: one function, ColumnMomentReview.ecpSection, forms both
+        // capacities, Po and the exponent for the two pages, so one column cannot read passed here and failed there.
+        // It runs whenever there is a section to check: the code's own neglect test (ECP 203-2025 4-2-1-5 item 2) is
+        // what drops a moment that does not matter, and a threshold on this page was never that test.
+        val biaxialCheck = biaxialCheckOf(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult, steelPosition)
         
         codeNotes.add("ECP 203 6-4: Design of Compression Members")
         codeNotes.add(
@@ -1045,6 +1047,53 @@ class ECPAdvancedColumn : ColumnDesign {
             steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
                                    (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * 7850.0 / 1e6,
             concreteVolumePerMeter = Ag / 1e6
+        )
+    }
+
+    /**
+     * The biaxial check on this page, from the function the column page reads.
+     *
+     * The page used to form Eq 6-47 from its own capacity diagram: half the steel on each face at a constant cover,
+     * Po on the square around a circle, and a 0.1 kN.m threshold standing in for the neglect test. Every one of those
+     * was a second answer to a question the column page had already answered. A circular section is now checked on the
+     * equivalent square of the same area, side = D x sqrt(pi / 4), which is the idealisation the column page states in
+     * words for a circular column's compression zone.
+     */
+    private fun biaxialCheckOf(
+        columnType: ColumnType,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        fcu: Double,
+        fy: Double,
+        res: ReinforcementResult,
+        position: EcpColumnRules.Position
+    ): BiaxialCheckResult {
+        val (widthMm, depthMm, circular) = when (columnType) {
+            is ColumnType.Rectangular -> Triple(columnType.width, columnType.depth, false)
+            is ColumnType.Circular -> Triple(columnType.diameter, columnType.diameter, true)
+            else -> sqrt(columnType.getGrossArea()).let { Triple(it, it, false) }
+        }
+        val check = com.civileg.app.domain.calculations.utils.ColumnMomentReview.ecpSection(
+            circular = circular, widthMm = widthMm, depthMm = depthMm,
+            astProvidedMm2 = res.astProvided, barDiameterMm = res.barDiameter,
+            numberOfBars = res.numberOfBars, tiesDiameterMm = res.tiesDiameter,
+            coverMm = COVER, position = position, fcu = fcu, fy = fy,
+            puKn = axialLoad, mxKn = momentX, myKn = momentY
+        )
+        val formula = if (check.review.assessed) String.format(
+            "ECP 203 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, " +
+                "steel provided %.0f mm2; the same check the column page forms",
+            check.alpha, check.mxCapacity, check.myCapacity, axialLoad, res.astProvided
+        ) else check.review.reason ?: "ECP 203 Eq 6-47 not formed"
+        return BiaxialCheckResult(
+            mxRatio = abs(momentX), myRatio = abs(momentY),
+            interactionFactor = check.review.utilization,
+            isSafe = check.review.passed,
+            formula = formula,
+            formed = check.review.assessed,
+            assessed = check.review.assessed,
+            note = check.review.reason
         )
     }
 

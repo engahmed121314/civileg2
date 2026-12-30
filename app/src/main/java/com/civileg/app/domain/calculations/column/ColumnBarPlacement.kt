@@ -239,6 +239,30 @@ object ColumnBarPlacement {
         return Placement(pts, null, perHorizontalFace = 0, perVerticalFace = 0)
     }
 
+    /**
+     * The placement of a column's bars, from the section and the steel the design produced.
+     *
+     * One rule for both column pages: the layout the capacity is computed from is the layout the note beside it
+     * describes. A circle's bars are not placed on a rectangle's perimeter - the compression zone of a circular
+     * section is taken as the equivalent square, and that is said here rather than guessed at a call site - and a
+     * provided area that is not the bar count times the bar area is not placed either.
+     */
+    fun forSection(
+        circular: Boolean, widthMm: Double, depthMm: Double, coverMm: Double,
+        tieDiaMm: Double, barDiaMm: Double, count: Int, steelAreaMm2: Double
+    ): Placement {
+        val barAreaMm2 = Math.PI * barDiaMm * barDiaMm / 4.0
+        val tie = if (tieDiaMm > 0.0) tieDiaMm else 10.0
+        return when {
+            circular -> Placement(null,
+                "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
+            Math.abs(count * barAreaMm2 - steelAreaMm2) > 0.005 * steelAreaMm2 + 1.0 ->
+                Placement(null,
+                    "provided steel ${"%.0f".format(steelAreaMm2)} mm2 is not $count bars x ${"%.0f".format(barAreaMm2)} mm2")
+            else -> rectangular(widthMm, depthMm, coverMm, tie, barDiaMm, count)
+        }
+    }
+
     /** Bars grouped into rows by their coordinate along the bending direction: (distance from the face, total area of the row). */
     fun rows(coordinates: List<Double>, barAreaMm2: Double): List<Pair<Double, Double>> =
         coordinates.groupBy { Math.round(it * 100.0) / 100.0 }
