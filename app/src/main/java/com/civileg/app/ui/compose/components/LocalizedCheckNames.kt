@@ -85,6 +85,9 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Cracking" to R.string.chk_sl_crack,
     "Top mesh (t > 160 mm)" to R.string.chk_sl_top_mesh,
     "Bar spacing (SBC 7.7.2.3, Table 24.3.2)" to R.string.chk_sl_bar_spacing,
+    // The same rule on an ACI page names the SBC text it was read from, so it is a second key: the Arabic card had
+    // no entry for the ACI wording and would have printed the engine's English beside an Arabic row.
+    "Bar spacing (ACI 318 via SBC 304 7.7.2.3, Table 24.3.2)" to R.string.chk_sl_bar_spacing_aci,
     "Engine aggregate verdict (flexure + shear + adoption + material)" to R.string.chk_sl_aggregate,
     "Ribs along X: flexure" to R.string.wfc_rib_x_flex,
     "Ribs along Y: flexure" to R.string.wfc_rib_y_flex,

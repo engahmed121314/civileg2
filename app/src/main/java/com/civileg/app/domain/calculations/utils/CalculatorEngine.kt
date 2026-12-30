@@ -4443,7 +4443,15 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
                 ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM))) +
-                (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe, direction = CheckDirection.MINIMUM)) else emptyList()) + serviceChecks,
+                (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck(
+                    // The rule is the SBC text's for both non-ECP codes - the limits above are SbcSolidSlab's - so the
+                    // name has to say which text was read. An ACI 318 solid slab used to print "Bar spacing (SBC
+                    // 7.7.2.3, Table 24.3.2)": a Saudi clause and table on an ACI page. Same register as the app's
+                    // two other basis strings: "ACI 318 evaluated from SBC 304 text" (ShearWallViewModel:153) and
+                    // "ACI 318 (from the SBC concrete code text)" (ProfessionalFlatSlabDrawing:104).
+                    if (domainCode == DesignCode.ACI) "Bar spacing (ACI 318 via SBC 304 7.7.2.3, Table 24.3.2)"
+                    else "Bar spacing (SBC 7.7.2.3, Table 24.3.2)",
+                    mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe, direction = CheckDirection.MINIMUM)) else emptyList()) + serviceChecks,
                 suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318 evaluated from SBC 304 text") else emptyList()) + mainRes.codeNotes + serviceNotes,
                 // The engine's findings about the result it produced go in the warnings list, not in the suggestions:
                 // the page and the sheet both read this field, and a failed check filed under "suggestions" is how a

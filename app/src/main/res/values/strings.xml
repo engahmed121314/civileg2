@@ -3859,6 +3859,7 @@
     <string name="chk_sl_crack">Cracking</string>
     <string name="chk_sl_top_mesh">Top mesh (t > 160 mm)</string>
     <string name="chk_sl_bar_spacing">Bar spacing (SBC 7.7.2.3, Table 24.3.2)</string>
+    <string name="chk_sl_bar_spacing_aci">Bar spacing (ACI 318 via SBC 304 7.7.2.3, Table 24.3.2)</string>
     <string name="chk_sl_aggregate">Engine aggregate verdict (flexure + shear + adoption + material)</string>
     <string name="fs_vu">Vu</string>
     <string name="fs_vc">Vc</string>
