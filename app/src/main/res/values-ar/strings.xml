@@ -4673,4 +4673,5 @@
     <string name="seismic_view_elevation">المسقط الرأسي</string>
     <string name="seismic_view_spectrum">الطيف</string>
     <string name="seismic_view_forces">القوى</string>
+    <string name="seismic_error_prefix">خطأ:</string>
 </resources>

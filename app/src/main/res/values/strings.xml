@@ -4684,4 +4684,5 @@
     <string name="seismic_view_elevation">Elevation</string>
     <string name="seismic_view_spectrum">Spectrum</string>
     <string name="seismic_view_forces">Forces</string>
+    <string name="seismic_error_prefix">Error:</string>
 </resources>
