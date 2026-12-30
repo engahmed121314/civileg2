@@ -452,10 +452,26 @@ class ColumnViewModel @Inject constructor(
         // positive width/depth/fcu/fy/height, non-negative pu/mx/my. No code range is invented.
         return com.civileg.app.domain.validation.FormValidator.validate(
             listOfNotNull(
-                FieldSpec("width", state.width, FieldKind.POSITIVE),
+                // A T and an L have their own numbers and no two-side row on the page: requiring width and depth for
+                // them would validate fields the page does not show, and the design would carry whatever those fields
+                // last held. The section's own numbers are what is required instead.
+                when (state.shape) {
+                    com.civileg.app.domain.calculations.column.ColumnShape.TEE -> null
+                    com.civileg.app.domain.calculations.column.ColumnShape.ELL -> null
+                    else -> FieldSpec("width", state.width, FieldKind.POSITIVE)
+                },
                 // A circular section has one dimension: the depth field is not on the page, so a blank depth must not
                 // block a design that never reads it.
-                if (state.isCircular) null else FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+                if (state.isCircular || state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE ||
+                    state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL
+                ) null else FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("flangeWidth", state.flangeWidth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("flangeThickness", state.flangeThickness, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("webWidth", state.webWidth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("webDepth", state.webDepth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL) FieldSpec("legWidth", state.legWidth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL) FieldSpec("legDepth", state.legDepth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL) FieldSpec("legThickness", state.legThickness, FieldKind.POSITIVE) else null,
                 FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
                 FieldSpec("fy", state.fy, FieldKind.POSITIVE),
                 FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
@@ -519,10 +535,25 @@ class ColumnViewModel @Inject constructor(
         if (state.missingSlendernessInputs.isNotEmpty()) {
             _uiState.update { it.copy(missingSlendernessInputs = emptyList()) }
         }
-        val w = checked.value("width")
+        // The width and depth the rest of the page uses are the section's own box: a T's flange width and its total
+        // depth (flange thickness plus web depth), an L's leg width and leg depth. The two-side row is not on the page
+        // for these shapes, so its numbers are stale, and everything downstream - the dead-load check, slenderness, the
+        // takeoff, the bar-fit check - must see the section that is actually being designed rather than the row's last
+        // value. The section itself is handed to the engine separately.
+        val w = when (state.shape) {
+            com.civileg.app.domain.calculations.column.ColumnShape.TEE -> checked.value("flangeWidth")
+            com.civileg.app.domain.calculations.column.ColumnShape.ELL -> checked.value("legWidth")
+            else -> checked.value("width")
+        }
         // A circular column's second side is its diameter. Taking it from the state instead would carry a number the
         // page no longer shows into the snapshot, the drawing and the quantities.
-        val d = if (state.isCircular) w else checked.value("depth")
+        val d = when {
+            state.isCircular -> w
+            state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE ->
+                checked.value("flangeThickness") + checked.value("webDepth")
+            state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL -> checked.value("legDepth")
+            else -> checked.value("depth")
+        }
         val h = checked.value("height")
         val fcuVal = checked.value("fcu")
         val fyVal = checked.value("fy")
