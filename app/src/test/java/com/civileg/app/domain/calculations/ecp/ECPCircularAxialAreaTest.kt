@@ -49,8 +49,8 @@ class ECPCircularAxialAreaTest {
     fun `a 600 circle at the clause floor takes twelve 16 mm bars and the circle's capacity`() {
         val r = column.calculateReinforcement(30.0, 420.0, 600.0, 600.0, 500.0, 0.0, 0.0, LoadCombination.DEAD_LIVE, true)
         assertEquals("twelve 16 mm bars, by the arrangement rule", 2412.74, r.astProvided, 0.01)
-        assertEquals("16 mm", 16.0, r.reinforcementResult.barDiameter, 0.0)
-        assertEquals("twelve bars", 12, r.reinforcementResult.numberOfBars)
+        assertEquals("16 mm", 16.0, r.barDiameter, 0.0)
+        assertEquals("twelve bars", 12, r.numberOfBars)
         // The result carries no capacity field, so the capacity is asserted through the ratio it is divided into:
         // 500 kN against the 3 622.62 kN Eq 4-12-a gives on the circle at that steel.
         assertEquals(0.13802, r.utilizationRatio, 0.0005)
@@ -74,8 +74,8 @@ class ECPCircularAxialAreaTest {
             return if (n % 2 == 0) n else n + 1
         }
         val chosen = bars.first { evenCount(it) <= 12 }
-        assertEquals("the smallest diameter whose even count fits twelve bars", chosen, r.reinforcementResult.barDiameter, 0.0)
-        assertEquals("that count", evenCount(chosen), r.reinforcementResult.numberOfBars)
+        assertEquals("the smallest diameter whose even count fits twelve bars", chosen, r.barDiameter, 0.0)
+        assertEquals("that count", evenCount(chosen), r.numberOfBars)
         assertEquals("and the area it provides", evenCount(chosen) * PI * chosen * chosen / 4.0, r.astProvided, 0.01)
     }
 
