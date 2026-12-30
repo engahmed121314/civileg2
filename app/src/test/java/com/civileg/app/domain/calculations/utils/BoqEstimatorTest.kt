@@ -41,8 +41,9 @@ class BoqEstimatorTest {
         val rows = BoqEstimator.tankRows(result, "T1")
 
         assertEquals(4, rows.size)
-        // 2 * (4 + 3) * 2.5 = 35 m2 walls
-        assertEquals(35.0, rows[2].quantity, 1e-9)
+        // Both faces at 2.5 m: outer 2 * (4 + 3) * 2.5 = 35, inner 2 * (3.5 + 2.5) * 2.5 = 30, so 65 m2 of form.
+        assertEquals(65.0, rows[2].quantity, 1e-9)
+        assertTrue("the wall row names both faces", rows[2].description.contains("both faces"))
         // The base is cast on blinding, so only its edge is formed: 2 * (4 + 3) * 0.3 = 4.2 m2, not the 12 m2 of the
         // whole footprint the row used to bill as a soffit.
         assertEquals(4.2, rows[3].quantity, 1e-9)
@@ -64,6 +65,8 @@ class BoqEstimatorTest {
 
         // pi * 6 * 0.6 = 11.310 m2 of edge, against the 28.274 m2 of base soffit the old row billed.
         assertEquals(11.309734513278, rows[3].quantity, 1e-9)
+        // Both faces: pi * 6 * 3 = 56.549 outer, pi * 5.45 * 3 = 51.365 inner, 107.914 m2 of form in all.
+        assertEquals(107.913707650809, rows[2].quantity, 1e-9)
     }
 
     @Test
