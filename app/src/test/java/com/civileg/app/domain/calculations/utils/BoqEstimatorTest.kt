@@ -43,8 +43,45 @@ class BoqEstimatorTest {
         assertEquals(4, rows.size)
         // 2 * (4 + 3) * 2.5 = 35 m2 walls
         assertEquals(35.0, rows[2].quantity, 1e-9)
-        // 4 * 3 = 12 m2 base
-        assertEquals(12.0, rows[3].quantity, 1e-9)
+        // The base is cast on blinding, so only its edge is formed: 2 * (4 + 3) * 0.3 = 4.2 m2, not the 12 m2 of the
+        // whole footprint the row used to bill as a soffit.
+        assertEquals(4.2, rows[3].quantity, 1e-9)
+        assertTrue("the edge row says what it bills", rows[3].description.contains("base edges"))
+    }
+
+    @Test
+    fun `a circular tank's base edge formwork is the circumference at the base thickness`() {
+        val result = TankResult(
+            type = TankType.CIRCULAR_UNDERGROUND,
+            length = 6.0, width = 6.0, height = 3.0,
+            wallThickness = 0.275, baseThickness = 0.6,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            isSafe = true, concreteVolume = 33.3, steelWeight = 0.0,
+            cost = 0.0, code = DesignCode.ECP
+        )
+
+        val rows = BoqEstimator.tankRows(result, "T1")
+
+        // pi * 6 * 0.6 = 11.310 m2 of edge, against the 28.274 m2 of base soffit the old row billed.
+        assertEquals(11.309734513278, rows[3].quantity, 1e-9)
+    }
+
+    @Test
+    fun `a tank with no base thickness recorded bills no base formwork and says so`() {
+        val result = TankResult(
+            type = TankType.UNDERGROUND,
+            length = 4.0, width = 3.0, height = 2.5,
+            wallThickness = 0.25, baseThickness = 0.0,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            isSafe = true, concreteVolume = 11.0, steelWeight = 0.0,
+            cost = 0.0, code = DesignCode.ECP
+        )
+
+        val rows = BoqEstimator.tankRows(result, "T1")
+
+        assertEquals(0.0, rows[3].quantity, 0.0)
+        assertEquals("n/a", rows[3].unit)
+        assertTrue(rows[3].description.contains("NOT AVAILABLE"))
     }
 
     @Test
