@@ -52,6 +52,9 @@ class ECPSpiralColumnTest {
         moment = moment,
         unsupportedLength = length,
         endConditions = endConditions,
+        // The bracing condition decides which of 6-4-5-1's two forms gives He; the case is a braced one, the form the
+        // engine used before He came from the clause.
+        braced = true,
         inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
         spiralBarDiameterMm = barDiameter,

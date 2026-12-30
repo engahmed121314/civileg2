@@ -125,6 +125,21 @@ class ECPAdvancedColumn(
     /**
      * تصميم متقدم للأعمدة بجميع أنواعها حسب الكود المصري ECP 203
      */
+    /**
+     * ECP 203-2025 6-4-5-1, Eq 6-33 (braced) and Eq 6-34 (unbraced): He from the two end-restraint factors alpha1 and
+     * alpha2, which the clause reads off the stiffness each end restrains. The end-condition chip is NOT an input to
+     * this clause: a k taken from an end-condition table is the ACI form, and using it here gave a fixed-fixed column
+     * He = 0.65 L where 6-4-5-1 gives L at the alphas this page carries - on a 300 mm square at 4.6 m that reported
+     * lambda_t = 9.97, a short column, where the clause gives 15.33 and the column is slender and needs its additional
+     * moment. The columns page (CalculatorEngine) has formed He this way all along, so the same column was two columns
+     * depending on which page designed it.
+     */
+    private fun heMm(unsupportedLengthM: Double, braced: Boolean, alpha1: Double, alpha2: Double): Double {
+        val h0Mm = unsupportedLengthM * 1000.0
+        return if (braced) EcpColumnRules.effectiveLengthBraced(h0Mm, alpha1, alpha2)
+        else EcpColumnRules.effectiveLengthUnbraced(h0Mm, alpha1, alpha2)
+    }
+
     fun designAdvancedColumn(
         columnType: ColumnType,
         fcu: Double,
@@ -148,6 +163,12 @@ class ECPAdvancedColumn(
          * effect it is exposed to. The page refuses to design until it is chosen.
          */
         braced: Boolean,
+        /**
+         * The end-restraint factors of 6-4-5-1, clamped 1 to 10 by the rule itself. 10 is the stiffest restraint the
+         * clause's range allows and the value the columns page uses when the engineer enters neither.
+         */
+        alpha1: Double = 10.0,
+        alpha2: Double = 10.0,
         /**
          * The thickness of the slab this column punches through, mm. Null when the page did not collect one, and the
          * punching check then reports that it was not evaluated rather than computing on a default: a capacity formed
@@ -194,9 +215,8 @@ class ECPAdvancedColumn(
         val Ag = columnType.getGrossArea()
         
         // طول العمود الفعال
-        val k = max(endConditions.topCondition.effectiveLengthFactor,
-                   endConditions.bottomCondition.effectiveLengthFactor)
-        val effectiveLength = k * unsupportedLength * 1000  // mm
+        // He from the clause, not from the end-condition table: see heMm.
+        val effectiveLength = heMm(unsupportedLength, braced, alpha1, alpha2)
         
         // نصف القطر الدوراني (Radius of Gyration)
         val radiusOfGyration = when (columnType) {
@@ -249,8 +269,10 @@ class ECPAdvancedColumn(
             val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength, limit)
             val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength, limit)
             codeNotes.add(String.format(
-                "ECP 203 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
+                "ECP 203 6-4-5-1 (Eq 6-33 braced / 6-34 unbraced) with alpha1 = %.0f, alpha2 = %.0f: He = %.0f mm; " +
+                    "ECP 203 6-4-5-2: lambda = He/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
+                alpha1, alpha2, effectiveLength,
                 effectiveLength, sectionDepth, axisX.slenderness, effectiveLength, sectionWidth, axisY.slenderness,
                 axisX.deflectionMm, axisY.deflectionMm, axisX.additionalMoment, axisY.additionalMoment
             ))
@@ -1035,6 +1057,10 @@ class ECPAdvancedColumn(
         endConditions: ColumnEndConditions,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        /** The bracing condition: 6-4-5-1's braced form (Eq 6-33) or its unbraced one (Eq 6-34). */
+        braced: Boolean,
+        alpha1: Double = 10.0,
+        alpha2: Double = 10.0,
         spiralBarDiameterMm: Double = 8.0,   // Asp, the spiral bar
         spiralPitchMm: Double = 0.0          // p; 4-7-4 holds it to 30..80 mm. 0 = the pitch the steel requirement gives
     ): AdvancedColumnResult {
@@ -1123,13 +1149,13 @@ class ECPAdvancedColumn(
         }
 
         // ── Slenderness check ──
-        val k = max(endConditions.topCondition.effectiveLengthFactor,
-                   endConditions.bottomCondition.effectiveLengthFactor)
-        val effectiveLength = k * unsupportedLength * 1000.0
+        val effectiveLength = heMm(unsupportedLength, braced, alpha1, alpha2)
         val slendernessRatio = effectiveLength / diameter  // lambda_D = He/D (6-4-4)
-        val isSlender = slendernessRatio > EcpColumnRules.shortLimitLambdaD(true)  // Table 6-7 lambda_D braced 12
+        // Table 6-7's lambda_D row is indexed by the bracing condition too: 12 braced, 8 unbraced. This read the braced
+        // 12 for every spiral column, so an unbraced one was measured against a limit 50 per cent too generous.
+        val isSlender = slendernessRatio > EcpColumnRules.shortLimitLambdaD(braced)
         if (isSlender) {
-            warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, EcpColumnRules.shortLimitLambdaD(true)))
+            warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, EcpColumnRules.shortLimitLambdaD(braced)))
         }
 
         // ── Axial strength: the lesser of Eqs 4-12-b and 4-12-c, at the printed coefficients ──
