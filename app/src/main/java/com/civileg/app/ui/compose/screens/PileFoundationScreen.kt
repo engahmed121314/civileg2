@@ -1038,7 +1038,12 @@ fun PileFoundationScreen(
                 // ─── DRAWING ────────────────────────────────────
                 item {
                     val configuration = LocalConfiguration.current
-                    val drawingHeight = if (configuration.smallestScreenWidthDp >= 600) 580 else 480
+                    // Sized to the sheet it shows, the way the column card is: the cap sheet is 5200 x 5200 mm on the
+                    // fixture, and a fixed 480 dp fits that down until the plan reads as a grey rectangle.
+                    val sheetForCard = remember(res) { viewModel.buildDxfDrawing() }
+                    val drawingHeight = sheetForCard
+                        ?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenWidthPx - 32f, 1000) }
+                        ?: if (configuration.smallestScreenWidthDp >= 600) 580 else 480
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.pile_detail_drawing),
@@ -1048,9 +1053,69 @@ fun PileFoundationScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            // The page drawing, not the export sheet: the sheet is the deliverable and carries every
-                            // view at once with the notes band under it, which is what made it unreadable as a page
-                            // preview. The drawing here is the one the engineer reads, with the chips choosing the view.
+                            // The sheet first, the way the column card does it: DxfSheetView draws the same DXF the
+                            // export writes, so what the reader sees is the deliverable, and it records every text box
+                            // it places - which is what the overlap gate measures. This page composed only the Compose
+                            // drawing, nothing on the device ever drew the sheet's text, and the boxes file beside
+                            // 03-drawing.dxf carried a header and no boxes: the checker refused to measure it (exit 3,
+                            // "not a verdict") and the page could not pass its own sheet condition. The Compose drawing
+                            // stays as the fallback for a result whose sheet is null.
+                            val sheet = sheetForCard
+                            if (sheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                            } else {
+                                ProfessionalPileDrawing(
+                                    pileDiameter = res.pileDiameterMm,
+                                    pileLength = res.pileLengthM,
+                                    numberOfPiles = res.numberOfPiles,
+                                    pileSpacing = group.spacing,
+                                    pattern = group.pattern,
+                                    capWidth = cap.capWidth,
+                                    capLength = cap.capLength,
+                                    capThickness = cap.capThickness,
+                                    columnWidth = res.columnWidth, // from input, use default
+                                    columnLength = res.columnLength,
+                                    longitBars = reinf.longitudinalBars,
+                                    longitDia = reinf.longitudinalDiameter,
+                                    tiesDia = reinf.tiesDiameter,
+                                    tiesSpacing = reinf.tiesSpacing,
+                                    capRebarDia = cap.flexuralReinforcement.diameter,
+                                    capRebarCount = cap.flexuralReinforcement.bars,
+                                    soilType = res.soilType,
+                                    viewMode = selectedViewMode,
+                                    designCode = calculatedCode,
+                                    resultSummary = pileDrawingSummary(res),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(32.dp)) }
+        }
+
+        // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so
+        // the exported PDF shows exactly what the user is looking at. The ViewModel still falls
+        // back to PdfDrawingGenerator.generatePileDrawing when no capture is available.
+        result?.let { res ->
+            val cap = res.capResult
+            val group = res.groupResult
+            val reinf = res.pileReinforcement
+            ComposeDrawingCaptureUtil.DrawingCaptureArea(
+                captureLayer = pdfCaptureLayer,
+                widthPx = screenWidthPx,
+                heightPx = screenHeightPx
+            ) {
+                Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
+                    run {
+                        // The PDF embeds the same sheet the page now shows, and it is the sheet the export writes, so
+                        // the capture and the file cannot disagree.
+                        val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                        if (sheet != null) {
+                            com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                        } else {
                             ProfessionalPileDrawing(
                                 pileDiameter = res.pileDiameterMm,
                                 pileLength = res.pileLengthM,
