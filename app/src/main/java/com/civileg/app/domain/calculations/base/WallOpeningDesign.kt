@@ -129,6 +129,18 @@ interface WallOpeningDesign {
         val verticalRowEn: String = "",
         val horizontalMeshDiaMm: Double,     // لكل وجه، جدول 6-14
         val horizontalMeshSpacingMm: Double,
+        /**
+         * True when the face mesh above is a deep beam's side reinforcement, designed to the clause that asks for it
+         * rather than to Table 6-14 alone: on each face, in both directions, at the clause's ratio and inside its
+         * spacing cap. False on an ordinary lintel, where the mesh is the wall's.
+         */
+        val deepSideMesh: Boolean = false,
+        /** That clause's ratio expressed as an area on one face, mm2/m, in each direction. 0 when it does not apply. */
+        val sideMeshRequiredPerFaceMm2PerM: Double = 0.0,
+        /** What the face mesh provides, mm2/m on the same basis: the smaller of the two directions. */
+        val sideMeshProvidedPerFaceMm2PerM: Double = 0.0,
+        /** The spacing cap the deep-beam clause sets, mm. 0 when it does not apply. */
+        val sideMeshSpacingCapMm: Double = 0.0,
         val openingOffsetLeftMm: Double,     // بعد الفتحة عن الطرف الأيسر المستخدم فعلاً
         val coverMm: Double,
         val utilization: Double,             // أكبر نسبة طلب/سعة (عزم، قص، فولاذ)

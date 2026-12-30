@@ -50,9 +50,11 @@ class WallOpeningTest {
         assertEquals(WallOpeningDesign.Status.PASS, res.status)
         assertTrue(res.isSafe)
         assertEquals(2, res.headerBeamReinforcement.numberOfBars)
-        // Table 6-14, governing row (section wholly in tension, the page cannot know the wall's stress state):
-        // fy = 360 >= 350 -> 0.45% of 200x1000 = 900 mm2/m total, 450 per face -> phi10 @ 170
-        assertEquals(170.0, l.verticalMeshSpacingMm, 1e-9)
+        // The lintel is a deep beam (Le/d = 1.22), so the face mesh is the larger of Table 6-14's row and the
+        // deep-beam side reinforcement: 0.25% of 200x1000 = 500 mm2/m per face, both directions, spacing <= 200 mm.
+        // 78.54 x 1000 / 500 = 157.1 -> phi10 @ 155. The table's governing row is 0.45% total, 450 per face, and the
+        // clause's 500 is larger, so the deep-beam clause governs here.
+        assertEquals(155.0, l.verticalMeshSpacingMm, 1e-9)
     }
 
 
@@ -64,8 +66,9 @@ class WallOpeningTest {
         val res = ECPWallOpening().design(baseInputs.copy(
             stressState = WallOpeningDesign.WallStressState.WHOLLY_IN_COMPRESSION))
         val l = res.lintel!!
-        // 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
-        assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+        // 0.40% of 200x1000 = 800 mm2/m total, 400 per face, but the deep-beam side reinforcement is 500 per face
+        // and governs -> phi10 @ 155. Which table row was taken is asserted on the row's name, below.
+        assertEquals(155.0, l.verticalMeshSpacingMm, 1e-9)
         assertTrue(l.verticalRowEn.contains("wholly in compression"))
     }
 
@@ -75,8 +78,8 @@ class WallOpeningTest {
             stressState = WallOpeningDesign.WallStressState.BENDING))
         val l = res.lintel!!
         // fy >= 350 with fcu <= 30: tension face 0.15%, but the table requires the total not below
-        // 0.40%, i.e. 0.20% per face -> 400 mm2/m per face -> phi10 @ 195.
-        assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+        // 0.40%, i.e. 0.20% per face -> 400 mm2/m per face, under the deep beam's 500 -> phi10 @ 155.
+        assertEquals(155.0, l.verticalMeshSpacingMm, 1e-9)
         assertTrue(l.verticalRowEn.contains("in bending"))
         assertTrue(l.verticalRowEn.contains("not less than 0.40"))
     }
@@ -86,9 +89,9 @@ class WallOpeningTest {
         val res = ECPWallOpening().design(baseInputs.copy(
             fy = 240.0, stressState = WallOpeningDesign.WallStressState.BENDING))
         val l = res.lintel!!
-        // fy = 240: tension face 0.25% governs over the 0.20% floor -> 0.50% total, 500 mm2/m per face
-        // -> 78.54 x 1000 / 500 = 157.1 -> phi10 @ 155
-        assertEquals(155.0, l.verticalMeshSpacingMm, 1e-9)
+        // fy = 240: the table's tension face gives 500 mm2/m per face, and the deep-beam side reinforcement on mild
+        // steel is 0.30% of 200x1000 = 600 per face, which governs -> 78.54 x 1000 / 600 = 130.9 -> phi10 @ 130.
+        assertEquals(130.0, l.verticalMeshSpacingMm, 1e-9)
     }
 
     @Test
@@ -109,6 +112,37 @@ class WallOpeningTest {
         assertEquals(95.0, l.verticalMeshSpacingMm, 1e-9)
         assertTrue(l.verticalRowEn.contains("no column for fy = 280"))
         assertTrue(l.verticalRowEn.contains("governing row"))
+    }
+
+    @Test
+    fun aDeepLintelCarriesSideReinforcementOnEachFaceInBothDirections() {
+        val res = ECPWallOpening().design(baseInputs)
+        val l = res.lintel!!
+        assertEquals("DEEP", l.mode)
+        assertTrue("a deep beam's face mesh is the clause's, not the table's alone", l.deepSideMesh)
+        // 0.25% of b x s on each face for high-bond steel, in both directions, spacing not above 200 mm.
+        assertEquals(0.0025 * 200.0 * 1000.0, l.sideMeshRequiredPerFaceMm2PerM, 1e-9)
+        assertTrue("the face mesh provides what the clause asks: ${l.sideMeshProvidedPerFaceMm2PerM}",
+            l.sideMeshProvidedPerFaceMm2PerM >= l.sideMeshRequiredPerFaceMm2PerM)
+        assertEquals(200.0, l.sideMeshSpacingCapMm, 1e-9)
+        assertTrue("vertical spacing ${l.verticalMeshSpacingMm}", l.verticalMeshSpacingMm <= 200.0)
+        assertTrue("horizontal spacing ${l.horizontalMeshSpacingMm}", l.horizontalMeshSpacingMm <= 200.0)
+        // Mild steel takes the higher ratio the clause prints for it.
+        val mild = ECPWallOpening().design(baseInputs.copy(fy = 240.0)).lintel!!
+        assertEquals(0.0030 * 200.0 * 1000.0, mild.sideMeshRequiredPerFaceMm2PerM, 1e-9)
+        // The clause is on the print and the page names it beside the figure it produced.
+        assertTrue(res.calculationStepsEn.any { it.contains("4-2-5-2-4") && it.contains("side reinforcement") })
+    }
+
+    @Test
+    fun anOrdinaryLintelCarriesNoDeepBeamSideMesh() {
+        // A long opening under a shallow lintel is an ordinary beam, and the deep-beam clause does not reach it.
+        val res = ECPWallOpening().design(baseInputs.copy(openingWidthMm = 2400.0, openingHeightMm = 2000.0))
+        val l = res.lintel!!
+        assertFalse("mode was ${l.mode}", l.deepSideMesh)
+        assertEquals(0.0, l.sideMeshRequiredPerFaceMm2PerM, 1e-9)
+        assertEquals(0.0, l.sideMeshSpacingCapMm, 1e-9)
+        assertTrue(res.calculationStepsEn.none { it.contains("side reinforcement") })
     }
 
     // Effective span (6-3-1-2): centre-to-centre governs only when the piers are very narrow.

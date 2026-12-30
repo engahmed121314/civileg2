@@ -248,16 +248,30 @@ class ECPWallOpening : WallOpeningDesign {
         val mode = tr.mode
 
         // ───────── شبكة الحائط (جدول 6-14) ─────────
+        // ECP 203: a deep beam carries side reinforcement on EACH face and in BOTH directions at 0.30% of b x s for
+        // mild steel and 0.25% for high-bond, with the spacing not above 200 mm (4-2-5-2-4 item k, the same clause the
+        // engine already reads for the deep stirrup minimum). Table 6-14's ratio is a section ratio split between the
+        // two faces, so on its own it is half of what this clause asks of a face: the deep beam's face mesh is the
+        // larger of the two, and both spacings are held to the clause's 200 mm cap.
+        val deepSide = mode == "DEEP"
+        val rhoSide = if (fy <= 240.0) 0.0030 else 0.0025
+        val asSideFace = if (deepSide) rhoSide * t * 1000.0 else 0.0     // مم²/م لكل وجه، كل اتجاه
         val vDia = 10.0                                    // >= 10 مم
-        val asVFace = rhoV * t * 1000.0 / 2.0              // مم²/م لكل وجه
-        val vSpacing = min(250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
+        val asVFace = max(rhoV * t * 1000.0 / 2.0, asSideFace)          // مم²/م لكل وجه
+        val vSpacing = min(if (deepSide) 200.0 else 250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
         var rhoH = rhoH0
-        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // Eq.(4-56-g) مع δv+δh = 1
-        val hDia = max(8.0, 0.25 * vDia)                   //
-        val asHFace = rhoH * t * 1000.0 / 2.0
+        if (deepSide) rhoH = max(rhoH, tr.rho)             // Eq.(4-56-g) مع δv+δh = 1
+        // A deep beam's face mesh is at the clause's ratio, so it is formed on the 10 mm bar the vertical mesh already
+        // uses: an 8 mm bar at 0.30% of a 200 mm wall needs about 65 mm of spacing, which is not a mesh anyone builds.
+        val hDia = if (deepSide) 10.0 else max(8.0, 0.25 * vDia)
+        val asHFace = max(rhoH * t * 1000.0 / 2.0, asSideFace)
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
         steps.add("شبكة الحائط (جدول \u200e6-14\u200e، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
         stepsEn.add("Wall mesh (Table 6-14, ${vRow.en}): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m each face -> Ø${vDia.toInt()}@${fmt(vSpacing)}, horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m each face -> Ø${hDia.toInt()}@${fmt(hSpacing)}")
+        if (deepSide) {
+            steps.add("تسليح جانب الكمرة العميقة (ECP 203 البند \u200e4-2-5-2-4\u200e بند ك): على كل وجه وفي الاتجاهين نسبة لا تقل عن ${fmt1(rhoSide * 100)}% من b×s = ${fmt(asSideFace)} مم²/م لكل وجه، وبتباعد لا يزيد على 200 مم: رأسي Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي Φ${hDia.toInt()}@${fmt(hSpacing)}")
+            stepsEn.add("Deep-beam side reinforcement (ECP 203 4-2-5-2-4 item k): on each face and in both directions not less than ${fmt1(rhoSide * 100)}% of b x s = ${fmt(asSideFace)} mm2/m each face, at a spacing not above 200 mm: vertical Ø${vDia.toInt()}@${fmt(vSpacing)}, horizontal Ø${hDia.toInt()}@${fmt(hSpacing)}")
+        }
 
         // The depth the refusal below quotes: with the smallest bars tried, this is the largest effective depth any
         // trial can have, so a non-positive value here means no trial has one.
@@ -423,6 +437,10 @@ class ECPWallOpening : WallOpeningDesign {
             verticalRowEn = vRow.en,
             horizontalMeshDiaMm = hDia,
             horizontalMeshSpacingMm = hSpacing,
+            deepSideMesh = deepSide,
+            sideMeshRequiredPerFaceMm2PerM = asSideFace,
+            sideMeshProvidedPerFaceMm2PerM = min(area(vDia) * 1000.0 / vSpacing, area(hDia) * 1000.0 / hSpacing),
+            sideMeshSpacingCapMm = if (deepSide) 200.0 else 0.0,
             openingOffsetLeftMm = offset,
             coverMm = cover,
             utilization = util,
