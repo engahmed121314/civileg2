@@ -53,6 +53,15 @@ interface SoilStructureInteraction {
         val minSoilPressureKpa: Double,
         val isSafe: Boolean,
         val bearingChecksPass: Boolean = false,
+        /**
+         * e = M/P in mm, and L/6 in mm on the design's own L, as the engine formed them. A drawing that divides the
+         * inputs again, or takes its kern from a length it clamped for layout, reaches a different answer than the
+         * verdict beside it; these fields are what it reads instead.
+         */
+        val eccentricityMm: Double = 0.0,
+        val kernLimitMm: Double = 0.0,
+        /** e <= L/6 on the design's own L: full contact, as the engine decided it. */
+        val fullContact: Boolean = false,
         val verdict: String = "",
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
