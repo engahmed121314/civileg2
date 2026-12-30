@@ -3284,9 +3284,18 @@ class PageArtifactTest {
         // inside the pile's own allowable capacity, so the sheet's verdict is not carried by an unrelated failure.
         "pile" -> PageSpec(
             open = "home_pile", design = "pile_design_button",
-            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
-            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
-            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
+            // The bars are drawn on the elevation. This sheet prints no schedule table to carry a count and a
+            // diameter in separate cells, so it prints no count-diameter callout either. The sentence that stood
+            // here said the bars reached the sheet "as the bar schedule table" - the same sentence eleven other
+            // specs carry, and true on those because their sheets print one. On this sheet it described a table
+            // pileCapSheet does not draw, which is the gap hiding inside a classification.
+            calloutsNoneWhy = "its bars are drawn on the elevation rather than scheduled in a table, so the drawing and the report print no count-diameter callout",
+            // The sheet prints no bar schedule, and that is a fact about this page rather than a silence: the
+            // guard asks every sheet that draws a DXF to carry one or to say why, and until this line the pile
+            // page did neither. What it prints instead is named, because a reason that could be pasted onto any
+            // page is not a reason. The schedule itself is its own row: a pile cap is a reinforced element and
+            // the sheets beside it schedule their bars.
+            scheduleNoneWhy = "the page draws the cap in plan with the pile grid, the pile in elevation with its main bars and ties, and the dimensions; its bars are drawn on the elevation and the sheet prints no bar schedule table",
             resultTag = "pile_export_pdf",
             labels = listOf(
                 "Pile Diameter (mm)" to "1000", "Number of Piles" to "1",
