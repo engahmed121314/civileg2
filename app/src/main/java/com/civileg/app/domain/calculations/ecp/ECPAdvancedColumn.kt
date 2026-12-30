@@ -542,11 +542,18 @@ class ECPAdvancedColumn(
         val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
         
         // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
+        // The depth the moment capacity is formed on: the section less the cover this design is read at and the ties
+        // inside it. The cover is the one Table 4-13 gave this column (coverMm), floored by its footnote at the largest
+        // bar in the reinforcement - not the engine constant of 40 the literal 50 stood for. The ties are the ones the
+        // design places. With the default cover of 40 and 10 mm ties this is the same 50 mm for every ordinary bar, so
+        // a design that entered no exposure reads exactly as it did; a design that read a 20 or a 60 mm cover no longer
+        // returns the same capacity as one at the other.
+        val coverToBarFace = max(coverMm, reinforcementResult.barDiameter)
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
-        } - 50.0 // d = h - cover(40) - ties(~10)
+        } - (coverToBarFace + reinforcementResult.tiesDiameter)
         // The column's fy comes from one definition (EcpColumnRules.columnFy): the code's 420 N/mm2 ceiling on a
         // column's longitudinal steel, the same value the axial capacity and the interaction diagram are formed at.
         val fs = EcpColumnRules.columnFy(fy) / 1.15 // fy / γs
