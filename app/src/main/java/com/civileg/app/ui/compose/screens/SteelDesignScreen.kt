@@ -153,7 +153,7 @@ fun SteelDesignScreen(
                     Box {
                         var showMenu by remember { mutableStateOf(false) }
                         IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.steel_drawing_menu))
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuItem(
@@ -548,7 +548,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
-            ResultRow(stringResource(R.string.steel_weight_m2) + " (PARTIAL)", "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
+            ResultRow(stringResource(R.string.steel_weight_m2) + " " + stringResource(R.string.steel_partial), "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(SteelNoteArabic.takeoffKey(k), "${String.format("%.2f", v)} Tons") }
             ResultRow(stringResource(R.string.steel_base_plate_row), stringResource(R.string.steel_not_computed_not_designed))
@@ -578,7 +578,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                     ResultRow(stringResource(R.string.steel_brace_force_tension_only), br.braceForceKn?.let { "${String.format("%.1f", it)} kN" } ?: stringResource(R.string.steel_not_computed_enter_h))
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
                     val bmp = remember(br) { com.civileg.app.shared.reporting.PdfDrawingGenerator.generateBracingDrawing(br) }
-                    androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = "X-bracing elevation", modifier = Modifier.fillMaxWidth())
+                    androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = stringResource(R.string.steel_bracing_elevation), modifier = Modifier.fillMaxWidth())
                 } else {
                     ResultRow(stringResource(R.string.steel_x_bracing), br.reason?.let { SteelNoteArabic.note(it) } ?: stringResource(R.string.steel_not_issued))
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
@@ -776,14 +776,15 @@ fun SectionResultCard(title: String, section: SteelSectionType) {
 @Composable
 private fun WarehouseSectionPicker(label: String, selected: String, names: List<String>, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val noneLabel = stringResource(R.string.steel_none)
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         OutlinedTextField(
-            value = selected.ifEmpty { "none" }, onValueChange = {}, readOnly = true, label = { Text(label) },
+            value = selected.ifEmpty { noneLabel }, onValueChange = {}, readOnly = true, label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
             modifier = Modifier.menuAnchor().fillMaxWidth()
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("none") }, onClick = { onSelect(""); open = false })
+            DropdownMenuItem(text = { Text(noneLabel) }, onClick = { onSelect(""); open = false })
             names.forEach { n -> DropdownMenuItem(text = { Text(n) }, onClick = { onSelect(n); open = false }) }
         }
     }
@@ -804,7 +805,7 @@ fun SecondaryMembersCard(res: SecondaryMembersResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
+            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " " + stringResource(R.string.steel_entered_not_checked) } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
         }
     }
 }
@@ -1859,7 +1860,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     modifier = Modifier.weight(0.4f)
                                 ) {
                                     OutlinedTextField(
-                                        value = frictionClass,
+                                        value = frictionClassLabel(frictionClass),
                                         onValueChange = { frictionClass = it },
                                         readOnly = true,
                                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = frictionClassExpanded) },
@@ -1870,12 +1871,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     ExposedDropdownMenu(expanded = frictionClassExpanded, onDismissRequest = { frictionClassExpanded = false }) {
                                         listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
                                             DropdownMenuItem(
-                                                text = { AppText(when (cls) {
-                                                    "CLASS_A" -> "الفئة أ (سطح نظيف)"
-                                                    "CLASS_B" -> "الفئة ب (رملي / منزوع الصدأ)"
-                                                    "CLASS_C" -> "الفئة ج (مجلفن)"
-                                                    else -> cls
-                                                }) },
+                                                text = { AppText(frictionClassLabel(cls)) },
                                                 onClick = { frictionClass = cls; frictionClassExpanded = false }
                                             )
                                         }
@@ -3100,7 +3096,7 @@ fun SteelStructureAndBOMTab(
                     // Shop Drawing
                     val dxfBlockedReason = if (finalResult != null) viewModel.dxfUnavailableReason() else null
                     val lastInputs = viewModel.getLastWarehouseInputs
-                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "no section entered"
+                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: stringResource(R.string.steel_no_section_entered)
                     SteelShopDrawingPreview(
                         sectionName = sectionName,
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
@@ -3301,6 +3297,22 @@ private fun UtilizationBar(label: String, utilization: Double) {
 }
 
 @Composable
+/**
+ * What the friction-class picker shows: the class and the coefficient the engine holds for it, and nothing else. The
+ * descriptive gloss a friction class carries in its code is deliberately absent: neither AISC 360 Table J3.8, which
+ * the engine cites for these coefficients, nor a printed ECP friction table is available to this change, and a class
+ * description written from memory would read right and be wrong. The stored value stays the identifier, so a saved
+ * design keeps reloading.
+ */
+private fun frictionClassLabel(cls: String): String = stringResource(
+    when (cls) {
+        "CLASS_B" -> R.string.steel_friction_class_b
+        "CLASS_C" -> R.string.steel_friction_class_c
+        else -> R.string.steel_friction_class_a
+    }
+)
+
+@Composable
 fun PropertyLine(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
@@ -3336,6 +3348,11 @@ fun SteelFrameVisualizer(
     modifier: Modifier = Modifier
 ) {
     var viewMode by remember { mutableIntStateOf(0) }
+    // The canvas prints its own titles and a DrawScope is not a composable scope, so they are resolved here.
+    val frontElevationTitle = stringResource(R.string.steel_draw_front_elevation)
+    val sideElevationTitle = stringResource(R.string.steel_draw_side_elevation)
+    val planViewTitle = stringResource(R.string.steel_draw_plan_view)
+    val perspectiveTitle = stringResource(R.string.steel_draw_3d_perspective)
     val viewModes = listOf(
         stringResource(R.string.steel_view_front_elevation),
         stringResource(R.string.steel_view_side_elevation),
@@ -3399,7 +3416,7 @@ fun SteelFrameVisualizer(
                         drawLine(Color.Gray, Offset(cx - spanPx / 2 - 30f, cy + 80f + 30f), Offset(cx + spanPx / 2 + 30f, cy + 80f + 30f), 2f)
                         drawText(text = "${inputs.span.toInt()}m", offset = Offset(cx - 20f, cy + 80f + 35f), fontSize = 12f, color = Color.Gray)
 
-                        drawText(text = "FRONT ELEVATION", offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = frontElevationTitle, offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
                         drawText(text = "Eave: ${inputs.eaveHeight.toInt()}m", offset = Offset(cx - spanPx / 2 - 70f, cy + 80f - heightPx / 2), fontSize = 11f, color = Color.Gray)
                     }
 
@@ -3424,7 +3441,7 @@ fun SteelFrameVisualizer(
                             drawLine(urColor, Offset(x1, cy + 80f - heightPx), Offset(x2, cy + 80f - roofH), 4f)
                         }
 
-                        drawText(text = "SIDE ELEVATION", offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = sideElevationTitle, offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
                         drawText(text = "Length: ${inputs.length.toInt()}m  Bays: $bayCount", offset = Offset(cx - 80f, cy + 80f + 40f), fontSize = 12f, color = Color.Gray)
                     }
 
@@ -3449,7 +3466,7 @@ fun SteelFrameVisualizer(
                             drawRect(urColor, Offset(x - 6f, cy + planD / 2 - 6f), Size(12f, 12f))
                         }
 
-                        drawText(text = "PLAN VIEW (Top)", offset = Offset(cx - 70f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = planViewTitle, offset = Offset(cx - 70f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
                         drawText(text = "${inputs.length.toInt()}m × ${inputs.span.toInt()}m", offset = Offset(cx - 40f, cy + planD / 2 + 25f), fontSize = 12f, color = Color.Gray)
                     }
 
@@ -3477,7 +3494,7 @@ fun SteelFrameVisualizer(
                         drawLine(urColor, Offset(cx - boxW / 2, cy - boxH / 2), Offset(cx, cy - boxH / 2 - 30f), 3f)
                         drawLine(urColor, Offset(cx + boxW / 2, cy - boxH / 2), Offset(cx, cy - boxH / 2 - 30f), 3f)
 
-                        drawText(text = "3D PERSPECTIVE (Wireframe)", offset = Offset(cx - 90f, 40f), fontSize = 14f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = perspectiveTitle, offset = Offset(cx - 90f, 40f), fontSize = 14f, fontWeight = FontWeight.Bold, color = urColor)
                     }
                 }
 
@@ -3695,22 +3712,22 @@ fun SteelBOMTable(
             BOMRow(
                 item = stringResource(R.string.steel_bom_columns),
                 quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
-                weight = "not itemised",
-                section = result.mainFrame.columnSection?.sectionName ?: "not designed"
+                weight = stringResource(R.string.steel_not_itemised),
+                section = result.mainFrame.columnSection?.sectionName ?: stringResource(R.string.steel_not_designed)
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_rafters),
                 quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
-                weight = "not itemised",
+                weight = stringResource(R.string.steel_not_itemised),
                 section = result.mainFrame.rafterSection.sectionName
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_purlins),
                 quantity = "${result.secondaryMembers.purlinCount}",
-                weight = "not itemised",
-                section = result.secondaryMembers.purlinSection?.sectionName ?: "not designed"
+                weight = stringResource(R.string.steel_not_itemised),
+                section = result.secondaryMembers.purlinSection?.sectionName ?: stringResource(R.string.steel_not_designed)
             )
 
             Divider()

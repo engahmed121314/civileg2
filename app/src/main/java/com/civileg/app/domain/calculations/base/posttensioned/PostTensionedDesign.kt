@@ -124,7 +124,10 @@ enum class PTTendonType(
     val diameterMm: Double,
     val fpkMpa: Double,
     val fp01kMpa: Double,
-    val description: String
+    // The persisted identity: fromDescription matches on this, so it must not move. displayName is what the page
+    // prints, and the post-tensioned page resolves it through AdvancedLocale.loc like the other enums it shows.
+    val description: String,
+    val displayName: String = description
 ) {
     Strand_7Wire_9_5mm(51.6, 9.53, 1860.0, 1610.0, "7-wire strand 9.5mm"),
     Strand_7Wire_11_1mm(74.2, 11.11, 1860.0, 1610.0, "7-wire strand 11.1mm"),
