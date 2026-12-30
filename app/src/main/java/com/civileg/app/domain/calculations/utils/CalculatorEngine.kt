@@ -6096,8 +6096,8 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
                 // The wording is now free text, and the Arabic comes from the key: the old string was also the lookup key,
-                // so it said "code crack/serviceability" - which is not the basis for the ECP rectangular wall, H/10 from
-                // the tank design notes - and could not be corrected without silently dropping the translation.
+                // so it said "code crack/serviceability" - which is not the basis for the ECP rectangular wall, H/10, an app
+                // value with no printed basis in the references held - and could not be corrected without silently dropping the translation.
                 formula = "t ≥ tmin (the minimum this engine's rule gives for this shape and code)",
                 formulaKey = "tank_t_min",
                 // The limit is printed from the field the engine recorded, not derived here. The rule behind it differs by
@@ -6147,7 +6147,7 @@ class CalculatorEngine @Inject constructor(
             codeAcceptanceComplete = res.assessmentComplete,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
-            // working moment (gamma_w*h^3/6, the tank design notes), so the 1.4 fluid factor (ECP 203-2025
+            // working moment (gamma_w*h^3/6, an app model with no printed basis in the references held), so the 1.4 fluid factor (ECP 203-2025
             // Eq 3-3, printed) is applied here; SBC/ACI engines already store it factored
             // (SBC 304-CR-18 5.3.7(a), printed). No soil model exists on this page, so
             // soilPressure stays unset and the PDF does not print a Soil Pressure row.

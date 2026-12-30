@@ -73,12 +73,12 @@ class ECPTankHandCheckTest {
         assertEquals(0.30, face.limit, 1e-9)
         assertTrue(face.description, face.description.contains("the face minimum on b·t") && face.description.contains("0.300% of b·t"))
 
-        // The notes' five bars govern: 250 mm wall, fcu 20, fy 500. Five bars of 12 mm are 565.5 mm2/m = 0.2262% of b.t,
+        // The app's five bars govern: 250 mm wall, fcu 20, fy 500. Five bars of 12 mm are 565.5 mm2/m = 0.2262% of b.t,
         // above the face minimum 0.20% and above Eq [4-9]'s 0.1676% of b.t at that depth.
         val thin = ECPTank().calculateTank(5000.0, 5000.0, 2000.0, 1700.0, 20.0, 500.0, TankType.RECTANGULAR_GROUND)
         val bars = check(thin, "Wall Reinforcement Ratio")
         assertEquals(0.2262, bars.limit, 5e-4)
-        assertTrue(bars.description, bars.description.contains("five bars of 12 mm"))
+        assertTrue(bars.description, bars.description.contains("five 12 mm bars per metre"))
         assertEquals(565.5, thin.wallReinforcement.astRequired, 0.5)
     }
 
