@@ -298,6 +298,20 @@ object TankSteelBasis {
     const val NO_SCHEDULE_NOTE: String =
         "no steel figure: this design issues no bar schedule, so no weight is computed and none is estimated"
 
-    /** The sentence for a result, from whether its figure came from a schedule. */
-    fun note(fromSchedule: Boolean): String = if (fromSchedule) SCHEDULE_NOTE else NO_SCHEDULE_NOTE
+    /**
+     * The sentence for a circular tank, whose bars are designed and drawn and whose layout this page does not model.
+     *
+     * It says the page cannot schedule the tank rather than that the steel is zero: a reader who sees 0.0 kg beside a
+     * short sentence will take the zero for a quantity, and the zero here is the absence of a take-off.
+     */
+    const val CIRCULAR_NOTE: String =
+        "no steel figure: the bars of a circular tank are designed and drawn, but this page cannot schedule hoops and " +
+            "radial bars, so no weight is computed and none is estimated"
+
+    /** The sentence for a result: the schedule's total, the circular reason, or the plain absence. */
+    fun note(fromSchedule: Boolean, isCircular: Boolean = false): String = when {
+        fromSchedule -> SCHEDULE_NOTE
+        isCircular -> CIRCULAR_NOTE
+        else -> NO_SCHEDULE_NOTE
+    }
 }

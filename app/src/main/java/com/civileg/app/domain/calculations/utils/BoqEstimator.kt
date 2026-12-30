@@ -198,7 +198,8 @@ object BoqEstimator {
             isCircular = result.type.name.contains("CIRCULAR"),
             baseThicknessM = result.baseThickness / 1000.0,
             wallThicknessM = result.wallThickness / 1000.0,
-            steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(result.steelFromSchedule))
+            steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(
+                result.steelFromSchedule, result.type.name.contains("CIRCULAR")))
 
     /**
      * The wall's steel figure: the bar schedule total for the whole wall when one was built, otherwise the per-metre

@@ -198,7 +198,7 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         // The figure is the bar schedule's own total when the design issues one, and zero with a stated reason when it
         // does not. It is printed as a quantity only when a schedule produced it.
-        steelBasis = TankSteelBasis.note(result.steelFromSchedule),
+        steelBasis = TankSteelBasis.note(result.steelFromSchedule, result.type.name.contains("CIRCULAR")),
         steelIsQuantity = result.steelFromSchedule,
         codeNotes = listOf(
             if (result.steelFromSchedule)

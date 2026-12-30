@@ -102,7 +102,8 @@ class TankViewModel @Inject constructor(
                         isCircular = res.type.name.contains("CIRCULAR"),
                         baseThicknessM = res.baseThickness / 1000.0,
                         wallThicknessM = res.wallThickness / 1000.0,
-                        steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(res.steelFromSchedule),
+                        steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(
+                            res.steelFromSchedule, res.type.name.contains("CIRCULAR")),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) BoqEstimator.tankWaterproofingArea(
                             isCircular = res.type.name.contains("CIRCULAR"),
                             lengthM = res.length, widthM = res.width, heightM = res.height
@@ -297,7 +298,7 @@ class TankViewModel @Inject constructor(
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     (if (res.steelFromSchedule) "Steel (bar schedule total)" else "Steel (no bar schedule issued)") to
-                        "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.note(res.steelFromSchedule)}"
+                        "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.note(res.steelFromSchedule, res.type.name.contains("CIRCULAR"))}"
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
@@ -337,7 +338,8 @@ class TankViewModel @Inject constructor(
                         isCircular = res.type.name.contains("CIRCULAR"),
                         baseThicknessM = res.baseThickness / 1000.0,
                         wallThicknessM = res.wallThickness / 1000.0,
-                        steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(res.steelFromSchedule),
+                        steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(
+                            res.steelFromSchedule, res.type.name.contains("CIRCULAR")),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                             BoqEstimator.tankWaterproofingArea(
                                 isCircular = res.type.name.contains("CIRCULAR"),
