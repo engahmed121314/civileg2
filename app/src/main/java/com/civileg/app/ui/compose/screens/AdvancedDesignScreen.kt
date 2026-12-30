@@ -589,21 +589,23 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
-                    braced = requireBracing(form.colBracing)
+                    braced = requireBracing(form.colBracing),
+                    slabDepthMm = form.colSlabDepth.numOrNull()
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
                     isSeismicZone = form.colSeismicZone,
                     betaDns = form.colBetaDns.numOrNull() ?: 1.0,
-                    exposure = form.colExposure
+                    exposure = form.colExposure,
+                    slabDepthMm = form.colSlabDepth.numOrNull()
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
                     isSeismicZone = form.colSeismicZone,
                     betaDns = form.colBetaDns.numOrNull() ?: 1.0,
-                    slabDepth = form.colSlabDepth.numOrNull() ?: 200.0
+                    slabDepth = form.colSlabDepth.numOrNull()
                 )
             }
         }.onSuccess {
@@ -1267,14 +1269,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 Modifier.fillMaxWidth().testTag("adv_col_beta_dns")
             ) { form.colBetaDns = it }
         }
-        if (form.colCode == DesignCode.ACI) {
-            Spacer(Modifier.height(4.dp))
-            NumField(
-                "Slab depth d for punching (mm, default 200)",
-                form.colSlabDepth,
-                Modifier.fillMaxWidth().testTag("adv_col_slab_depth")
-            ) { form.colSlabDepth = it }
-        }
+        Spacer(Modifier.height(4.dp))
+        // Asked for by all three doors: the punching check needs the slab it passes through, and it used to invent one
+        // (200 mm on ECP and ACI, 250 mm on SBC). Left blank, the check reports that it was not evaluated instead.
+        NumField(
+            "Slab depth for punching (mm, required for a flat slab)",
+            form.colSlabDepth,
+            Modifier.fillMaxWidth().testTag("adv_col_slab_depth")
+        ) { form.colSlabDepth = it }
     }
     item {
         CodeChips(
