@@ -996,6 +996,11 @@ class CalculatorEngine @Inject constructor(
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
+        /**
+         * TRUE when [steelWeight] is the bar schedule's own total. FALSE when the design issues no schedule: the figure is
+         * then zero and the basis line says no weight is computed, rather than an estimate standing in for a take-off.
+         */
+        val steelFromSchedule: Boolean = false,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
         val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
@@ -6140,7 +6145,7 @@ class CalculatorEngine @Inject constructor(
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
 
-        return TankResult(
+        val built = TankResult(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
@@ -6168,6 +6173,16 @@ class CalculatorEngine @Inject constructor(
             warningsEn = res.warningsEn,
             codeRefs = res.codeRefs,
             bondLengths = res.bondLengths
+        )
+
+        // The steel figure is the schedule's own total, not volume times a ratio: the page prints a bar schedule, and a
+        // BOQ row that says 120 kg/m3 while the schedule beside it lists bars is two answers to one question. When the
+        // design issues no schedule - a circular tank today - the figure stays zero and the basis line says so, because a
+        // ratio in its place is an estimate wearing the schedule's clothes.
+        val scheduleKg = com.civileg.app.domain.calculations.base.TankBarSchedule.entries(built).sumOf { it.totalWeightKg }
+        return built.copy(
+            steelWeight = scheduleKg,
+            steelFromSchedule = scheduleKg > 0.0
         )
     }
 

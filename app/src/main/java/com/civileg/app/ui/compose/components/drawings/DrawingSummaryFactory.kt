@@ -196,12 +196,15 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        // The figure is TankSteelBasis.KG_PER_M3 x concrete volume: an indicative ratio, not designed bars, so it is
-        // not printed as a quantity anywhere on the sheet.
-        steelBasis = TankSteelBasis.NOTE,
-        steelIsQuantity = false,
+        // The figure is the bar schedule's own total when the design issues one, and zero with a stated reason when it
+        // does not. It is printed as a quantity only when a schedule produced it.
+        steelBasis = TankSteelBasis.note(result.steelFromSchedule),
+        steelIsQuantity = result.steelFromSchedule,
         codeNotes = listOf(
-            "Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable",
+            if (result.steelFromSchedule)
+                "Steel weight is the bar schedule's total, count x cutting length x unit weight per row; cost unavailable"
+            else
+                "No steel weight is computed: this design issues no bar schedule; cost unavailable",
             // The same sentence the calculation step prints: the thickness rule is an app assumption, and a sheet that
             // stayed silent about it would read as a code value the reader can rely on.
             TankThicknessBasis.note(result.code, result.type.name.contains("CIRCULAR")),

@@ -203,8 +203,11 @@ class ECPTank : TankDesign {
         }
         val baseArea = planAreaM2 * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
-        val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
-        val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
+        // The steel figure is not computed here. It is the bar schedule's own total, set in CalculatorEngine.designTank
+        // once the schedule can be built from this result: a volumetric ratio printed beside a schedule that lists the
+        // bars is two answers to one question, and the BOQ row took the ratio.
+        val steelWeight = 0.0 // kg, until the schedule totals it
+ // kg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // 7. فحص السلامة (computed after the uplift check below): isSafe = no supported check failed; scope gaps are notAssessed checks
