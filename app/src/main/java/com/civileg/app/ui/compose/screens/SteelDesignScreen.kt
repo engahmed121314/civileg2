@@ -3304,7 +3304,6 @@ private fun UtilizationBar(label: String, utilization: Double) {
  * description written from memory would read right and be wrong. The stored value stays the identifier, so a saved
  * design keeps reloading.
  */
-@Composable
 private fun frictionClassLabel(cls: String): String = stringResource(
     when (cls) {
         "CLASS_B" -> R.string.steel_friction_class_b
