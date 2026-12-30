@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.column.ColumnSectionArea
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
@@ -918,7 +919,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // material ones already inside the coefficients: 0.35 / 0.40 fcu and 0.67 / 0.76 fy.
         codeNotes.add("ECP 203 4-1-2-4 with Eq 4-12-b and Eq 4-12-c: spiral column")
 
-        val Ag = PI * diameter * diameter / 4.0
+        val Ag = ColumnSectionArea.grossAreaMm2(diameter, diameter, circular = true)
         val cover = COVER
         val dSpiral = spiralBarDiameterMm  // Asp: the spiral bar, an input rather than a constant
         val coreDiameter = diameter - 2.0 * cover
@@ -1087,7 +1088,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 side to side
             }
         }
-        val Ag = b * h
+        val Ag = ColumnSectionArea.grossAreaMm2(b, h, circular = false)
         val ast = 0.01 * Ag
 
         // ── Generate interaction diagrams for both axes ──

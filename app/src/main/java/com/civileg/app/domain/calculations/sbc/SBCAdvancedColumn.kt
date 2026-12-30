@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.column.ColumnSectionArea
 import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.exposure.SurfaceExposure
@@ -1003,7 +1004,7 @@ class SBCAdvancedColumn : ColumnDesign {
         InputGuard.positive("fy", fy)
 
         val (b, h) = getColumnDimensions(type)
-        val Ag = b * h
+        val Ag = ColumnSectionArea.grossAreaMm2(b, h, circular = false)
         val ast = if (As > 0.0) As else 0.01 * Ag
         val cover = SBC_COVER_NORMAL
         val tieDia = 10.0
