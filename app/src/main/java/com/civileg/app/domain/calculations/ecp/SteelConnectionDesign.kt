@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
@@ -130,12 +131,16 @@ class SteelConnectionDesign {
         // (معامل الاحتكاك μ مضروب في معامل الثبات Du)
         private const val DU_SLIP_FACTOR = 1.13  // Du = 1.13 for standard holes
 
-        // ===================== جدول معاملات الاحتكاك للوصلات الانزلاقية =====================
-        // حسب AISC 360 الجدول J3.8 - معامل الاحتكاك (μ)
+        // ===================== معاملات الاحتكاك للوصلات الانزلاقية =====================
+        // حسب AISC 360-16 القسم J3.8 - معامل الاحتكاك (μ). القيم في نص القسم لا في جدول مرقّم:
+        // J3.8 رقم قسم، وليس جدولاً، والقسم يعرّف فئتين فقط.
+        //   الفئة A: سطح فولاذي نظيف بقشرة الدرفلة، أو عليه طلاء فئة A على فولاذ منظّف بالسفع،
+        //            أو مجلفن بالغمس الساخن ومُخشَّن - μ = 0.30
+        //   الفئة B: سطح فولاذي منظّف بالسفع بدون طلاء، أو عليه طلاء فئة B على فولاذ منظّف بالسفع - μ = 0.50
+        // AISC 360-16 لا يعرّف فئة C.
         private val FRICTION_COEFFICIENTS = mapOf(
-            "CLASS_A" to 0.35,   // سطح فولاذي نظيف (طريقة الشد بالزيت)
-            "CLASS_B" to 0.50,   // سطح فولاذي منزوع الصدأ (طريقة الشد بالرمل)
-            "CLASS_C" to 0.40    // سطح فولاذي مُعالج بالجلفنة
+            "CLASS_A" to 0.30,
+            "CLASS_B" to 0.50
         )
 
         // ===================== جدول أقطار المسامير القياسية (مم) =====================
@@ -594,14 +599,14 @@ class SteelConnectionDesign {
      *
      * حيث:
      *   φ = 1.0 (لأحمال الخدمة) أو 0.85 (لأحمال.factor)
-     *   μ = معامل الاحتكاك (0.35 للسطح A، 0.50 للسطح B، 0.40 للسطح C)
+     *   μ = معامل الاحتكاك (0.30 للسطح A، 0.50 للسطح B) - AISC 360-16 القسم J3.8
      *   Du = 1.13 (معامل ثبات قوة الشد المسبق)
      *   Ns = عدد أسطح القص (1 للقص البسيط، 2 للقص المزدوج)
      *   Tb = قوة الشد المسبق لكل مسمار (kN)
      *
      * @param boltGrade درجة المسمار
      * @param boltDiameter قطر المسمار (مم)
-     * @param frictionClass فئة سطح الاحتكاك ("CLASS_A" أو "CLASS_B" أو "CLASS_C")
+     * @param frictionClass فئة سطح الاحتكاك ("CLASS_A" أو "CLASS_B") - AISC 360-16 J3.8
      * @param numberOfShearPlanes عدد أسطح القص (1 أو 2)
      * @return مقاومة الوصلة الانزلاقية لكل مسمار (كيلونيوتن)
      */
@@ -615,8 +620,14 @@ class SteelConnectionDesign {
         InputGuard.notNull("boltGrade", boltGrade)
         InputGuard.positive("boltDiameter", boltDiameter)
 
-        // معامل الاحتكاك من الجدول - AISC Table J3.8
-        val mu = FRICTION_COEFFICIENTS[frictionClass] ?: 0.35
+        // معامل الاحتكاك من القسم - AISC 360-16 J3.8. فئة غير معرَّفة تُرفض ولا تُستبدل بمعامل آخر:
+        // القسم يعرّف A و B فقط، وأي فئة أخرى لا سند لها في الكود.
+        val mu = FRICTION_COEFFICIENTS[frictionClass] ?: throw IllegalArgumentException(
+            LocaleHelper.text(
+                "فئة احتكاك غير معرَّفة في AISC 360-16 J3.8: \"$frictionClass\" (الفئتان المعرَّفتان A و B فقط)",
+                "Friction class not defined in AISC 360-16 J3.8: \"$frictionClass\" (only Class A and Class B are defined)"
+            )
+        )
 
         // قوة الشد المسبق Tb
         val tb = getBoltPretension(boltGrade, boltDiameter)

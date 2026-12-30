@@ -4652,7 +4652,7 @@
     <string name="steel_no_section_entered">لم يُدخل قطاع</string>
     <string name="steel_partial">(جزئي)</string>
     <string name="steel_entered_not_checked">(مُدخل ولم يُفحص)</string>
-    <string name="steel_friction_class_a">الفئة أ - 0.35</string>
+    <string name="steel_friction_class_a">الفئة أ - 0.30</string>
     <string name="steel_friction_class_b">الفئة ب - 0.50</string>
-    <string name="steel_friction_class_c">الفئة ج - 0.40</string>
+    <string name="steel_friction_class_unknown">فئة غير معرَّفة في AISC 360-16 J3.8</string>
 </resources>

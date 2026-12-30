@@ -1869,7 +1869,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                         textStyle = MaterialTheme.typography.bodySmall
                                     )
                                     ExposedDropdownMenu(expanded = frictionClassExpanded, onDismissRequest = { frictionClassExpanded = false }) {
-                                        listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
+                                        listOf("CLASS_A", "CLASS_B").forEach { cls ->
                                             DropdownMenuItem(
                                                 text = { AppText(frictionClassLabel(cls)) },
                                                 onClick = { frictionClass = cls; frictionClassExpanded = false }
@@ -3299,16 +3299,17 @@ private fun UtilizationBar(label: String, utilization: Double) {
 @Composable
 /**
  * What the friction-class picker shows: the class and the coefficient the engine holds for it, and nothing else. The
- * descriptive gloss a friction class carries in its code is deliberately absent: neither AISC 360 Table J3.8, which
- * the engine cites for these coefficients, nor a printed ECP friction table is available to this change, and a class
- * description written from memory would read right and be wrong. The stored value stays the identifier, so a saved
- * design keeps reloading.
+ * coefficients are AISC 360-16 Section J3.8, which defines Class A (0.30) and Class B (0.50) and no third class, so a
+ * stored identifier outside those two is not a class the code knows: it gets its own label rather than being shown as
+ * Class A, because printing Class A over an unknown value would state a coefficient the design was not made with. The
+ * descriptive gloss a class carries in the code stays absent here; the source is now in hand and a gloss can be added
+ * deliberately, but not as a side effect of a coefficient change.
  */
 private fun frictionClassLabel(cls: String): String = stringResource(
     when (cls) {
         "CLASS_B" -> R.string.steel_friction_class_b
-        "CLASS_C" -> R.string.steel_friction_class_c
-        else -> R.string.steel_friction_class_a
+        "CLASS_A" -> R.string.steel_friction_class_a
+        else -> R.string.steel_friction_class_unknown
     }
 )
 

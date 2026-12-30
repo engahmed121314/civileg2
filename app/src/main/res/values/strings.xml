@@ -4663,7 +4663,7 @@
     <string name="steel_no_section_entered">no section entered</string>
     <string name="steel_partial">(PARTIAL)</string>
     <string name="steel_entered_not_checked">(entered, not checked)</string>
-    <string name="steel_friction_class_a">Class A - 0.35</string>
+    <string name="steel_friction_class_a">Class A - 0.30</string>
     <string name="steel_friction_class_b">Class B - 0.50</string>
-    <string name="steel_friction_class_c">Class C - 0.40</string>
+    <string name="steel_friction_class_unknown">Class not defined in AISC 360-16 J3.8</string>
 </resources>
