@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * ECP 205 8.5.3 bearing, as printed on page 8-9.
+ * ECP 205 8.5.3 bearing.
  *
  * Eq 8.4: phi_br R_br = phi_br d (min sum t)(alpha Fu), phi_br = 0.70. The print works in cm and t/cm2; in mm and
  * MPa the same expression gives the same number, because 1 t/cm2 is 98.0665 MPa and 1 cm is 10 mm, so
