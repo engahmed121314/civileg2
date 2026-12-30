@@ -376,6 +376,11 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             shortDirection = resultShort,
             longDirection = resultLong,
             momentCoefficients = coefficients,
+            // The moment each bottom strip was designed for. The support moments are designed on their own strips,
+            // so these are the mid-span moments, and the page now prints them as the ones the design used instead of
+            // recomputing them in the bridge from the coefficient and the span.
+            designedMomentShort = MuShort,
+            designedMomentLong = MuLong,
             isSafe = resultShort.isSafe && resultLong.isSafe &&
                 (topShort?.isSafe != false) && (topLong?.isSafe != false),
             shortDirectionTop = topShort,

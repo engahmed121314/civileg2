@@ -234,6 +234,12 @@ class ACISlab : SlabDesign {
                 negativeLong = cm,
                 positiveLong = longMomentCoeff
             ),
+            // The moment each strip was designed for: this page designs one strip per direction for the larger of the
+            // support and mid-span moments, so the larger one is the designed moment. The page printed the mid-span
+            // moment before this, through the bridge's fallback, which on the long direction is smaller than the
+            // support moment the strip was designed for.
+            designedMomentShort = Mu_short,
+            designedMomentLong = Mu_long,
             isSafe = shortRes.isSafe && longRes.isSafe
         )
     }
