@@ -669,9 +669,17 @@ def main(argv):
     uncovered_line = (f"uncovered citations: {uncovered} of a ceiling {ceiling} "
                       f"({len(entries)} entries, {total} strings in {len(found)} files)")
     if prints is not None:
+        # Three states, not two, because they are three different claims: a hash recorded from a file somebody read,
+        # a hash this guard recomputed from a copy it could reach, and a line with no hash at all. Folding the first
+        # into the third would let a recorded-but-unreachable hash read like nothing was recorded, and folding it into
+        # the second would let it read like the bytes had been checked here.
         verified = sum(1 for print_ in prints.values() if print_.get("verified"))
-        uncovered_line += (f"\nheld prints: {len(prints)} listed, {verified} hashed and checked here, "
-                           f"{len(prints) - verified} unverified because no copy is reachable from this tree")
+        recorded = sum(1 for print_ in prints.values()
+                       if isinstance(print_.get("sha256"), str) and print_.get("sha256"))
+        unreachable = len(prints) - verified
+        uncovered_line += (f"\nheld prints: {len(prints)} listed, {recorded} recorded, {verified} hashed and checked here, "
+                           f"{unreachable} with no copy reachable from this tree"
+                           + (f", {len(prints) - recorded} with no hash at all" if len(prints) - recorded else ""))
 
     if problems:
         print("Printed edition year guard: FAILED")

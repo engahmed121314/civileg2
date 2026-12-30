@@ -1,37 +1,50 @@
 {
-  "note": "The prints the citations are read from. One line per code: which document, which edition, how long it is, where the copy lives and the hash of that copy. `verified` is true only when this repository's own guard recomputed the hash from the file at `path`. A record in the allowlist may name an edition here and nothing else: a title, a page count and a hash for a file nobody has is what put ten AISC 360-16 entries on the allowlist for a print that does not exist.",
+  "note": "The prints the citations are read from. One line per code: which document, which edition, how long it is, where the copy lives and the hash of that copy. `verified` is true only when this repository's own guard recomputed the hash from the file at `path`. A record in the allowlist may name an edition here and nothing else: a title, a page count and a hash for a file nobody has is what put ten AISC 360-16 entries on the allowlist for a print that does not exist. `/downloads` is temporary - it is cleared when a workspace is rebuilt - so a recorded hash is a record that somebody read those bytes once, not proof that they are still there, and never a substitute for the guard recomputing them. Where a row's path and its hash were taken from different files, or the same bytes sit under more than one name, the row says so.",
   "prints": [
     {
       "edition": "ACI 318M-14",
       "title": "Building Code Requirements for Structural Concrete (ACI 318) and Commentary (ACI 318RM-14)",
       "pages": 524,
-      "path": null,
+      "path": "/downloads/ACI-318M-14_full-metric-524pp-14c7e9f4.pdf",
       "sha256": "d2b49f8827a32fa5979a566ee3d5428d607966cb32c22b264972f152916d037d",
-      "verified": false
+      "verified": false,
+      "note": "Metric edition, 524 pages as recorded."
     },
     {
       "edition": "ECP 203-2025",
       "title": "ECP 203, Egyptian Code for Design and Construction of Concrete Structures",
       "pages": 445,
-      "path": "/downloads/file-6f2d5588.pdf",
+      "path": "/downloads/ECP203-2025-full-scan-6f2d5588.pdf",
       "sha256": "322001330e316b4caf0adf09b9f7bf982b8e13e37f5956961f548957b4a8ec84",
-      "verified": false
+      "verified": false,
+      "note": "Image scan with no text layer; 445 pages as recorded."
     },
     {
       "edition": "SBC 301-CR-2018",
       "title": "SBC 301, Saudi Building Code - General Requirements and Loading",
       "pages": 360,
-      "path": null,
+      "path": "/downloads/SBC_301-CR-2018_Saudi_Loading_Code-367aa9ac.pdf",
       "sha256": "761bf99a1905f1d9ac6daf0bedfb1e08445c26e3b7bbae3a91ae43ba05021ed3",
-      "verified": false
+      "verified": false,
+      "note": "Saudi Loading Code, 360 pages as recorded."
     },
     {
       "edition": "SBC 304-CR-2018",
       "title": "SBC 304, Saudi Building Code - Structural Concrete",
       "pages": 284,
-      "path": "/downloads/file-4c09ba8e.pdf",
+      "path": "/downloads/SBC-304-CR-2018_full-284pp-6441f282.pdf",
       "sha256": "2e700ddc39c95a37df35df773e80256d861e180e4c0074fc55feaf41d78fd865",
-      "verified": false
+      "verified": false,
+      "note": "284 pages as recorded. The hash was measured on this file, not on the tree's file-4c09ba8e.pdf, which is a different file whose identity nobody has established; the same bytes also sit under two other filenames. This row means the copy named here and nothing about that name."
+    },
+    {
+      "edition": "SBC 306-AR-18",
+      "title": "SBC 306, Saudi Code for Steel Structures, 2018 Arabic provisions",
+      "pages": 137,
+      "path": "/downloads/SBC-306-AR-18_Saudi-Code-for-Steel-Structures_2018_Arabic-provisions-e1e314b3.pdf",
+      "sha256": "8d5191c825c2c68820bb186622ebdb3c9119728184cb425d5122566f920e991c",
+      "verified": false,
+      "note": "Arabic provisions, 137 pages as recorded."
     }
   ]
 }
