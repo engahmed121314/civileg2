@@ -4674,4 +4674,8 @@
     <string name="seismic_view_spectrum">الطيف</string>
     <string name="seismic_view_forces">القوى</string>
     <string name="seismic_error_prefix">خطأ:</string>
+    <string name="mix_admixture_water_reducer">مُقلِّل مياه</string>
+    <string name="mix_admixture_plasticizer">مُلدِّن</string>
+    <string name="mix_admixture_superplasticizer">مُلدِّن فائق</string>
+    <string name="mix_total_line">الإجمالي: %1$s kg/m³  (بدون الهواء والإضافات)</string>
 </resources>

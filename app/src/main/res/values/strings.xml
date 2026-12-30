@@ -4685,4 +4685,8 @@
     <string name="seismic_view_spectrum">Spectrum</string>
     <string name="seismic_view_forces">Forces</string>
     <string name="seismic_error_prefix">Error:</string>
+    <string name="mix_admixture_water_reducer">Water Reducer</string>
+    <string name="mix_admixture_plasticizer">Plasticizer</string>
+    <string name="mix_admixture_superplasticizer">Superplasticizer</string>
+    <string name="mix_total_line">Total: %1$s kg/m³  (excl. air &amp; admixture)</string>
 </resources>
