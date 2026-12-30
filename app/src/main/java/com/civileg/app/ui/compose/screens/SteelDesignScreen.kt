@@ -1860,7 +1860,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     modifier = Modifier.weight(0.4f)
                                 ) {
                                     OutlinedTextField(
-                                        value = frictionClass,
+                                        value = frictionClassLabel(frictionClass),
                                         onValueChange = { frictionClass = it },
                                         readOnly = true,
                                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = frictionClassExpanded) },
@@ -1871,12 +1871,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     ExposedDropdownMenu(expanded = frictionClassExpanded, onDismissRequest = { frictionClassExpanded = false }) {
                                         listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
                                             DropdownMenuItem(
-                                                text = { AppText(when (cls) {
-                                                    "CLASS_A" -> "الفئة أ (سطح نظيف)"
-                                                    "CLASS_B" -> "الفئة ب (رملي / منزوع الصدأ)"
-                                                    "CLASS_C" -> "الفئة ج (مجلفن)"
-                                                    else -> cls
-                                                }) },
+                                                text = { AppText(frictionClassLabel(cls)) },
                                                 onClick = { frictionClass = cls; frictionClassExpanded = false }
                                             )
                                         }
@@ -3302,6 +3297,22 @@ private fun UtilizationBar(label: String, utilization: Double) {
 }
 
 @Composable
+/**
+ * What the friction-class picker shows: the class and the coefficient the engine holds for it, and nothing else. The
+ * descriptive gloss a friction class carries in its code is deliberately absent: neither AISC 360 Table J3.8, which
+ * the engine cites for these coefficients, nor a printed ECP friction table is available to this change, and a class
+ * description written from memory would read right and be wrong. The stored value stays the identifier, so a saved
+ * design keeps reloading.
+ */
+@Composable
+private fun frictionClassLabel(cls: String): String = stringResource(
+    when (cls) {
+        "CLASS_B" -> R.string.steel_friction_class_b
+        "CLASS_C" -> R.string.steel_friction_class_c
+        else -> R.string.steel_friction_class_a
+    }
+)
+
 fun PropertyLine(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
