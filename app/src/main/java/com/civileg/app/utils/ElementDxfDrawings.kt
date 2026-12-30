@@ -64,7 +64,6 @@ object ElementDxfDrawings {
         stirrupDiaMm: Double,
         stirrupSpacingMm: Double
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, depthMm)
         ex.rect(0.0, 0.0, widthMm, depthMm, "BEAMS")
         ex.stirrupRect(coverMm, coverMm, widthMm - 2 * coverMm, depthMm - 2 * coverMm)
         ex.perimeterPoints(coverMm, coverMm, widthMm - 2 * coverMm, depthMm - 2 * coverMm, mainBarCount)
@@ -197,7 +196,6 @@ object ElementDxfDrawings {
         // under it (Ahmed: "المقاس صغير جدا"). The gap grows with the sheet so the content's aspect follows the paper.
         val allElevY = secBottom + depthMm * f + maxOf(1300.0, spanMm * 0.22)
         val elevY = if (part == BeamSheetPart.ELEVATION) 1250.0 else allElevY
-        ex.sheetFrame(spanMm, elevY + depthMm + 300.0)
         // The one take-off for this beam, read before the drawing: the elevation writes each bar's cut length at the
         // bar and the schedule writes the same number, so both read this object and neither recomputes it.
         val barLen = spanMm - 2.0 * coverMm
@@ -697,7 +695,6 @@ object ElementDxfDrawings {
         val secH = widthMm * f
         // Section: width = depth direction shown horizontally
         val H = heightMm + 900.0
-        if (part == 0) ex.sheetFrame(secX + sw + 3000.0, H)
         // Tie count is needed by the schedule whichever part is drawn
         var nTies = 0
         run { var yy = coverMm; while (yy <= heightMm - coverMm) { nTies++; yy += sT } }
@@ -894,7 +891,6 @@ object ElementDxfDrawings {
         stirrupDiaMm: Double,
         stirrupSpacingMm: Double
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(spanMm, depthMm)
         ex.rect(0.0, 0.0, spanMm, depthMm, "BEAMS")
         val ins = coverMm + stirrupDiaMm
         ex.hLine(ins, depthMm - ins, spanMm - ins, "REBAR")
@@ -1121,7 +1117,6 @@ object ElementDxfDrawings {
         temperatureBarDiaMm: Double = 0.0,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(spanMm, thicknessMm)
         ex.rect(0.0, 0.0, spanMm, thicknessMm, "SLABS")
         val botY = coverMm + mainBarDiaMm / 2.0
         val topY = thicknessMm - coverMm - temperatureBarDiaMm / 2.0
@@ -1217,7 +1212,6 @@ object ElementDxfDrawings {
         val H = planY + lyMm + 500.0
         val panelLeft = lxMm + 1600.0
         val panelW = maxOf(2400.0, lxMm * 0.5)
-        ex.sheetFrame(panelLeft + panelW, H)
         ex.addViewTitle(0.0, planY + lyMm + 150.0, "PLAN", r * 0.9, "TEXT")
         ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
         val shownMain = minOf(nMain, 60)
@@ -1390,7 +1384,6 @@ object ElementDxfDrawings {
         /** Uniform soil pressure (kPa) under the section, as on screen for a raft; 0 = not drawn. */
         soilPressureKpa: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, thicknessMm + columnStubHeightMm)
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
         // Soil under the section, hatched as on screen. Depth stays clear of the outline dimension line.
         val rSoil = (minOf(widthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
@@ -1527,7 +1520,6 @@ object ElementDxfDrawings {
         val H = H0 + bandH
         val panelLeft = widthMm + 1600.0
         val panelW = maxOf(2400.0, widthMm * 1.1)
-        ex.sheetFrame(panelLeft + panelW, H)
         // Plan of the bottom mat
         ex.addViewTitle(0.0, planY + lengthMm + 150.0, "PLAN - BOTTOM MAT", r * 0.9, "TEXT")
         ex.rect(0.0, planY, widthMm, lengthMm, "FOOTINGS")
@@ -1993,7 +1985,6 @@ object ElementDxfDrawings {
         thicknessMm: Double = 0.0,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "WALLS")
         // No floors: a run whose spacing is 0.0 holds no bars, and a 50 mm pitch would be a layout nothing designed.
         if (verticalSpacingMm > 0.0) {
@@ -2093,7 +2084,6 @@ object ElementDxfDrawings {
             else if (col2Recorded) col2WidthMm to col2DepthMm else null
         val planY0 = thicknessMm + columnStubHeightMm + maxOf(lengthMm * 0.12, 600.0)
         val sheetH = if (hasPlan) planY0 + widthMm else thicknessMm + columnStubHeightMm
-        ex.sheetFrame(lengthMm, sheetH)
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
         columnPositionsMm.forEachIndexed { i, c ->
             val size = columnSizeAt(i) ?: return@forEachIndexed
@@ -2674,7 +2664,6 @@ object ElementDxfDrawings {
         notes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val topY = drawPileElevationBody(ex, lengthMm, diameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
-        ex.sheetFrame(lengthMm, diameterMm)
         val th = (lengthMm / 95.0).coerceIn(20.0, 150.0)
         ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", notes)
     }
@@ -3220,7 +3209,6 @@ object ElementDxfDrawings {
         val cageL = if (cageDerivedL) (kotlin.math.hypot(runMm / treadCount, riseMm) - 2.0 * coverMm).coerceAtLeast(100.0) else stepCageLengthMm
         val totalRise = riseMm * steps
         val landLen = landingLengthMm.coerceAtLeast(0.0)
-        ex.sheetFrame(runMm + landLen, totalRise + waistThicknessMm)
         val stepRun = runMm / treadCount
         val profile = ArrayList<Pair<Double, Double>>(steps * 2 + 2)
         profile += 0.0 to waistThicknessMm
@@ -4035,7 +4023,6 @@ object ElementDxfDrawings {
         warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val canvasW = maxOf(widthMm, heightMm * 2.6)
-        ex.sheetFrame(canvasW, heightMm)
         val fw = (widthMm - webThicknessMm) / 2.0
         // bottom flange
         ex.rect(0.0, 0.0, widthMm, flangeThicknessMm, "COLUMNS")
@@ -4091,7 +4078,6 @@ object ElementDxfDrawings {
         warnings: List<String>
     ): DxfDrawable = DxfDrawable { ex ->
         val canvasW = maxOf(s.bf, s.h * 2.6)
-        ex.sheetFrame(canvasW, s.h)
         ex.rect(0.0, 0.0, s.tw, s.h, "COLUMNS")
         ex.rect(0.0, 0.0, s.bf, s.tf, "COLUMNS")
         ex.rect(0.0, s.h - s.tf, s.bf, s.tf, "COLUMNS")
@@ -4112,7 +4098,6 @@ object ElementDxfDrawings {
     ): DxfDrawable = DxfDrawable { ex ->
         val canvasW = maxOf(s.legA, s.legB) * 2.0
         val canvasH = maxOf(s.legA, s.legB)
-        ex.sheetFrame(canvasW, canvasH)
         ex.rect(0.0, 0.0, s.legA, s.thickness, "COLUMNS")
         ex.rect(0.0, 0.0, s.thickness, s.legB, "COLUMNS")
         dimensionOutline(ex, s.legA, s.legB)
@@ -4142,7 +4127,6 @@ object ElementDxfDrawings {
         }
         val r = outer / 2.0
         val canvasW = outer * 2.6
-        ex.sheetFrame(canvasW, outer)
         ex.addCircle(r, r, r, "COLUMNS")
         ex.addCircle(r, r, (r - wall).coerceAtLeast(1.0), "COLUMNS")
         dimensionOutline(ex, outer, outer)
@@ -4163,7 +4147,6 @@ object ElementDxfDrawings {
         val h = s.height
         val b = s.width
         val canvasW = maxOf(b, h * 2.6)
-        ex.sheetFrame(canvasW, h)
         ex.rect(0.0, 0.0, b, h, "COLUMNS")
         ex.rect(s.thickness, s.thickness, (b - 2 * s.thickness).coerceAtLeast(1.0), (h - 2 * s.thickness).coerceAtLeast(1.0), "COLUMNS")
         dimensionOutline(ex, b, h)
@@ -4184,7 +4167,6 @@ object ElementDxfDrawings {
         val h = s.webDepth
         val bf = s.flangeWidth
         val canvasW = maxOf(bf, h * 2.6)
-        ex.sheetFrame(canvasW, h)
         ex.rect(0.0, h - s.flangeThickness, bf, s.flangeThickness, "COLUMNS")
         ex.rect((bf - s.webThickness) / 2.0, 0.0, s.webThickness, h - s.flangeThickness, "COLUMNS")
         dimensionOutline(ex, bf, h)
@@ -4204,7 +4186,6 @@ object ElementDxfDrawings {
     ): DxfDrawable = DxfDrawable { ex ->
         val b = maxOf(s.bfTop, s.bfBot)
         val canvasW = maxOf(b, s.h * 2.6)
-        ex.sheetFrame(canvasW, s.h)
         ex.rect(0.0, 0.0, s.bfBot, s.tfBot, "COLUMNS")
         ex.rect(0.0, s.h - s.tfTop, s.bfTop, s.tfTop, "COLUMNS")
         ex.rect((b - s.tw) / 2.0, s.tfBot, s.tw, s.h - s.tfBot - s.tfTop, "COLUMNS")
@@ -4237,7 +4218,6 @@ object ElementDxfDrawings {
         columnDepthMm: Double,
         edgeDistanceMm: Double = 50.0
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(plateWidthMm, plateLengthMm)
         ex.rect(0.0, 0.0, plateWidthMm, plateLengthMm, "FOOTINGS")
         val cx = (plateWidthMm - columnWidthMm) / 2.0
         val cy = (plateLengthMm - columnDepthMm) / 2.0
@@ -4264,7 +4244,6 @@ object ElementDxfDrawings {
         heightMm: Double,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "0")
         dimensionOutline(ex, widthMm, heightMm)
         ex.notes(
@@ -4373,12 +4352,6 @@ object ElementDxfDrawings {
 
     private fun DxfExporter.vLine(x: Double, y1: Double, y2: Double, layer: String) {
         addLine2D(x, y1, x, y2, layer)
-    }
-
-    /** Kept for call-site compatibility: the full sheet is drawn by [notes]. */
-    private fun DxfExporter.sheetFrame(contentWidth: Double, contentHeight: Double) {
-        // Intentionally empty — [notes] draws the sheet border and title block once
-        // the element dimensions are known, avoiding a duplicated outline.
     }
 
     /**
