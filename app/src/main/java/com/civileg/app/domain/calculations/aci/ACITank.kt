@@ -132,12 +132,17 @@ class ACITank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = planAreaM2 * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
-            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed) + 5.3.7(c) (printed):
-            // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
+            // The 1.111 is 1/0.9, and 0.9 is printed: SBC 304 Table 5.3.1 Eq (5.3.1f) and (5.3.1g) combine the
+            // stabilizing dead load at 0.9 against a counteracting load at 1.0. What the code does not print is the load
+            // on the other side: it names no groundwater uplift at all (a search of the whole text for uplift, buoyancy
+            // and flotation returns nothing), and the citation this row carried until now - 5.3.7(c) - is the
+            // contained-fluid clause, which is not water under a base. So the value stays and the basis line says what
+            // it is, rather than pointing at a clause that does not cover the case.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
-                upliftFS >= 1.111, "SBC 304/ACI 318: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111", direction = CheckDirection.MINIMUM
+                upliftFS >= 1.111,
+                "SBC 304 TABLE 5.3.1 EQ (5.3.1f)/(5.3.1g): STABILIZING DEAD LOAD AT 0.9 AGAINST A COUNTERACTING LOAD AT 1.0, SO FS >= 1/0.9 = 1.111. THIS IS A DEAD-LOAD STABILITY COMBINATION, NOT A PRINTED UPLIFT RULE: THE CODE NAMES NO GROUNDWATER UPLIFT LOAD, AND 5.3.7(c) IS THE CONTAINED-FLUID CLAUSE.",
+                direction = CheckDirection.MINIMUM
             ))
         }
 
