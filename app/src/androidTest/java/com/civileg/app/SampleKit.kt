@@ -698,15 +698,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * leaving a run where the export never fired and nothing was recorded.
      */
     fun tapClickable(m: SemanticsMatcher) {
-        scrollTo(m)
+        scrollToFor(m, "tapClickable")
         val merged = m and hasClickAction()
-        val target = when {
-            exists(merged) -> rule.onAllNodes(merged)[0]
-            else -> {
-                val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
-            }
-        }
+        val anc = hasClickAction() and hasAnyDescendant(m)
+        val direct = exists(merged)
+        val throughAncestor = !direct && exists(anc)
+        // Nothing at all matched: the old code fell through to onAllNodes(m)[0] and let Compose raise "assertExists",
+        // a message about a semantics node in the matcher's words. That is a failure, but not one that names the
+        // control in the page's language, and a case cannot tell it from the harness's own words - which is why the
+        // case below now requires this sentence rather than any AssertionError.
+        if (!direct && !throughAncestor) throw AssertionError(
+            "tapClickable: " + m.description + " is not a control on this page - nothing matching it takes a click, " +
+                "and no clickable node contains it - so this step pressed nothing. The page shows: " + pageWords() +
+                ". A label has to be one the page draws: a case that names an English label on a page drawn in " +
+                "another language matches nothing, and that is a harness defect, not a page one"
+        )
+        val target = if (direct) rule.onAllNodes(merged)[0] else rule.onAllNodes(anc).onLast()
         val shown = runCatching { target.isDisplayed() }.getOrDefault(false)
         recordPress(m.description, shown)
         if (!shown) throw AssertionError(
@@ -728,7 +735,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // "androidx.compose.ui.test.SemanticsMatcher@6795015" and named nothing the reader could act on. Every other
         // throw in this file already uses .description; this one was the exception, and the case that pins the naming
         // is what found it.
-        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m.description)
+        throw AssertionError(
+            "waitVisible timeout (" + timeoutMs + "ms): " + m.description + " is not on the page after scrolling to " +
+                "the bottom. The page shows: " + pageWords()
+        )
     }
     /**
      * Scrolls back to the top. A fixed fifteen swipes is not enough for the longest pages (flat slab
@@ -762,15 +772,36 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * in the matcher's words rather than the page's language. tapClickable and waitVisible already name their target;
      * this is the same sentence for the three that did not, so every entry point fails with the harness's own words.
      */
+    /**
+     * scrollTo, for an entry point: when the scroll never displays the node it fails in the ENTRY POINT's name.
+     *
+     * scrollTo is not silent - it throws "scrollTo: ..." with the walk trace - and that is the shape that escaped: a
+     * helper calling a helper, the inner one's sentence winning, and the reader told that scrollTo acted on nothing
+     * when the step that called it was clearField. On #2684 the case that requires the entry point's name caught it
+     * on the first device run, which is what it is for. The scroll's own words are kept at the end of the sentence
+     * rather than dropped: the walk trace is what tells the reader whether the node was absent or merely unshown.
+     */
+    private fun scrollToFor(m: SemanticsMatcher, what: String) {
+        try {
+            scrollTo(m)
+        } catch (e: AssertionError) {
+            throw AssertionError(
+                what + ": " + m.description + " is not on the page - scrolling to the bottom never displayed it - so " +
+                    "this step acted on nothing. The page shows: " + pageWords() + ". The scroll helper said: " +
+                    (e.message ?: "")
+            )
+        }
+    }
+
     private fun targetOrFail(m: SemanticsMatcher, what: String): SemanticsNodeInteraction {
         val found = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrNull().orEmpty()
         if (found.isEmpty()) {
             // One message shape across the harness, the same one tapClickable uses: the entry point, the target by
             // its description, then what that means for the step. A reader should learn one form, not three.
             throw AssertionError(
-                what + ": " + m.description + " is not on the page, so this step acted on nothing. A label has to be " +
-                    "one the page draws: a case that names an English label on a page drawn in another language " +
-                    "matches nothing, and that is a harness defect, not a page one"
+                what + ": " + m.description + " is not on the page, so this step acted on nothing. The page shows: " +
+                    pageWords() + ". A label has to be one the page draws: a case that names an English label on a " +
+                    "page drawn in another language matches nothing, and that is a harness defect, not a page one"
             )
         }
         return rule.onAllNodes(m)[0]
@@ -779,20 +810,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun setField(label: String, value: String) {
         inputs.add("field: " + label + " = " + value)
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
-        scrollTo(m)
+        scrollToFor(m, "setField \"" + label + "\" = " + value)
         targetOrFail(m, "setField \"" + label + "\" = " + value).performTextReplacement(value)
         rule.waitForIdle()
     }
     fun clearField(label: String) {
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
-        scrollTo(m)
+        scrollToFor(m, "clearField \"" + label + "\"")
         targetOrFail(m, "clearField \"" + label + "\"").performTextClearance()
         rule.waitForIdle()
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
         val f = L(label)
-        scrollTo(f)
+        scrollToFor(f, "pick \"" + label + "\" -> \"" + option + "\"")
         targetOrFail(f, "pick \"" + label + "\" -> \"" + option + "\" (the field)").performClick()
         rule.waitForIdle()
         // L, not hasText: the option is named in English by the case and drawn in the app's language by the page.
@@ -1428,6 +1459,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
 
     /** Texts currently composed, without scrolling. */
     fun screenTexts(): Set<String> = allTexts().filter { it.isNotBlank() }.toSet()
+    /**
+     * What the page actually shows, in the language it was drawn in, for the failure messages below.
+     *
+     * The row that produced this was opened on a case that pressed the English labels "Unbraced" and "Fixed - Fixed"
+     * on a page whose chips read "مثبت - مثبت" and "مثبت - مفصلي": both presses matched nothing, and the run said
+     * nothing about the missing target. A message that names only the matcher tells the reader the harness wanted
+     * something; a message that also prints the page tells them the page was Arabic. Six strings is enough to see
+     * that and short enough to read in a log.
+     */
+    fun pageWords(limit: Int = 6): String =
+        runCatching { screenTexts().take(limit).joinToString(" | ") }.getOrDefault("(the page could not be read)")
 
     /**
      * Waits briefly for the composed text to differ from [before], and says whether it did.
@@ -1445,7 +1487,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
         if (!textChanged(before, timeoutMs)) {
             throw AssertionError(
-                "waitTextChanged: the page's text did not change within " + timeoutMs + "ms - the input was changed " +
+                "waitTextChanged: the page's text did not change within " + timeoutMs + "ms. The page shows: " +
+                    pageWords() + " - the input was changed " +
                     "and the page did not respond, which is the fifth condition of done failing rather than a slow " +
                     "page. It returns Unit so a caller cannot ignore the answer: ten call sites did, and every one of " +
                     "them was a step that could not fail. A step that wants to ask rather than assert calls " +
