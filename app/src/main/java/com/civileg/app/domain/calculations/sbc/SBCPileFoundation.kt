@@ -235,10 +235,10 @@ class SBCPileFoundation : PileFoundationDesign {
         val axialOk = axialUtil <= 1.0
         // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
         val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
-        warningKinds.addAll(inputPrompts, com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        warningKinds.addAll(inputPrompts, com.civileg.app.domain.PileWarningKind.NOT_ASSESSED)
         // PILE-SET-1: a settlement check that did not run is named once, with the reason, and keeps the page out of
         // SAFE. Without it a rock socket read SAFE with no settlement row and no note: green and silent.
-        pileSettlementNotRunLine(settlement)?.let { warningKinds.add(it, com.civileg.app.domain.PileWarningKind.EXPLANATION) }
+        pileSettlementNotRunLine(settlement)?.let { warningKinds.add(it, com.civileg.app.domain.PileWarningKind.NOT_ASSESSED) }
         val lateralUtilRatio = if (lateralResult.computed && lateralResult.allowableLateralCapacity > 0) {
             lateralDemandPerPile / lateralResult.allowableLateralCapacity
         } else 0.0
