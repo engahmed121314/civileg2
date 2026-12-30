@@ -347,7 +347,10 @@ class CalculateElementBoq @Inject constructor() {
         // 2. الخرسانة العادية (P.C.) تحت القاعدة
         val pcThickness = 0.10 // 10cm P.C.
         val pcVolume = (tankLength + 0.2) * (tankWidth + 0.2) * pcThickness
-        items += BoqItem("TNK_PC_001", "Plain concrete (P.C.) blinding 10cm under the base", BoqCategory.CONCRETE, "m³", pcVolume, null)
+        items += concreteItem(
+            "TNK_PC_001", "Plain concrete (P.C.) blinding 10cm under the base",
+            pcVolume, null, "V = (L + 0.2) × (B + 0.2) × t_pc"
+        )
 
         // 3. خرسانة القاعدة
         val baseConc = lMm * wMm * baseThickness / 1e9
