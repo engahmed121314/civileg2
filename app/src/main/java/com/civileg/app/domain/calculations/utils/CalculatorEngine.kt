@@ -6108,7 +6108,8 @@ class CalculatorEngine @Inject constructor(
                     "t = ${"%.0f".format(res.wallThickness)} mm vs tmin = ${"%.0f".format(res.minWallThicknessMm)} mm, base = ${"%.0f".format(res.baseThickness)} mm"
                 else
                     "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm (tmin not recorded for this design)") +
-                    "; " + com.civileg.app.domain.calculations.base.TankWallThicknessBasis.note(res.code, isCircularWall),
+                    "; " + com.civileg.app.domain.calculations.base.TankThicknessBasis.note(res.code, isCircularWall) +
+                    "; " + com.civileg.app.domain.calculations.base.TankThicknessBasis.baseNote(res.code, isCircularWall),
                 result = "${"%.0f".format(res.wallThickness)} mm", unit = "",
                 codeReference = ref
             ),

@@ -96,8 +96,8 @@ data class TankResult(
      * the page: the rule differs by shape and code (H/10 with a 250 mm floor on the ECP rectangular wall, H/12 with a
      * 200 mm floor elsewhere), and a step that printed one of them would be wrong on the other.
      *
-     * The rule is an app assumption and not a code one - no printed ECP 203, ACI or SBC clause gives a tank wall
-     * thickness - so every surface that prints it prints [TankWallThicknessBasis]'s sentence beside it. A design saved
+     * Both thickness rules are app assumptions and not code ones - no printed ECP 203, ACI or SBC clause gives a tank wall
+     * thickness - so every surface that prints it prints [TankThicknessBasis]'s sentences beside it. A design saved
      * before this field prints no comparison rather than a zero limit.
      */
     val minWallThicknessMm: Double = 0.0,
@@ -256,16 +256,37 @@ object TankSheetBarNotes {
  * SBC 304 1.4.8 excludes tanks. The rule the engines apply is an app assumption, so every surface that prints the
  * thickness prints one of these sentences and none of them cites a clause for it.
  */
-object TankWallThicknessBasis {
+object TankThicknessBasis {
     /** The ECP rectangular wall: H/10 with a 250 mm floor. */
-    const val RECT_NOTE: String = "app assumption: wall thickness H/10 with a 250 mm floor, not from a code clause"
+    const val WALL_RECT_NOTE: String =
+        "app assumption: wall thickness H/10, not less than 250 mm (a minimum, not a default), not from a code clause"
 
     /** The circular wall, and the ACI and SBC paths: H/12 with a 200 mm floor. */
-    const val SLENDER_NOTE: String = "app assumption: wall thickness H/12 with a 200 mm floor, not from a code clause"
+    const val WALL_SLENDER_NOTE: String =
+        "app assumption: wall thickness H/12, not less than 200 mm (a minimum, not a default), not from a code clause"
 
-    /** The sentence for a design's own shape and code. */
+    /** The ECP rectangular base: Ls/16 on the shorter span, with a 250 mm floor. */
+    const val BASE_RECT_NOTE: String =
+        "app assumption: base thickness Ls/16, not less than 250 mm (a minimum, not a default), not from a code clause"
+
+    /** The circular base, on every code: the diameter over 10, with a 250 mm floor. */
+    const val BASE_CIRC_NOTE: String =
+        "app assumption: base thickness D/10, not less than 250 mm (a minimum, not a default), not from a code clause"
+
+    /** The ACI and SBC rectangular base: the width over 10, with a 250 mm floor. */
+    const val BASE_WIDTH_NOTE: String =
+        "app assumption: base thickness B/10, not less than 250 mm (a minimum, not a default), not from a code clause"
+
+    /** The wall sentence for a design's own shape and code. */
     fun note(code: DesignCode, isCircular: Boolean): String =
-        if (code == DesignCode.ECP && !isCircular) RECT_NOTE else SLENDER_NOTE
+        if (code == DesignCode.ECP && !isCircular) WALL_RECT_NOTE else WALL_SLENDER_NOTE
+
+    /** The base sentence for a design's own shape and code. */
+    fun baseNote(code: DesignCode, isCircular: Boolean): String = when {
+        isCircular -> BASE_CIRC_NOTE
+        code == DesignCode.ECP -> BASE_RECT_NOTE
+        else -> BASE_WIDTH_NOTE
+    }
 }
 
 object TankSteelBasis {

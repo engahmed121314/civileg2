@@ -132,6 +132,7 @@ class ECPTank : TankDesign {
             // circular: app rule, no printed basis. The circular-tank chapter in the references held prints coefficient
             // tables for the ring tension, the wall moment and the base slab, and no thickness rule of any kind.
             wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
+            // app rule with no printed basis, the same as the wall: see TankThicknessBasis.BASE_CIRC_NOTE
             baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         } else {
             // app values, no printed basis in the references held: cantilever wall tw = H/10, not less than 250 mm
