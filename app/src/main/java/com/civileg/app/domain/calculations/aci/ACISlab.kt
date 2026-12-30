@@ -168,8 +168,13 @@ class ACISlab : SlabDesign {
         val lx = shortSpan / 1000.0  // m
         val ratio = ly / lx  // يجب أن يكون ≥ 1.0
 
-        // معاملات العزم حسب ACI 318 الجدول 8.10.2.2 (Direct Design Method)
-        // للحالات البسيطة: نستخدم قيم تقريبية
+        // The four coefficients below are the app's own approximations, not values from a code table. The comment
+        // here used to name ACI 318's direct-design applicability table as their source, and that table governs when
+        // the direct design method may be used at all, not what a panel's moment coefficients are. The direct design
+        // method forms its moments from the panel's total static moment and distributes them; this page forms none of
+        // that, so naming that table over these numbers claimed a basis the code does not give them. No printed
+        // coefficient table for these four numbers is held in the references this repository carries, so the page
+        // says that instead of naming one.
         val cs = when (supportConditions.edgeA) {
             EdgeCondition.FIXED, EdgeCondition.CONTINUOUS -> 0.033
             EdgeCondition.SIMPLY_SUPPORTED -> 0.076
@@ -202,15 +207,23 @@ class ACISlab : SlabDesign {
         val Mu_short = max(Mu_short_pos, Mu_short_neg)
         val Mu_long = max(Mu_long_pos, Mu_long_neg)
 
-        val shortRes = designSlabStrip(fcu, fy, slabThickness, shortSpan, Mu_short, q * lx / 2.0, loadCombination, enforceTableThickness = false)
-            .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY) }
-        val longRes = designSlabStrip(fcu, fy, slabThickness, longSpan, Mu_long, q * lx / 3.0, loadCombination, enforceTableThickness = false)
-            .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY) }
+        // The basis sentence and the four numbers go on the directions' own notes, which the page prints. The list
+        // above this line was a dead local: it was filled and then dropped, so nothing in it ever reached the page.
+        val basisNote = "ACI 318: two-way slab by the app's approximate coefficients. No printed coefficient table " +
+            "for them is held in the references this repository carries, and the direct design method forms its " +
+            "moments from the panel's total static moment rather than from a coefficient ladder keyed on the aspect " +
+            "ratio, which is what this page does."
+        val momentNotes = listOf(
+            basisNote,
+            String.format("ly/lx=%.2f, q=%.1f kN/m²", ratio, q),
+            String.format("Short: M+=%.1f, M-=%.1f kN.m/m", Mu_short_pos, Mu_short_neg),
+            String.format("Long: M+=%.1f, M-=%.1f kN.m/m", Mu_long_pos, Mu_long_neg)
+        )
 
-        codeNotes.add("ACI 318: Two-Way Slab (Direct Design Method)")
-        codeNotes.add(String.format("ly/lx=%.2f, q=%.1f kN/m²", ratio, q))
-        codeNotes.add(String.format("Short: M+=%.1f, M-=%.1f kN.m/m", Mu_short_pos, Mu_short_neg))
-        codeNotes.add(String.format("Long: M+=%.1f, M-=%.1f kN.m/m", Mu_long_pos, Mu_long_neg))
+        val shortRes = designSlabStrip(fcu, fy, slabThickness, shortSpan, Mu_short, q * lx / 2.0, loadCombination, enforceTableThickness = false)
+            .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY + momentNotes) }
+        val longRes = designSlabStrip(fcu, fy, slabThickness, longSpan, Mu_long, q * lx / 3.0, loadCombination, enforceTableThickness = false)
+            .let { it.copy(codeNotes = it.codeNotes + CodeReference.ACI.SLAB_TWO_WAY + momentNotes) }
 
         return TwoWaySlabResult(
             shortDirection = shortRes,
@@ -221,6 +234,12 @@ class ACISlab : SlabDesign {
                 negativeLong = cm,
                 positiveLong = longMomentCoeff
             ),
+            // The moment each strip was designed for: this page designs one strip per direction for the larger of the
+            // support and mid-span moments, so the larger one is the designed moment. The page printed the mid-span
+            // moment before this, through the bridge's fallback, which on the long direction is smaller than the
+            // support moment the strip was designed for.
+            designedMomentShort = Mu_short,
+            designedMomentLong = Mu_long,
             isSafe = shortRes.isSafe && longRes.isSafe
         )
     }
