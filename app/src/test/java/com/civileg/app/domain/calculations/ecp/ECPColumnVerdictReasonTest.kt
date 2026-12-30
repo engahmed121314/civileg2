@@ -33,7 +33,12 @@ class ECPColumnVerdictReasonTest {
             assertEquals("one English string per warning", res.warnings.size, res.warningsEn.orEmpty().size)
             // The check that produced the fail is the axial ratio, not the steel or the bar arrangement.
             assertTrue("$label reports a utilisation above 1.0", res.utilizationRatio > 1.0)
-            assertTrue("$label keeps its steel inside the 4% limit", res.astProvided < 0.04 * d * d)
+            // 6-4-7's ceiling is of the concrete section, and a circle's concrete section is pi d squared / 4. Written
+            // against d * d this assertion could not fail: on D = 400 the square's 4 per cent is 6 400 mm2 where the
+            // clause's is 5 026.5, and the engine cannot produce more than 5 026.5 on any live path, so a design over
+            // the clause read as inside it. It is the clause's number now, and it can fail.
+            assertTrue("$label keeps its steel inside the 4% limit of the concrete section",
+                res.astProvided < 0.04 * kotlin.math.PI * d * d / 4.0)
             val axial = res.warnings.filter { it.contains("Axial demand") }
             assertEquals("$label must name the axial check once, not just warn: ${res.warnings}", 1, axial.size)
             assertTrue("the reason carries the demand: ${axial.single()}", axial.single().contains("Pu=%.0f".format(pu)))
