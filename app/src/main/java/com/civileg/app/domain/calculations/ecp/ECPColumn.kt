@@ -172,6 +172,10 @@ class ECPColumn(
         // is not the capacity of the box drawn around the section. ColumnSectionArea is the circle's conversion for a
         // caller holding only (width, depth, circular), which is every caller that passes no section.
         val axialAreaMm2 = if (circular) ColumnSectionArea.grossAreaMm2(width, depth, true) else Ag
+        // 6-4-7's minimum and maximum are percentages of the same concrete area Eq 4-12-a uses, which is the
+        // section's own: a percentage of a section that is not there is not a percentage of anything, so a circle's
+        // minimum and maximum are percentages of pi D^2 / 4 and not of the square drawn around it.
+        val concreteAreaMm2 = axialAreaMm2
         // The depth that makes width x depth that area, for calculateAxialCapacity, which is written for a rectangle.
         val axialDepthMm = if (circular) width * PI / 4.0 else depth
         // Pu: الحمل المحوري التصميمي (N) - نستخدمه مباشرة بدون قسمة
@@ -295,20 +299,20 @@ class ECPColumn(
         // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
         // The minimum is the code's own rule, not a flat 0.80 per cent: EcpColumnRules.minSteelArea holds 0.80 per cent
         // within Table 6-7, (0.25 + 0.052 lambda_b) per cent above it, and the 0.60 per cent of actual area floor in
-        // both. The app has no separately calculated required concrete area, so the section's own Ag is the basis, which
-        // is the assumption the rule states.
+        // both. The app has no separately calculated required concrete area, so the section's own concrete area is the
+        // basis, which is the assumption the rule states - and for a circle that area is pi D^2 / 4, not D x D.
         // The slender form only ever RAISES the minimum. Eq 6-49's (0.25 + 0.052 lambda_b) per cent is below 0.80 per
         // cent for a lambda_b under about 10.6, which is a column Table 6-7 calls short anyway, so composing the two as a
         // maximum means a caller that passes a sub-limit ratio cannot lower the floor below the code's 0.80 per cent.
         val minSteel = maxOf(
-            EcpColumnRules.minSteelArea(requiredConcreteArea = Ag, actualArea = Ag, slender = false),
+            EcpColumnRules.minSteelArea(requiredConcreteArea = concreteAreaMm2, actualArea = concreteAreaMm2, slender = false),
             if (slenderLambdaB != null)
-                EcpColumnRules.minSteelArea(requiredConcreteArea = Ag, actualArea = Ag, slender = true, lambdaB = slenderLambdaB)
+                EcpColumnRules.minSteelArea(requiredConcreteArea = concreteAreaMm2, actualArea = concreteAreaMm2, slender = true, lambdaB = slenderLambdaB)
             else 0.0
         )
         // The ceiling is the position's, not the interior column's for every column: a corner column may hold 6% of Ag,
         // and sizing it against 4% reported a legal section as one to enlarge.
-        val maxSteel = EcpColumnRules.maxSteelRatio(position) * Ag
+        val maxSteel = EcpColumnRules.maxSteelRatio(position) * concreteAreaMm2
         val designMomentKnm = designMoment / 1e6
         // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for
         // Pu = 0). They depend on the eccentricity in the plane, so each plane has its own pair.
