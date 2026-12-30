@@ -111,6 +111,7 @@ ceiling is set to the uncovered total as it stands. That is a deliberate act, ru
 never automatic - until it is run, the guard keeps allowing the old ceiling, which is the safe
 direction, since it can never stop noticing growth.
 """
+import hashlib
 import json
 import re
 import sys
@@ -118,6 +119,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).with_name("edition_year_allowlist.json")
+HELD_PRINTS = Path(__file__).with_name("held_prints.json")
 DOCUMENT_FIELDS = ("title", "edition", "pages", "sha256")
 
 def scan_dirs(root=None):
@@ -518,6 +520,55 @@ def document_problem(document):
     return None
 
 
+def load_held_prints():
+    """The manifest of prints this project holds, keyed by edition, and why it could not be read.
+
+    The allowlist says which print a citation was read from; this file says whether that print exists, where the
+    copy is, and the hash of the copy. Without it a document record is a self-attestation, which is how ten AISC
+    360-16 entries came to name a 676-page file with a hash and no file.
+    """
+    try:
+        data = json.loads(HELD_PRINTS.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None, "no %s beside this guard: every document record is unbacked until the prints are listed" % HELD_PRINTS.name
+    except (OSError, ValueError) as exc:
+        return None, "%s could not be read (%s)" % (HELD_PRINTS.name, exc)
+    prints = data.get("prints")
+    if not isinstance(prints, list) or not prints:
+        return None, "%s lists no prints" % HELD_PRINTS.name
+    keyed = {}
+    for print_ in prints:
+        edition = print_.get("edition") if isinstance(print_, dict) else None
+        if not isinstance(edition, str) or not edition.strip():
+            return None, "%s has a line with no edition" % HELD_PRINTS.name
+        keyed[edition] = print_
+    return keyed, None
+
+
+def held_print_problem(document, prints):
+    """Why this document record is not backed by a print we hold, or None when it is."""
+    edition = document["edition"]
+    print_ = prints.get(edition)
+    if print_ is None:
+        return ("names edition '%s', which no line of %s backs: a record earns its year by pointing at a print, "
+                "and a title, a page count and a hash for a file nobody has is not one" % (edition, HELD_PRINTS.name))
+    recorded = document["sha256"]
+    claimed = print_.get("sha256")
+    if isinstance(claimed, str) and claimed and claimed != recorded:
+        return ("carries sha256 %s for '%s' while %s records %s: the record has to name the copy that was read"
+                % (recorded[:12], edition, HELD_PRINTS.name, claimed[:12]))
+    path = print_.get("path")
+    if isinstance(path, str) and path:
+        copy = Path(path)
+        if copy.is_file():
+            actual = hashlib.sha256(copy.read_bytes()).hexdigest()
+            if actual != recorded:
+                return ("carries sha256 %s for '%s' but the copy at %s hashes to %s"
+                        % (recorded[:12], edition, path, actual[:12]))
+            print_["verified"] = True
+    return None
+
+
 def main(argv):
     root = None
     if "--root" in argv:
@@ -588,6 +639,10 @@ def main(argv):
     # The guard checks that the record is whole; it cannot recompute the hash, because it has no copy. A record
     # missing a field is the same failure as a string written down: it would let an entry read as covered while
     # nothing says which print supports it.
+    prints, manifest_problem = load_held_prints()
+    if manifest_problem:
+        problems.append("HELD PRINTS " + manifest_problem)
+
     for entry in entries:
         document = entry.get("document")
         if document is None:
@@ -597,6 +652,12 @@ def main(argv):
             problems.append(
                 f"DOCUMENT {entry.get('file')}: '{entry.get('fragment')}' {problem}: an entry earns its year by "
                 f"naming the print it was read from")
+            continue
+        if prints is not None:
+            backing = held_print_problem(document, prints)
+            if backing:
+                problems.append(
+                    f"UNBACKED {entry.get('file')}: '{entry.get('fragment')}' {backing}")
 
     if uncovered > ceiling:
         problems.append(
@@ -607,6 +668,10 @@ def main(argv):
     # CI log rather than only to whoever opens the allowlist. A number nobody sees is a number nobody tightens.
     uncovered_line = (f"uncovered citations: {uncovered} of a ceiling {ceiling} "
                       f"({len(entries)} entries, {total} strings in {len(found)} files)")
+    if prints is not None:
+        verified = sum(1 for print_ in prints.values() if print_.get("verified"))
+        uncovered_line += (f"\nheld prints: {len(prints)} listed, {verified} hashed and checked here, "
+                           f"{len(prints) - verified} unverified because no copy is reachable from this tree")
 
     if problems:
         print("Printed edition year guard: FAILED")

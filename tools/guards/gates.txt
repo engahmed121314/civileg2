@@ -48,3 +48,7 @@ tools/guards/test_entry_points_case.py
 # directions, including the one that bit twice: a page the matrix runs with no contract line, which fails at run
 # time with exit 6 and until now had nothing running the test that would have caught it before the run.
 tools/ci/test_page_contract_not_run_case.py
+
+# The year guard's allowlist names prints; this case pins that a record for an edition no print backs is
+# refused, which is what the ten AISC 360-16 entries were not.
+tools/guards/test_held_prints_case.py

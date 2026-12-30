@@ -212,17 +212,26 @@ def _tree(root: Path, literals):
 
 
 def _run(root: Path, allow: dict, argv=None):
-    """Run the guard's real entry point with ROOT and ALLOWLIST pointed at a temp tree."""
-    old_root, old_allow = g.ROOT, g.ALLOWLIST
+    """Run the guard's real entry point with ROOT, ALLOWLIST and HELD_PRINTS pointed at a temp tree.
+
+    The manifest goes with the allowlist: a record now has to name a print the manifest lists, so a fixture that
+    writes its own allowlist has to write the print it points at too, or it is testing a rule it did not set up.
+    """
+    old_root, old_allow, old_prints = g.ROOT, g.ALLOWLIST, g.HELD_PRINTS
     path = root / "allowlist.json"
     path.write_text(json.dumps(allow), encoding="utf-8")
+    prints = root / "held_prints.json"
+    prints.write_text(json.dumps({"prints": [
+        {"edition": "ECP 203-2025",
+         "title": "Egyptian Code for Design and Construction of Concrete Structures",
+         "pages": 269, "path": None, "sha256": SHA, "verified": False}]}), encoding="utf-8")
     out = io.StringIO()
     try:
-        g.ROOT, g.ALLOWLIST = root, path
+        g.ROOT, g.ALLOWLIST, g.HELD_PRINTS = root, path, prints
         with contextlib.redirect_stdout(out):
             code = g.main(list(argv or []))
     finally:
-        g.ROOT, g.ALLOWLIST = old_root, old_allow
+        g.ROOT, g.ALLOWLIST, g.HELD_PRINTS = old_root, old_allow, old_prints
     return code, out.getvalue()
 
 

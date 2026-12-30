@@ -1,0 +1,37 @@
+{
+  "note": "The prints the citations are read from. One line per code: which document, which edition, how long it is, where the copy lives and the hash of that copy. `verified` is true only when this repository's own guard recomputed the hash from the file at `path`. A record in the allowlist may name an edition here and nothing else: a title, a page count and a hash for a file nobody has is what put ten AISC 360-16 entries on the allowlist for a print that does not exist.",
+  "prints": [
+    {
+      "edition": "ACI 318M-14",
+      "title": "Building Code Requirements for Structural Concrete (ACI 318) and Commentary (ACI 318RM-14)",
+      "pages": 524,
+      "path": null,
+      "sha256": "d2b49f8827a32fa5979a566ee3d5428d607966cb32c22b264972f152916d037d",
+      "verified": false
+    },
+    {
+      "edition": "ECP 203-2025",
+      "title": "ECP 203, Egyptian Code for Design and Construction of Concrete Structures",
+      "pages": 445,
+      "path": "/downloads/file-6f2d5588.pdf",
+      "sha256": "322001330e316b4caf0adf09b9f7bf982b8e13e37f5956961f548957b4a8ec84",
+      "verified": false
+    },
+    {
+      "edition": "SBC 301-CR-2018",
+      "title": "SBC 301, Saudi Building Code - General Requirements and Loading",
+      "pages": 360,
+      "path": null,
+      "sha256": "761bf99a1905f1d9ac6daf0bedfb1e08445c26e3b7bbae3a91ae43ba05021ed3",
+      "verified": false
+    },
+    {
+      "edition": "SBC 304-CR-2018",
+      "title": "SBC 304, Saudi Building Code - Structural Concrete",
+      "pages": 284,
+      "path": "/downloads/file-4c09ba8e.pdf",
+      "sha256": "2e700ddc39c95a37df35df773e80256d861e180e4c0074fc55feaf41d78fd865",
+      "verified": false
+    }
+  ]
+}
