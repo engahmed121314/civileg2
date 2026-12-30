@@ -39,21 +39,36 @@ class RaftTakeoffTest {
         assertEquals("Formwork - raft edges", boq[2].description)
     }
 
-    @Test fun aCodeWithNoLapRuleSaysSoOnTheBillInsteadOfDroppingTheRow() {
-        // The app holds a lap rule for ECP only, so on the other two codes a bar cannot be cut to a stated lap and the schedule
-        // is empty. Before this the steel row was dropped and the bill said nothing: a reader saw a raft with no steel in it.
+    @Test fun anAciRaftIsScheduledAndTheTwoLayersAreCutToDifferentLaps() {
+        // The app held a lap rule for ECP alone, so an ACI raft had an empty schedule and the bill lost its steel row. It now
+        // has the ACI rule, and the two layers take different laps because psi_t is 1.3 for a top bar with more than 300 mm
+        // of concrete below it and 1.0 for the bottom one.
         val i = input(12000.0, DesignCode.ACI)
         val res = RaftFoundationEngine.design(i)
         assertNull(res.stripRefusal)
-        assertTrue(RaftTakeoff.bbs(i, res).isEmpty())
+        val bbs = RaftTakeoff.bbs(i, res)
+        assertTrue("the ACI raft has a schedule now", bbs.isNotEmpty())
         val boq = RaftTakeoff.boq(i, res)
-        assertEquals(3, boq.size)
-        assertTrue(boq[1].description.contains("no lap rule"))
-        assertEquals("n/a", boq[1].unit)
-        assertEquals(0.0, boq[1].quantity, 0.0)
-        // The concrete and the formwork are still issued: the raft exists, only its steel could not be taken off.
-        assertTrue(boq[0].quantity > 0.0)
-        assertTrue(boq[2].quantity > 0.0)
+        assertEquals("kg", boq[1].unit)
+        assertTrue(boq[1].quantity > 0.0)
+        assertTrue(boq[1].description.startsWith("Reinforcement steel"))
+
+        // Ø16 at 150 mm in 50 mm cover: clear spacing 134 >= 2db = 32 and clear cover 42 >= db = 16, so the k = 2.1 row.
+        // ld = 360 x 1.0 / (2.1 x 5) x 16 = 548.57 mm and Class B is 1.3 of it, 713.14 mm; psi_t 1.3 makes the top 927.09 mm.
+        val bottom = RaftTakeoff.barCut(5900.0, 16.0, i, spacingMm = 150.0, coverMm = 50.0, topBar = false)!!
+        val top = RaftTakeoff.barCut(5900.0, 16.0, i, spacingMm = 150.0, coverMm = 50.0, topBar = true)!!
+        assertEquals(713.142857, bottom.lapMm, 1e-3)
+        assertEquals(927.085714, top.lapMm, 1e-3)
+
+        // A bar whose clear spacing falls below 2db takes the other-cases row, and the longer lap says so: k = 1.4 gives
+        // ld = 822.86 and Class B 1069.71 mm on the bottom layer.
+        val tight = RaftTakeoff.barCut(5900.0, 16.0, i, spacingMm = 40.0, coverMm = 50.0, topBar = false)!!
+        assertEquals(1069.714286, tight.lapMm, 1e-3)
+
+        // The rule the schedule was cut to is stated, and it names the row that was taken.
+        val basis = RaftTakeoff.lapBasis(i, res)!!
+        assertTrue(basis.contains("Table 25.5.2.1"))
+        assertTrue(basis.contains("psi_t 1.3 on the top layer and 1.0 on the bottom"))
     }
 
     @Test fun aBarThatFitsTheStockIsOnePieceAndTheScheduleMatchesTheEngineSteel() {
@@ -93,8 +108,10 @@ class RaftTakeoffTest {
         assertTrue(RaftTakeoff.bbs(i, res).isEmpty())
         val boq = RaftTakeoff.boq(i, res)
         assertEquals(6.0 * 3.0 * 0.6, boq[0].quantity, 1e-9)
-        assertTrue("the steel row is withheld, not printed as zero", boq.none { it.description.contains("Reinforcement steel") })
-        assertEquals(2.0 * (6.0 + 3.0) * 0.6, boq[1].quantity, 1e-9)
+        // The row stands and says it is not available rather than reading as a measured zero, and the formwork follows it.
+        assertTrue("the steel row is withheld, not printed as zero", boq[1].description.contains("NOT AVAILABLE"))
+        assertEquals("n/a", boq[1].unit)
+        assertEquals(2.0 * (6.0 + 3.0) * 0.6, boq[2].quantity, 1e-9)
         assertTrue("the result states why", res.notes.any { it.contains("stock length") })
     }
 }

@@ -170,10 +170,15 @@ class RaftFoundationViewModel @Inject constructor(
             // rigidity sentence are the engine's own notes (RaftFoundationEngine:294-324, printed as Note 1..n), and
             // the arrangement sentence moves there below. The owner's rule: a few lines on the drawing, the rest in
             // the report, and a line that repeats is deleted rather than shortened.
-            notes = listOf(statusLine(res)),
+            notes = listOfNotNull(statusLine(res), RaftTakeoff.lapBasis(inp, res)),
             // The sheet draws its joints and prints its STOCK line from the same call the bar schedule prices, so a sheet can
             // never show a splice the schedule does not cut.
-            cutOf = { len, dia -> RaftTakeoff.barCut(len, dia, inp) }
+            // The lap row is the bar's own: the strip's spacing and the design's cover decide the Table 25.4.2.2 row, and the
+            // sheet states the top layer's lap because psi_t is 1.3 there and 1.0 on the bottom - the governing of the two.
+            cutOf = { len, dia ->
+                val band = res.strips.firstOrNull()
+                RaftTakeoff.barCut(len, dia, inp, band?.bottom?.spacing ?: 0.0, res.coverMm, topBar = true)
+            }
         )
     }
 
