@@ -13,7 +13,8 @@ import org.junit.Test
  * The flexure demand is below the minimum, so the minimum governs and the pins are pure clause arithmetic:
  *   bottom (6-7-1 item 2, full section b*t): max(0.15% x 3200 x 600, 5 x 12 mm/m floor 565.49 x 3.2 = 1809.6)
  *     = 2880 mm2 (was 0.15% of b*d = 2568, an app value on the effective section)
- *   top (6-7-2-2-6 requires top steel in caps and points to 6-7-4-4): 0.15% of the actual concrete section
+ *   top (6-7-2-2-6 requires top steel in caps and points to 6-7-4-3, the member that prints the ratio for a slab
+ *   containing shrinkage and temperature steel): 0.15% of the actual concrete section
  *     for high-strength steel = 0.15% x 3200 x 600 = 2880 mm2 each way, against the five 10 mm bars per
  *     metre floor of 392.70 x 3.2 = 1256.6 mm2, bars at most 200 mm apart
  * Mild steel (fy 240): 0.25% x 3200 x 600 = 4800 mm2.
