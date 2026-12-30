@@ -285,6 +285,10 @@ fun StrapFootingScreen(
                                 rebar1Count = res.footing1.reinforcementBottom.numBars,
                                 rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
                                 rebar2Count = res.footing2.reinforcementBottom.numBars,
+                                // The pads are designed both ways; the drawing takes the second count as well, so the
+                                // plan and the schedule state the pad rather than half of it.
+                                rebar1CountAcross = res.footing1.reinforcementAcross?.numBars ?: 0,
+                                rebar2CountAcross = res.footing2.reinforcementAcross?.numBars ?: 0,
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
@@ -333,6 +337,10 @@ fun StrapFootingScreen(
                                 rebar1Count = res.footing1.reinforcementBottom.numBars,
                                 rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
                                 rebar2Count = res.footing2.reinforcementBottom.numBars,
+                                // The pads are designed both ways; the drawing takes the second count as well, so the
+                                // plan and the schedule state the pad rather than half of it.
+                                rebar1CountAcross = res.footing1.reinforcementAcross?.numBars ?: 0,
+                                rebar2CountAcross = res.footing2.reinforcementAcross?.numBars ?: 0,
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),

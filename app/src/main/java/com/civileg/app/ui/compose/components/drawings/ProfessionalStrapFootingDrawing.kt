@@ -42,6 +42,15 @@ fun ProfessionalStrapFootingDrawing(
     rebar1Count: Int,
     rebar2Dia: Double,
     rebar2Count: Int,
+    /**
+     * The pad's other direction - the bars that span its width and are spaced along its length. 0 draws none, which
+     * is what an isolated or combined pad states; a strap pad is designed both ways and passes its own count here.
+     *
+     * Counts only, because a pad's two rows are placed at one diameter: the engine calls chooseBars with Ø16 for both
+     * directions, so [rebar1Dia] is that row's diameter too. When that stops being true the diameter comes with it.
+     */
+    rebar1CountAcross: Int = 0,
+    rebar2CountAcross: Int = 0,
     strapDia: Double,
     strapCount: Int,
     cover: Double,
@@ -235,12 +244,30 @@ fun ProfessionalStrapFootingDrawing(
                 }
             }
 
+            // The pad's other direction: the bars that span the width, spaced along the length. A strap pad is designed
+            // both ways, and a plan that draws one of them states half the pad's steel.
+            if (rebar1CountAcross > 1) {
+                val barStepX = drawF1L / (rebar1CountAcross + 1).toFloat()
+                for (i in 1..rebar1CountAcross) {
+                    val bx = f1Left + i * barStepX
+                    drawLine(bar1Color, Offset(bx, f1Top + 4f), Offset(bx, f1Top + drawF1W - 4f), strokeWidth = 1.0f)
+                }
+            }
+
             // Footing 2 reinforcement
             if (rebar2Count > 1) {
                 val barStep = drawF2W / (rebar2Count + 1).toFloat()
                 for (i in 1..rebar2Count) {
                     val by = f2Top + i * barStep
                     drawLine(bar2Color, Offset(f2Left + 4f, by), Offset(f2Right - 4f, by), strokeWidth = 1.0f)
+                }
+            }
+
+            if (rebar2CountAcross > 1) {
+                val barStepX = drawF2L / (rebar2CountAcross + 1).toFloat()
+                for (i in 1..rebar2CountAcross) {
+                    val bx = f2Left + i * barStepX
+                    drawLine(bar2Color, Offset(bx, f2Top + 4f), Offset(bx, f2Top + drawF2W - 4f), strokeWidth = 1.0f)
                 }
             }
 
@@ -382,7 +409,8 @@ fun ProfessionalStrapFootingDrawing(
             for (i in 0 until barCountF2) {
                 drawRebarCircle(f2LeftX + 4f + i * stepF2, f1BottomY - 5f, rebar2Dia.toFloat(), secScale / 2f, bar2Color)
             }
-            drawTextAnnotated("\u2461", f2LeftX + f2LenPx / 2f, f1BottomY + 10f, bar2Color, cfg.valueLabelTextSize, center = true, bold = true)
+            // Mark 3: pad 2's long-direction row, since mark 2 is now pad 1's transverse row.
+            drawTextAnnotated("\u2462", f2LeftX + f2LenPx / 2f, f1BottomY + 10f, bar2Color, cfg.valueLabelTextSize, center = true, bold = true)
 
             // Strap beam reinforcement
             val barCountStrap = strapCount.coerceIn(2, 8)
@@ -518,13 +546,18 @@ fun ProfessionalStrapFootingDrawing(
                 tblWidth * 0.12f, tblWidth * 0.22f, tblWidth * 0.09f,
                 tblWidth * 0.09f, tblWidth * 0.20f, tblWidth * 0.28f
             )
+            // One row per direction per pad, one mark per row. Two rows both labelled "Long. dir." was the worst of
+            // the three surfaces: a schedule is what someone copies, and a pad designed both ways was scheduled as if
+            // its second direction did not exist. The mark identifies the row, so the second direction takes its own.
             val rows = listOf(
                 listOf("\u2460", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. dir."),
-                listOf("\u2461", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. dir."),
-                if (strapTopCount > 0) listOf("\u2462", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom bars")
-                else if (strapTopRefused) listOf("\u2462", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Top mat refused")
-                else listOf("\u2462", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bot + 2 top")
-            ) + (if (strapTopCount > 0) listOf(listOf("\u2463", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
+                listOf("\u2461", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1CountAcross.toString(), f1WMm.toInt().toString(), "Trans. dir."),
+                listOf("\u2462", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. dir."),
+                listOf("\u2463", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2CountAcross.toString(), f2WMm.toInt().toString(), "Trans. dir."),
+                if (strapTopCount > 0) listOf("\u2464", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom bars")
+                else if (strapTopRefused) listOf("\u2464", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Top mat refused")
+                else listOf("\u2464", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bot + 2 top")
+            ) + (if (strapTopCount > 0) listOf(listOf("\u2465", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
 
             // sizes follow the text size (text is density-scaled, cfg row heights are not)
             val tblText = cfg.tableTextSize * 0.8f
