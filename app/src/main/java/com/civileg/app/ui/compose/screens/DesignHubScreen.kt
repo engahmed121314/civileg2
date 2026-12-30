@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +74,14 @@ private val designHubItems = listOf(
 
 )
 
+/**
+ * Test hook, not decoration. The reachability walk returns to this hub between every page, and a click on
+ * the hub tab that does not land leaves the walk measuring the page it never left - which is exactly how six
+ * pages were reported unreachable on 30 December while the app sat on the Hordi page. A tag on the hub's own
+ * grid is what lets a test prove it arrived before it measures anything.
+ */
+const val DESIGN_HUB_ROOT_TAG = "design_hub_root"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DesignHubScreen(
@@ -100,7 +109,8 @@ fun DesignHubScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background)
-                .padding(dimensions.screenHorizontalPadding),
+                .padding(dimensions.screenHorizontalPadding)
+                .testTag(DESIGN_HUB_ROOT_TAG),
             horizontalArrangement = Arrangement.spacedBy(dimensions.cardSpacing),
             verticalArrangement = Arrangement.spacedBy(dimensions.cardSpacing)
         ) {

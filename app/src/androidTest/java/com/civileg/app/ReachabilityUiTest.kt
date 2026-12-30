@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.civileg.app.ui.compose.screens.DESIGN_HUB_ROOT_TAG
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -66,15 +67,36 @@ class ReachabilityUiTest {
      * carries the title that was wanted, how many scrollables the tree had, and every text that was on screen at the
      * moment the wait gave up.
      */
-    private fun scrollFailure(what: String, wanted: String, waitMs: Long): String {
+    private fun scrollFailure(what: String, wanted: String, waitMs: Long): String =
+        "$what: '$wanted' did not come into view in $waitMs ms; " + screenState()
+
+    /** Every text on screen and how many scrollables the tree has, for a failure that would otherwise say only that a wait expired. */
+    private fun screenState(): String {
         val texts = runCatching {
             rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes()
                 .mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } }
                 .filter { it.isNotBlank() }.distinct()
         }.getOrDefault(emptyList())
         val scrollables = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(-1)
-        return "$what: '$wanted' did not come into view in $waitMs ms; scrollables=$scrollables; on screen: " +
+        return "scrollables=$scrollables; on screen: " +
             if (texts.isEmpty()) "(no text nodes)" else texts.joinToString(" | ")
+    }
+
+    /**
+     * The hub click is a request, not a fact, and the walk used to treat it as one.
+     *
+     * Every page starts by clicking the hub tab and then scrolling to the page's title. Nothing checked that
+     * the click had landed, so a page that opened a sub-screen - or a menu that was still open - swallowed it,
+     * and the six pages after that were measured on whatever screen the previous one left behind. On 30
+     * December that produced six "did not come into view" failures in a row on the same screen. A walk that
+     * inherits its position measures its own state, so each step now proves where it stands before it
+     * measures anything, and a step that cannot get back says so by name.
+     */
+    private fun awaitDesignHub(step: String, slug: String) {
+        val arrived = runCatching {
+            rule.waitUntil(20000) { rule.onAllNodesWithTag(DESIGN_HUB_ROOT_TAG).fetchSemanticsNodes().isNotEmpty() }
+        }.isSuccess
+        if (!arrived) throw AssertionError("$step from '$slug' did not land on the design hub; " + screenState())
     }
 
     private fun assertNoBlockingAnr() {
@@ -335,6 +357,8 @@ class ReachabilityUiTest {
                 report.append("${page.slug}: ${page.note}\n")
                 runCatching {
                     rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+                    awaitDesignHub("the design hub tab", page.slug)
+                    report.append("${page.slug}: hub reached\n")
                     scroll(title)
                     rule.onNodeWithText(title).performClick()
                     rule.waitForIdle()
@@ -347,8 +371,18 @@ class ReachabilityUiTest {
                     failures += "${page.slug}: test step failed: ${it::class.simpleName}: ${it.message?.take(200)}"
                     runCatching { rotate(false) }
                 }
+                // Leaving the page is the other half of the same claim: if one BACK does not put the walk back on
+                // the hub, the next page would be measured from here. A page that legitimately needs a second
+                // press is allowed one, and says so in the report rather than passing quietly.
                 instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                 rule.waitForIdle()
+                val leftFirstTime = runCatching { awaitDesignHub("BACK", page.slug) }.isSuccess
+                if (!leftFirstTime) {
+                    report.append("${page.slug}: one BACK did not leave the page, a second BACK did\n")
+                    instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    rule.waitForIdle()
+                    awaitDesignHub("a second BACK", page.slug)
+                }
             }
         } finally {
             runCatching { rotate(false) }
