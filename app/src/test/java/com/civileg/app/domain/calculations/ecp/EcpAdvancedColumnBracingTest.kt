@@ -82,6 +82,39 @@ class EcpAdvancedColumnBracingTest {
             braced.contains("Table 6-8: 30 for a rectangular section"))
     }
 
+    /**
+     * 6-4-5-ب offers Table 6-9 only while Pu,applied/Pu is within a tabulated row. Above every row there is no row to
+     * name, and the sentence must say that rather than print a row the table does not give this column. This witnesses
+     * the branch commit bbd38e196 added - it does not change behaviour, it holds it.
+     *
+     * The fixture is derived rather than typed. The ratio is Pu,applied/Pu and the note prints it, so one design gives
+     * the ratio this section carries at the helper's load; scaling the load and both moments by (0.55 / that ratio)
+     * leaves e/t where it was, so the e/t gate of the clause is untouched and the only thing that moves is the ratio.
+     * The assertion is on the printed ratio being above the table's 0.50 rather than on 0.55 exactly, because the
+     * heavier load designs more steel and the capacity the ratio is formed on moves with it.
+     */
+    @Test
+    fun `a design ratio above every Table 6-9 row prints no row and names no limit`() {
+        val firstNotes = design(braced = false, lengthM = 7.0).codeNotes.joinToString("\n")
+        val firstRatio = Regex("""([0-9]+\.[0-9]{2}) on [0-9]+ mm2 of steel""").find(firstNotes)!!.groupValues[1].toDouble()
+        assertTrue("the fixture must start inside the table, not above it: $firstNotes", firstRatio > 0.0 && firstRatio <= 0.50)
+        val scale = 0.55 / firstRatio
+        val overHalf = engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
+            columnType = ColumnType.Rectangular(300.0, 600.0),
+            fcu = 30.0, fy = 400.0, axialLoad = 1200.0 * scale, momentX = 80.0 * scale, momentY = 40.0 * scale,
+            unsupportedLength = 7.0,
+            endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
+            connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE, braced = false
+        )
+        val notes = overHalf.codeNotes.joinToString("\n")
+        val printed = Regex("""has no row at this column's load ratio of ([0-9]+\.[0-9]{2})""").find(notes)
+        assertTrue("the note must say the table has no row at this ratio: $notes", printed != null)
+        assertTrue("the printed ratio must be above the table's 0.50: $notes", printed!!.groupValues[1].toDouble() > 0.50)
+        assertFalse("no Table 6-9 limit may be named where the table has no row: $notes", notes.contains("Table 6-9: "))
+    }
+
     @Test
     fun `the braced column takes the braced limit and reports no second-order moment`() {
         val braced = design(braced = true)

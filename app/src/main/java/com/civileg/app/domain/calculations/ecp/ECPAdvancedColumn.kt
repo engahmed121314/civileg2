@@ -273,22 +273,30 @@ class ECPAdvancedColumn : ColumnDesign {
             // number it applied.
             val shapeWordEn = if (circular) "circular" else "rectangular"
             val shapeWordAr = if (circular) "دائري" else "مستطيل"
+            // The ratio is Double.POSITIVE_INFINITY when the section carries no capacity (see loadRatio above), and a
+            // sheet that printed "no row at this column's load ratio of Infinity" would be stating a word where a
+            // number belongs, in a sentence that claims to give the ratio. Where there is no number the clause names
+            // the reason instead, which is what the relaxation sentence below already does when it prints no ratio.
+            val noRowReasonEn = if (loadRatio.isFinite()) "at this column's load ratio of %.2f".format(loadRatio)
+                else "at this column's load ratio, which is not formed because the section carries no axial capacity"
+            val noRowReasonAr = if (loadRatio.isFinite()) "عند نسبة حمل %.2f".format(loadRatio)
+                else "عند نسبة الحمل المحوري، وهي غير مكونة لأن المقطع لا يحمل مقاومة محورية"
             val limitsPhraseEn = if (general)
                 "Table 6-8: %.0f for a general section, lambda_u = He/i, and Table 6-9 prints no general-section row, ".format(limit) +
                     "so 6-4-5-b has nothing to relax the ceiling to"
             else ratioRow?.let {
                 "Table 6-8: %.0f for a %s section; Table 6-9: %.0f at a ratio of %.2f".format(
                     limit, shapeWordEn, it.lambda, it.maxLoadRatio)
-            } ?: "Table 6-8: %.0f for a %s section; Table 6-9 has no row at this column's load ratio of %.2f, ".format(
-                limit, shapeWordEn, loadRatio) + "so it prints no limit there"
+            } ?: "Table 6-8: %.0f for a %s section; Table 6-9 has no row %s, ".format(
+                limit, shapeWordEn, noRowReasonEn) + "so it prints no limit there"
             val limitsPhraseAr = if (general)
                 "الجدول 6-8: %.0f لمقطع عام، λu = He/i، والجدول 6-9 لا يطبع صفاً لمقطع عام، ".format(limit) +
                     "فليس للبند 6-4-5-ب ما يخفف به الحد"
             else ratioRow?.let {
                 "الجدول 6-8: %.0f لمقطع %s؛ والجدول 6-9: %.0f عند نسبة %.2f".format(
                     limit, shapeWordAr, it.lambda, it.maxLoadRatio)
-            } ?: "الجدول 6-8: %.0f لمقطع %s؛ والجدول 6-9 لا يطبع صفاً عند نسبة حمل %.2f، ".format(
-                limit, shapeWordAr, loadRatio) + "فليس فيه حد يطبع هناك"
+            } ?: "الجدول 6-8: %.0f لمقطع %s؛ والجدول 6-9 لا يطبع صفاً %s، ".format(
+                limit, shapeWordAr, noRowReasonAr) + "فليس فيه حد يطبع هناك"
 
             if (general) {
                 val lambdaText = "%.0f/%.0f = %.2f".format(effectiveLength, radiusOfGyration, slendernessRatio)
