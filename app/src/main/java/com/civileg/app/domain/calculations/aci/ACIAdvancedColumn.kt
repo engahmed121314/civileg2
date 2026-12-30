@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.column.PunchingSlabBar
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.PunchingPerimeter
@@ -118,6 +119,8 @@ class ACIAdvancedColumn : ColumnDesign {
          * capacity printed for a slab nobody entered looks exactly like the design's own number.
          */
         slabDepth: Double? = null,
+        /** The slab's bar diameter, mm, when the page collected one: the half bar the effective depth is short by. */
+        slabBarDiameterMm: Double? = null,
         /**
          * True when the column belongs to a special moment frame, so ACI 318M-14 18.7.5 applies: the confined length lo
          * at each end and the closer tie spacing inside it. False leaves every number on this path as it was - a column
@@ -322,7 +325,8 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // ── Step 7: Punching shear check (flat slab only) ──
         val punchingCheck = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunchingShear(columnType, Pu, fcPrime, slabDepth, clearCover, hasCap, columnPlacement, warnings, codeNotes)
+            checkPunchingShear(columnType, Pu, fcPrime, slabDepth, clearCover, hasCap, columnPlacement, warnings, codeNotes,
+                slabBarDiameterMm = slabBarDiameterMm)
         } else null
 
         // ── Step 8: Inventory analysis ──
@@ -941,7 +945,9 @@ class ACIAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         columnPlacement: ColumnPlacement,
         warnings: MutableList<String>,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        /** The slab's bar diameter, mm, when the page collected one: the half bar the effective depth is short by. */
+        slabBarDiameterMm: Double? = null
     ): PunchingCheckResult {
         // No slab entered, no capacity: the check says which input is missing rather than running on 200 mm.
         if (slabDepth == null) {
@@ -952,7 +958,7 @@ class ACIAdvancedColumn : ColumnDesign {
                     "slab this column passes through, and this page asks for it; no capacity is computed on a default."
             )
         }
-        val d = slabDepth - clearCover - 8.0 // Effective depth of slab (mm), half of a Dia 16 bar
+        val d = slabDepth - clearCover - PunchingSlabBar.halfBarMm(slabBarDiameterMm)
         val Pu_N = Pu * 1000.0 // N
 
         // Critical section perimeter at d/2 from column face
@@ -1048,8 +1054,8 @@ class ACIAdvancedColumn : ColumnDesign {
             // half bar the effective depth came from, neither of which a reader could otherwise see.
             note = PunchingPerimeter.note(columnPlacement, d) +
                 " Slab depth entered: ${"%.0f".format(slabDepth)} mm; d = slab depth - " +
-                "${"%.0f".format(clearCover)} mm cover - 8 mm half of a Dia 16 bar, the slab's own bars not being " +
-                "this design's."
+                "${"%.0f".format(clearCover)} mm cover - " +
+                PunchingSlabBar.sentence(slabBarDiameterMm) + "."
         )
     }
 

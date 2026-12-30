@@ -27,7 +27,7 @@ import org.junit.Test
  *    (b) 0.316 (0.5 + 300/600) 4.4721 = 1.4132 and (c) 0.316 x 4.4721 = 1.4132.
  *    Least of: alpha 4 takes (b)/(c) 1.4132, alpha 3 takes (a) 1.3864, alpha 2 takes (a) 1.1628.
  *    Capacity kN = qcup x bo x d / 1000: interior 508.8, edge 499.1, corner 418.6.
- *  - ACI takes d = slabDepth - clearCover - 8 = 170 - 20 - 8 = 142 mm, so bo = 1800 + 4 x 142 = 2368 mm.
+ *  - ACI takes d = slabDepth - clearCover - 8 = 170 - 20 - 8 = 142 mm, the slab's Dia 16 entered, so bo = 1800 + 4 x 142 = 2368 mm.
  *    beta = 600 / 300 = 2. Table 22.6.5.2 rows: (a) 0.33 sqrt(30) = 1.8075,
  *    (b) 0.17 (1 + 2/beta) sqrt(30) = 1.8623, (c) 0.083 (2 + alpha_s d / bo) sqrt(30): alpha_s 40 -> 1.9997,
  *    30 -> 1.7271, 20 -> 1.4544. The least-of governs, so alpha_s 40 takes (a) and alpha_s 30 and 20 take (c).
@@ -66,7 +66,11 @@ class ColumnPositionPunchingTest {
     private fun aciPunching(placement: ColumnPlacement, pu: Double = 500.0): Double {
         val notes = mutableListOf<String>()
         val warnings = mutableListOf<String>()
-        return aci.checkPunchingShear(section, pu, 30.0, 170.0, 20.0, false, placement, warnings, notes).capacity
+        // The slab's bar is entered here, Dia 16, so d = 170 - 20 - 8 = 142 mm and the hand arithmetic below stands.
+        // Left blank the check assumes a Dia 20 on every code now, which would make this case d = 140.
+        return aci.checkPunchingShear(
+            section, pu, 30.0, 170.0, 20.0, false, placement, warnings, notes, slabBarDiameterMm = 16.0
+        ).capacity
     }
 
     @Test fun `ECP interior takes alpha 4 and the capacity is 595_8 kN`() {

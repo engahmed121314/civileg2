@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.column.PunchingSlabBar
 import com.civileg.app.domain.calculations.exposure.CoverOutcome
 import com.civileg.app.domain.calculations.exposure.EcpColumnCover
 import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
@@ -153,7 +154,9 @@ class ECPAdvancedColumn(
          * on a slab nobody entered looks exactly like the design's own number, and a reader has no way to see the
          * assumption inside it.
          */
-        slabDepthMm: Double? = null
+        slabDepthMm: Double? = null,
+        /** The slab's bar diameter, mm, when the page collected one: the half bar the effective depth is short by. */
+        slabBarDiameterMm: Double? = null
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -514,7 +517,8 @@ class ECPAdvancedColumn(
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
             // The cover is the design's own (COVER, the same 40 mm its column bars are placed at), which is the
             // default on checkPunching - there is no separate cover variable in this function to pass.
-            checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = slabDepthMm)
+            checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = slabDepthMm,
+                slabBarDiameterMm = slabBarDiameterMm)
         } else null
 
         if (punchingResult != null && punchingResult.assessed && !punchingResult.isSafe) {
@@ -614,6 +618,7 @@ class ECPAdvancedColumn(
         type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean,
         columnPlacement: ColumnPlacement,
         footingDepth: Double? = null,
+        slabBarDiameterMm: Double? = null,
         /** The design's own cover, so the slab is not given a cover of its own invention. */
         coverMm: Double = COVER
     ): PunchingCheckResult {
@@ -632,7 +637,7 @@ class ECPAdvancedColumn(
         // Critical section at d/2 from the loaded area (Fig 4-13).
         // The slab's cover is taken as this design's cover - the same exposure, the same table - and the half bar is
         // the one thing this page cannot know, because the slab's bars are not this design's. It is named on the card.
-        val d = footingDepth - coverMm - 10.0  // d = slab thickness - cover - half a Dia 20 bar
+        val d = footingDepth - coverMm - PunchingSlabBar.halfBarMm(slabBarDiameterMm)
         val (aDim, bDim) = when (type) {
             is ColumnType.Rectangular -> min(type.width, type.depth) to max(type.width, type.depth)
             is ColumnType.Circular -> type.diameter to type.diameter
@@ -678,7 +683,7 @@ class ECPAdvancedColumn(
             // slab thickness the check was formed on and the cover and half bar the effective depth came from.
             note = PunchingPerimeter.note(columnPlacement, d) +
                 " Slab depth entered: ${"%.0f".format(footingDepth)} mm; d = slab depth - ${"%.0f".format(coverMm)} mm " +
-                "cover - 10 mm half of a Dia 20 bar, the slab's own bars not being this design's."
+                PunchingSlabBar.sentence(slabBarDiameterMm) + "."
         )
     }
 

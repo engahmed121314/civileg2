@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
 import com.civileg.app.domain.calculations.aci.ACIColumn
+import com.civileg.app.domain.calculations.column.PunchingSlabBar
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
@@ -122,6 +123,8 @@ class SBCAdvancedColumn : ColumnDesign {
          * capacity on a default slab nobody entered.
          */
         slabDepthMm: Double? = null,
+        /** The slab's bar diameter, mm, when the page collected one: the half bar the effective depth is short by. */
+        slabBarDiameterMm: Double? = null,
         /**
          * beta_dns, SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum factored
          * axial load for the same combination. An input with a default of 1.0 - the conservative end, since a larger
@@ -304,7 +307,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 5. فحص القص الاختراقي (للبلاطات المسطحة فقط) =====
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
             checkPunching(columnType, axialLoad, fcPrime, hasCap, columnPlacement, isSeismicZone,
-                slabDepth = slabDepthMm, coverMm = cover)
+                slabDepth = slabDepthMm, coverMm = cover, slabBarDiameterMm = slabBarDiameterMm)
         } else {
             null
         }
@@ -1153,6 +1156,7 @@ class SBCAdvancedColumn : ColumnDesign {
          * nobody entered looks exactly like the design's own number.
          */
         slabDepth: Double? = null,
+        slabBarDiameterMm: Double? = null,
         /** The design's own cover, so the slab is not given a cover of its own invention. */
         coverMm: Double = SBC_COVER_NORMAL
     ): PunchingCheckResult {
@@ -1165,7 +1169,7 @@ class SBCAdvancedColumn : ColumnDesign {
             )
         }
         // العمق الفعال للبلاطة
-        val d = slabDepth - coverMm - 10.0 // d = h - cover - half a Dia 20 bar
+        val d = slabDepth - coverMm - PunchingSlabBar.halfBarMm(slabBarDiameterMm)
 
         // المحيط الحرج عند d/2 من وجه العمود (ACI 22.6.4)
         // An edge or corner column whose distance to the free edge was not entered has no perimeter to build: the
@@ -1258,7 +1262,7 @@ class SBCAdvancedColumn : ColumnDesign {
             // half bar the effective depth came from, neither of which a reader could otherwise see.
             note = PunchingPerimeter.note(columnPlacement, d) +
                 " Slab depth entered: ${"%.0f".format(slabDepth)} mm; d = slab depth - ${"%.0f".format(coverMm)} mm " +
-                "cover - 10 mm half of a Dia 20 bar, the slab's own bars not being this design's."
+                PunchingSlabBar.sentence(slabBarDiameterMm) + "."
         )
     }
 
