@@ -4555,8 +4555,8 @@
     <string name="column_zone_stair_stirrups">كانات السلم</string>
     <string name="chk_circular_section">قطاع دائري</string>
     <string name="chk_flexure">الانحناء</string>
-    <string name="chk_suffix_bottom">سفلي</string>
-    <string name="chk_suffix_top">علوي</string>
+    <string name="chk_suffix_bottom">الأسفل</string>
+    <string name="chk_suffix_top">الأعلى</string>
     <string name="chk_heel_flexure">انحناء الكعب</string>
     <string name="chk_toe_flexure">انحناء الإصبع</string>
     <string name="chk_second_order">عزم الرتبة الثانية (6.2.6)</string>
@@ -4578,4 +4578,6 @@
     <string name="step_stem_bar_anchorage">تثبيت أسياخ الجذع في القاعدة</string>
     <string name="step_stem_shear">قص الجذع</string>
     <string name="step_toe_bottom_steel">حديد الإصبع السفلي</string>
+    <string name="chk_flexure_bottom">الانحناء - الأسفل</string>
+    <string name="chk_flexure_top">الانحناء - الأعلى</string>
 </resources>
