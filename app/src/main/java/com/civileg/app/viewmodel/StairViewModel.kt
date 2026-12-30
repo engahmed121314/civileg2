@@ -470,6 +470,22 @@ class StairViewModel @Inject constructor(
                         stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
                         cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
                     val stairScheduledKg = stairBbs.sumOf { it.totalWeightKg }
+                    // The screen prints the schedule total when it holds one and falls back to the net flight quantity
+                    // (StairScreen.kt:750). The report printed the schedule sum alone, so an empty schedule reached the
+                    // page as "Steel Weight 0.0 kg" under a note describing a schedule that was never issued - a zero a
+                    // reader takes as final. The two quantities are not the same number, so the row prints whichever
+                    // one it holds and names it, and prints no number at all when it holds neither.
+                    val netSteelKg = currentResult.steelWeight
+                    val steelWeightValue = when {
+                        stairScheduledKg > 0.0 -> "%.1f kg".format(stairScheduledKg)
+                        netSteelKg > 0.0 -> "%.1f kg".format(netSteelKg)
+                        else -> "NOT ISSUED: no scheduled shapes and no net quantity for this flight"
+                    }
+                    val steelWeightBasis = when {
+                        stairScheduledKg > 0.0 -> com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE
+                        netSteelKg > 0.0 -> com.civileg.app.domain.calculations.base.StairSteelBasis.NET_NOTE
+                        else -> "no steel quantity was formed, so none is printed"
+                    }
                     val resultsMap = mapOf(
                         "Analysis status" to when (currentResult.analysisStatus) {
                             StairAnalysisStatus.CASE_MODEL_IMPLEMENTED ->
@@ -499,7 +515,8 @@ class StairViewModel @Inject constructor(
                         "Main Reinforcement" to currentResult.reinforcement.barString,
                         "Distribution" to currentResult.distributionReinforcement.barString,
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
-                        "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to "${String.format("%.1f", stairScheduledKg)} kg",
+                        "Steel Weight" to steelWeightValue,
+                        "Steel weight basis" to steelWeightBasis,
                         "Quantity qualification" to "Excludes lap splices, stock-length splices, and anchorage beyond the lengths the scheduled shapes carry",
                         "Flexure check ratio (${currentResult.flexureRatioBasis.ifEmpty { "n/a" }}; one check, not an overall utilization)" to (currentResult.flexureRatio?.let { "${String.format("%.0f", it * 100)}%" } ?: "Unavailable (no assessed flexure row)")
                     )
