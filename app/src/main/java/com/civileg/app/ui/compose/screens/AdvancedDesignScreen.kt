@@ -7,6 +7,7 @@ import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -1226,7 +1227,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             NumField("My (kN.m)", form.colMy, Modifier.weight(1f).testTag("adv_col_my")) { form.colMy = it }
         }
     }
+    // One arrow, and the closed state still says what is inside it: the end conditions, the bracing condition and
+    // the slab are what a reader needs to know to read the result, so they are summarised on the header rather than
+    // hidden behind it. This is the shape he rejected a plain collapsed section for.
+    val advancedSummary = listOfNotNull(
+        "${form.colTop.displayName}/${form.colBottom.displayName}",
+        if (form.colCode == DesignCode.ECP) (if (form.colBracing) "braced" else "unbraced") else null,
+        form.colSlab.displayName,
+        form.colPosition?.let { columnPositionLabel(it) }
+    ).joinToString(" \u00b7 ")
     item {
+        CollapsibleCard(
+            title = AdvancedLocale.loc("\u2066Ends, bracing and slab / \u2067الأطراف والتقييد والبلاطة\u2069\u2069"),
+            subtitle = advancedSummary,
+            initiallyExpanded = false
+        ) {
         AppText(AdvancedLocale.loc("\u2066Top end / \u2067طرف أعلى\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
@@ -1335,6 +1350,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             form.colSlabBarDia,
             Modifier.fillMaxWidth().testTag("adv_col_slab_bar_dia")
         ) { form.colSlabBarDia = it }
+        }
     }
     item {
         CodeChips(
