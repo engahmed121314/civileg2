@@ -4637,4 +4637,11 @@
     <string name="pt_row_ducts">قنوات الكابلات</string>
     <string name="pt_row_anchorages">أجهزة التثبيت</string>
     <string name="pt_row_grout">مونة الحقن</string>
+    <string name="steel_draw_front_elevation">الواجهة الأمامية</string>
+    <string name="steel_draw_side_elevation">الواجهة الجانبية</string>
+    <string name="steel_draw_plan_view">المخطط العلوي (من أعلى)</string>
+    <string name="steel_draw_3d_perspective">منظور ثلاثي الأبعاد (هيكل سلكي)</string>
+    <string name="steel_drawing_menu">القائمة</string>
+    <string name="steel_bracing_elevation">مسقط التقوية المتقاطعة</string>
+    <string name="steel_none">لا يوجد</string>
 </resources>
