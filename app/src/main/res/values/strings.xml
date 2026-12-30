@@ -4601,4 +4601,11 @@
     <string name="column_leg_width_mm">Leg width (mm)</string>
     <string name="column_leg_depth_mm">Leg depth (mm)</string>
     <string name="column_leg_thickness_mm">Leg thickness (mm)</string>
+    <string name="steel_draw_front_elevation">FRONT ELEVATION</string>
+    <string name="steel_draw_side_elevation">SIDE ELEVATION</string>
+    <string name="steel_draw_plan_view">PLAN VIEW (Top)</string>
+    <string name="steel_draw_3d_perspective">3D PERSPECTIVE (Wireframe)</string>
+    <string name="steel_drawing_menu">Menu</string>
+    <string name="steel_bracing_elevation">X-bracing elevation</string>
+    <string name="steel_none">none</string>
 </resources>

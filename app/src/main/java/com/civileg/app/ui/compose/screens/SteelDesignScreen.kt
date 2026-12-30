@@ -153,7 +153,7 @@ fun SteelDesignScreen(
                     Box {
                         var showMenu by remember { mutableStateOf(false) }
                         IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.steel_drawing_menu))
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuItem(
@@ -578,7 +578,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                     ResultRow(stringResource(R.string.steel_brace_force_tension_only), br.braceForceKn?.let { "${String.format("%.1f", it)} kN" } ?: stringResource(R.string.steel_not_computed_enter_h))
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
                     val bmp = remember(br) { com.civileg.app.shared.reporting.PdfDrawingGenerator.generateBracingDrawing(br) }
-                    androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = "X-bracing elevation", modifier = Modifier.fillMaxWidth())
+                    androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = stringResource(R.string.steel_bracing_elevation), modifier = Modifier.fillMaxWidth())
                 } else {
                     ResultRow(stringResource(R.string.steel_x_bracing), br.reason?.let { SteelNoteArabic.note(it) } ?: stringResource(R.string.steel_not_issued))
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
@@ -776,14 +776,15 @@ fun SectionResultCard(title: String, section: SteelSectionType) {
 @Composable
 private fun WarehouseSectionPicker(label: String, selected: String, names: List<String>, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val noneLabel = stringResource(R.string.steel_none)
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         OutlinedTextField(
-            value = selected.ifEmpty { "none" }, onValueChange = {}, readOnly = true, label = { Text(label) },
+            value = selected.ifEmpty { noneLabel }, onValueChange = {}, readOnly = true, label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
             modifier = Modifier.menuAnchor().fillMaxWidth()
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("none") }, onClick = { onSelect(""); open = false })
+            DropdownMenuItem(text = { Text(noneLabel) }, onClick = { onSelect(""); open = false })
             names.forEach { n -> DropdownMenuItem(text = { Text(n) }, onClick = { onSelect(n); open = false }) }
         }
     }
@@ -3336,6 +3337,11 @@ fun SteelFrameVisualizer(
     modifier: Modifier = Modifier
 ) {
     var viewMode by remember { mutableIntStateOf(0) }
+    // The canvas prints its own titles and a DrawScope is not a composable scope, so they are resolved here.
+    val frontElevationTitle = stringResource(R.string.steel_draw_front_elevation)
+    val sideElevationTitle = stringResource(R.string.steel_draw_side_elevation)
+    val planViewTitle = stringResource(R.string.steel_draw_plan_view)
+    val perspectiveTitle = stringResource(R.string.steel_draw_3d_perspective)
     val viewModes = listOf(
         stringResource(R.string.steel_view_front_elevation),
         stringResource(R.string.steel_view_side_elevation),
@@ -3399,7 +3405,7 @@ fun SteelFrameVisualizer(
                         drawLine(Color.Gray, Offset(cx - spanPx / 2 - 30f, cy + 80f + 30f), Offset(cx + spanPx / 2 + 30f, cy + 80f + 30f), 2f)
                         drawText(text = "${inputs.span.toInt()}m", offset = Offset(cx - 20f, cy + 80f + 35f), fontSize = 12f, color = Color.Gray)
 
-                        drawText(text = "FRONT ELEVATION", offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = frontElevationTitle, offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
                         drawText(text = "Eave: ${inputs.eaveHeight.toInt()}m", offset = Offset(cx - spanPx / 2 - 70f, cy + 80f - heightPx / 2), fontSize = 11f, color = Color.Gray)
                     }
 
@@ -3424,7 +3430,7 @@ fun SteelFrameVisualizer(
                             drawLine(urColor, Offset(x1, cy + 80f - heightPx), Offset(x2, cy + 80f - roofH), 4f)
                         }
 
-                        drawText(text = "SIDE ELEVATION", offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = sideElevationTitle, offset = Offset(cx - 60f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
                         drawText(text = "Length: ${inputs.length.toInt()}m  Bays: $bayCount", offset = Offset(cx - 80f, cy + 80f + 40f), fontSize = 12f, color = Color.Gray)
                     }
 
@@ -3449,7 +3455,7 @@ fun SteelFrameVisualizer(
                             drawRect(urColor, Offset(x - 6f, cy + planD / 2 - 6f), Size(12f, 12f))
                         }
 
-                        drawText(text = "PLAN VIEW (Top)", offset = Offset(cx - 70f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = planViewTitle, offset = Offset(cx - 70f, 40f), fontSize = 16f, fontWeight = FontWeight.Bold, color = urColor)
                         drawText(text = "${inputs.length.toInt()}m × ${inputs.span.toInt()}m", offset = Offset(cx - 40f, cy + planD / 2 + 25f), fontSize = 12f, color = Color.Gray)
                     }
 
@@ -3477,7 +3483,7 @@ fun SteelFrameVisualizer(
                         drawLine(urColor, Offset(cx - boxW / 2, cy - boxH / 2), Offset(cx, cy - boxH / 2 - 30f), 3f)
                         drawLine(urColor, Offset(cx + boxW / 2, cy - boxH / 2), Offset(cx, cy - boxH / 2 - 30f), 3f)
 
-                        drawText(text = "3D PERSPECTIVE (Wireframe)", offset = Offset(cx - 90f, 40f), fontSize = 14f, fontWeight = FontWeight.Bold, color = urColor)
+                        drawText(text = perspectiveTitle, offset = Offset(cx - 90f, 40f), fontSize = 14f, fontWeight = FontWeight.Bold, color = urColor)
                     }
                 }
 
