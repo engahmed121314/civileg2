@@ -55,21 +55,26 @@ class DeepBeamDesignTest {
         val result = design.design(input())
         assertTrue(result.isDeepBeam)
         assertEquals(2.0, result.spanToDepthRatio, 1e-9)
-        assertEquals(2.5, result.spanToDepthLimit, 1e-9)
+        assertEquals(4.0, result.spanToDepthLimit, 1e-9)
     }
 
     @Test
-    fun `ACI simply supported limit is four and continuous limit is two point five`() {
+    fun `the ACI limit is four on a simple and a continuous span alike`() {
+        // ACI 318 9.9.1.1 (a) has no continuity branch: clear span not more than 4h, full stop. The 2.5 this used to
+        // return for a continuous span was ECP 6-3-2-2's simplified-design limit wearing an ACI chip.
         assertEquals(4.0, DeepBeamDesign.spanToDepthLimit(DeepBeamCode.ACI, false), 1e-9)
-        assertEquals(2.5, DeepBeamDesign.spanToDepthLimit(DeepBeamCode.ACI, true), 1e-9)
+        assertEquals(4.0, DeepBeamDesign.spanToDepthLimit(DeepBeamCode.ACI, true), 1e-9)
 
         val deep = design.design(input(code = DeepBeamCode.ACI, span = 3.0, depth = 800.0))
-        assertTrue(deep.isDeepBeam)
+        assertTrue(deep.isDeepBeam)   // 3.75 <= 4.0
 
-        val notDeep = design.design(
+        val continuous = design.design(
             input(code = DeepBeamCode.ACI, span = 3.0, depth = 800.0, continuous = true)
         )
-        assertFalse(notDeep.isDeepBeam)
+        assertTrue(continuous.isDeepBeam)   // the same 3.75, and continuity does not move the limit
+
+        // The negative half: above 4.0 nothing is deep, continuous or not.
+        assertFalse(design.design(input(code = DeepBeamCode.ACI, span = 3.6, depth = 800.0)).isDeepBeam)   // 4.5
     }
 
     @Test
@@ -103,14 +108,21 @@ class DeepBeamDesignTest {
     }
 
     @Test
-    fun `ECP continuous limit is two`() {
-        assertEquals(2.0, DeepBeamDesign.spanToDepthLimit(DeepBeamCode.ECP, true), 1e-9)
+    fun `the ECP limit is four, and continuity does not change it`() {
+        // ECP 203 6-3-2-1 (أ) Eq 6-28 is L/d not more than 4.0. The 2.0 this used to return for a continuous span is not
+        // in that clause or in 6-3-2-2, which gives 1.25 and 2.5 for the SIMPLIFIED DESIGN route.
+        assertEquals(4.0, DeepBeamDesign.spanToDepthLimit(DeepBeamCode.ECP, false), 1e-9)
+        assertEquals(4.0, DeepBeamDesign.spanToDepthLimit(DeepBeamCode.ECP, true), 1e-9)
 
         val simplySupported = design.design(input(span = 1.8, depth = 800.0))
-        assertTrue(simplySupported.isDeepBeam)
+        assertTrue(simplySupported.isDeepBeam)   // 2.25
 
         val continuous = design.design(input(span = 1.8, depth = 800.0, continuous = true))
-        assertFalse(continuous.isDeepBeam)
+        assertTrue(continuous.isDeepBeam)   // the same 2.25
+
+        // A member between the old 2.5 and the clause's 4.0 is deep, which is the behaviour this changes.
+        assertTrue(design.design(input(span = 3.0, depth = 800.0, continuous = true)).isDeepBeam)   // 3.75
+        assertFalse(design.design(input(span = 4.0, depth = 800.0)).isDeepBeam)                     // 5.0
     }
 
     @Test
