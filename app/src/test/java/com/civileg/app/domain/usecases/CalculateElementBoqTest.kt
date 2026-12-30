@@ -79,4 +79,52 @@ class CalculateElementBoqTest {
         // No rate was entered: the line is NOT PRICED, never a catalog default.
         assertEquals(null, waterproofing.unitPrice)
     }
+
+    @Test
+    fun `a footing cast on the P.C. layer has no soffit to form`() {
+        val items = useCase.calculateFootingBoq(
+            length = 2000.0, width = 2000.0, thickness = 500.0,
+            concreteGrade = 25.0, astBottomX = 1200.0, astBottomY = 1200.0,
+            rebarDia = 16.0, rebarSpacingX = 200.0, rebarSpacingY = 200.0,
+            prices = MaterialPrices()
+        )
+
+        // The same function bills the P.C. layer the footing is cast on, so the underside is not formed.
+        assertTrue("the P.C. layer is billed above it", items.any { it.itemId == "FTG_PC_001" })
+        val formwork = items.single { it.itemId == "FTG_FORM_001" }
+        // 2 * (2.0 + 2.0) * 0.5 = 4.0 m2 of edge, not the 8.0 m2 that added the whole 4.0 m2 footprint as a soffit.
+        assertEquals(4.0, formwork.quantity, 1e-9)
+        assertTrue("the row names the four edges", formwork.description.contains("four edges"))
+        assertTrue("and does not claim five sides", !formwork.description.contains("5 sides"))
+    }
+
+    @Test
+    fun `a combined footing has no soffit to form either`() {
+        val items = useCase.calculateCombinedFootingBoq(
+            length = 3000.0, width = 2000.0, thickness = 600.0,
+            concreteGrade = 25.0, astBottomX = 1200.0, astBottomY = 1200.0,
+            rebarDia = 16.0, rebarSpacingX = 200.0, rebarSpacingY = 200.0,
+            prices = MaterialPrices()
+        )
+
+        val formwork = items.single { it.itemId == "CFTG_FORM_001" }
+        // 2 * (3.0 + 2.0) * 0.6 = 6.0 m2 of edge, not 6.0 + 6.0.
+        assertEquals(6.0, formwork.quantity, 1e-9)
+        assertTrue(formwork.description.contains("four edges"))
+    }
+
+    @Test
+    fun `a pile cap has no soffit to form either`() {
+        val items = useCase.calculatePileCapBoq(
+            length = 2400.0, width = 2400.0, thickness = 800.0,
+            concreteGrade = 25.0, astBottomX = 1200.0, astBottomY = 1200.0,
+            rebarDia = 16.0, rebarSpacingX = 200.0, rebarSpacingY = 200.0,
+            prices = MaterialPrices()
+        )
+
+        val formwork = items.single { it.itemId == "PCAP_FORM_001" }
+        // 2 * (2.4 + 2.4) * 0.8 = 7.68 m2 of edge, not 7.68 + 5.76.
+        assertEquals(7.68, formwork.quantity, 1e-9)
+        assertTrue(formwork.description.contains("four edges"))
+    }
 }

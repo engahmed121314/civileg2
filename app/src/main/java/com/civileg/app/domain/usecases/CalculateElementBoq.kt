@@ -247,9 +247,12 @@ class CalculateElementBoq @Inject constructor() {
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
         items += steelItem("FTG_REINF_Y_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
 
-        // 5. الشدة الخشبية (الجوانب + السفل = 5 وجوه للقاعدة المكشوفة)
-        val formArea = (2 * (length + width) * thickness + length * width) / 1e6
-        items += formworkItem("FTG_FORM_001", "Footing formwork (5 sides)", formArea, prices.formworkPerM2)
+        // 5. الشدة الخشبية (الجوانب الأربعة): القاعدة مصبوبة على الخرسانة العادية، فلا وجه سفلي لها
+        // The footing is cast on the P.C. layer this same function bills above, so its underside is not formed: the
+        // formwork is the four edges at the thickness. The row billed five sides - the edges plus the whole footprint as
+        // a soffit - which on a 2 x 2 m footing 500 mm thick is 8.0 m2 against the 4.0 m2 of edge that is built.
+        val formArea = 2 * (length + width) * thickness / 1e6
+        items += formworkItem("FTG_FORM_001", "Footing formwork (four edges: the base is cast on the P.C. layer)", formArea, prices.formworkPerM2)
 
         return items
     }
@@ -523,9 +526,10 @@ class CalculateElementBoq @Inject constructor() {
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
         items += steelItem("CFTG_REINF_Y_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
 
-        // 6. الشدة الخشبية (الجوانب + السفل = 5 وجوه)
-        val formArea = (2 * (length + width) * thickness + length * width) / 1e6
-        items += formworkItem("CFTG_FORM_001", "Combined footing formwork (5 sides)", formArea, prices.formworkPerM2)
+        // 6. الشدة الخشبية (الجوانب الأربعة): القاعدة مصبوبة على الخرسانة العادية، فلا وجه سفلي لها
+        // Cast on the P.C. blinding billed above, so there is no underside to form - the four edges at the thickness.
+        val formArea = 2 * (length + width) * thickness / 1e6
+        items += formworkItem("CFTG_FORM_001", "Combined footing formwork (four edges: the base is cast on the P.C. layer)", formArea, prices.formworkPerM2)
 
         return items
     }
@@ -587,9 +591,10 @@ class CalculateElementBoq @Inject constructor() {
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
         items += steelItem("PCAP_REINF_Y_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
 
-        // 6. الشدة الخشبية (الجوانب + السفل = 5 وجوه)
-        val formArea = (2 * (length + width) * thickness + length * width) / 1e6
-        items += formworkItem("PCAP_FORM_001", "Pile cap formwork (5 sides)", formArea, prices.formworkPerM2)
+        // 6. الشدة الخشبية (الجوانب الأربعة): القاعدة مصبوبة على الخرسانة العادية، فلا وجه سفلي لها
+        // Cast on the P.C. blinding billed above, so there is no underside to form - the four edges at the thickness.
+        val formArea = 2 * (length + width) * thickness / 1e6
+        items += formworkItem("PCAP_FORM_001", "Pile cap formwork (four edges: the base is cast on the P.C. layer)", formArea, prices.formworkPerM2)
 
         return items
     }
