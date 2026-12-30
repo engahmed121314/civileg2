@@ -33,6 +33,10 @@ data class PTCodeParams(
     val shearStrengthDivisor: Double,
     val shearConcreteCoeff: Double,
     val minStirrupRatio: Double,
+    /**
+     * أقل متوسط إجهاد ضغط بعد الفقد الكلي على قطاع البلاطة (ن/مم²) — بند 5-3-3-3-2 (مطبوع 5-12).
+     */
+    val minAveragePrestress: Double = 0.86,
     val strengthAtTransferRatio: Double,
     val flexureBlockCoeff: Double = 0.85
 ) {
@@ -900,8 +904,12 @@ class PTDesignEngine(private val params: PTCodeParams) {
 
     fun minimumPrestress(input: PostTensionedInput): Double {
         val props = sectionProperties(input)
-        // حد أدنى متوسط إجهاد ضغط 0.86 MPa على المقطع (ACI 318 للبلاطات)
-        return 0.86 * props.area / 1000.0 // kN
+        // ECP 203-2025 5-3-3-3-2 (printed 5-12): the average of the prestressing forces in each
+        // direction of the slab, at any section normal to one tendon or tendon group and after the
+        // total losses, is not less than 0.90 N/mm2 on the slab section. The clause is the slab
+        // clause; the same floor is reported for every member, which is the conservative side for
+        // the members it does not cover.
+        return params.minAveragePrestress * props.area / 1000.0 // kN
     }
 }
 
@@ -941,6 +949,7 @@ val ECP_PT_PARAMS = PTCodeParams(
     shearStrengthDivisor = 1.5,
     shearConcreteCoeff = 0.24,
     minStirrupRatio = 0.0015,
+    minAveragePrestress = 0.90,
     strengthAtTransferRatio = 0.80,
     flexureBlockCoeff = 0.447 // 0.67 fcu / γc (γc = 1.5)
 )

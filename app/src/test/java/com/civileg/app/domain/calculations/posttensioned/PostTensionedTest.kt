@@ -223,6 +223,14 @@ class PostTensionedTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
+    fun `C-12 minimum average prestress follows the ECP slab value`() {
+        // ECP 203-2025 5-3-3-3-2 (printed p.5-12): 0.90 N/mm2 on the slab section after total losses.
+        // 300 x 800 = 240000 mm2 -> 0.90 x 240000 / 1000 = 216.0 kN (206.4 kN at the old 0.86).
+        val input = beamInput()
+        assertEquals(216.0, ecp.getMinimumPrestress(input), 1e-6)
+    }
+
+    @Test
     fun `flexural capacity is positive and required moment matches statics`() {
         val input = beamInput()
         val ultimate = ecp.checkUltimateStrength(input, ecp.calculateLosses(input))
