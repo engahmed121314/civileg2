@@ -154,6 +154,9 @@ class ACIAdvancedSlab {
         codeNotes.add(getCodeReference(slabType))
         codeNotes.add(ACI_DEFLECTION_SCOPE_NOTE_EN)
         codeNotes.add(ACI_DEFLECTION_SCOPE_NOTE_AR)
+        // The punching check's own working belongs on the page with every other check's notes: the notes card at the
+        // foot of the results prints this list. It was built inside checkPunchingShear and returned to nobody.
+        codeNotes.addAll(punchingCheck?.codeNotes.orEmpty())
 
         return AdvancedSlabResult(
             slabType = slabType,
@@ -766,7 +769,8 @@ class ACIAdvancedSlab {
             criticalPerimeter = bo,
             shearHeadsRequired = !isSafe,
             codeReference = "ACI 318: Section 22.6 (Punching Shear)",
-            warnings = warnings
+            warnings = warnings,
+            codeNotes = codeNotes
         )
     }
 
@@ -843,6 +847,7 @@ class ACIAdvancedSlab {
             utilizationRatio = max(atColumn.utilizationRatio, outsideDrop.utilizationRatio),
             shearHeadsRequired = !safe,
             codeReference = "ACI 318: Section 22.6 (Punching, column and drop-edge sections)",
+            codeNotes = atColumn.codeNotes + outsideDrop.codeNotes.map { "Outside the drop: $it" },
             warnings = atColumn.warnings + outsideDrop.warnings.map { "Outside the drop: $it" } + notes
         )
     }
