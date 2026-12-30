@@ -109,7 +109,6 @@ fun SettingsScreen(
             ) {
                 SettingsRadioRow(
                     label = stringResource(R.string.language_arabic),
-                    subtitle = "Arabic",
                     selected = LocaleHelper.getLocale(context) == "ar",
                     onClick = {
                         viewModel.setReportLanguage("ar")
@@ -119,7 +118,6 @@ fun SettingsScreen(
                 )
                 SettingsRadioRow(
                     label = stringResource(R.string.language_english),
-                    subtitle = "English",
                     selected = LocaleHelper.getLocale(context) == "en",
                     onClick = {
                         viewModel.setReportLanguage("en")
