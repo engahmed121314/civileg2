@@ -2512,6 +2512,15 @@ class PageArtifactTest {
          */
         val changeMustMoveText: List<String> = emptyList(),
         /**
+         * Rows the page must GAIN when the input changes, named by string resource.
+         *
+         * A check that only runs above a threshold has no row before and one after - the pile cap's punching and beam
+         * shear are exactly that, printed only above 3D spacing. The moved / unchanged / absent vocabulary reads that
+         * as "absent" and fails, which reddens a page for doing the right thing; naming the row here makes "absent
+         * before, present after" the pass and every other state a failure that says which one it was.
+         */
+        val changeMustAppear: List<Int> = emptyList(),
+        /**
          * Why this page names no row that must move, or null when it names one.
          *
          * A page with neither a named row nor a reason would pass the pair on any line changing at all, which is the
@@ -3343,15 +3352,19 @@ class PageArtifactTest {
             //   cap bars      52 T14 @ 101      -> 61 T18 @ 111
             //   efficiency    0.7000            -> 0.8500
             //   group cap     1979.203 kN       -> 2403.318 kN
-            // Two more things move and this pair cannot say so yet: the punching and beam-shear rows APPEAR, because
-            // the cap is only checked at spacings above 3D, and the two strut-and-tie notes disappear with them. The
-            // pair's vocabulary is moved / unchanged / absent, so an appearing row reads as absent and fails; naming
-            // one would redden the page for doing the right thing. That is its own row of work.
             changeMustMove = listOf(
                 com.civileg.app.R.string.pile_cap_size,
                 com.civileg.app.R.string.pile_flexural,
                 com.civileg.app.R.string.rebar_excess_mod,
                 com.civileg.app.R.string.pile_group_cap
+            ),
+            // And two rows the page must GAIN: the cap is only shear-checked above 3D spacing, so at 3.0D these rows
+            // are not on the page and at 4.5D they are. That is the state changeMustMove cannot express, and
+            // changeMustAppear is what it is for. The two strut-and-tie notes disappear at the same threshold; a note
+            // is not a row, so they are left to 06-input-change.txt, where the lines the page lost are written.
+            changeMustAppear = listOf(
+                com.civileg.app.R.string.pile_punching_shear,
+                com.civileg.app.R.string.pile_beam_shear
             ),
             drawingAnchorRes = "pile_detail_drawing",
             // This fixture enters no allowable settlement and no soil modulus, so the settlement check cannot run
@@ -3962,7 +3975,27 @@ class PageArtifactTest {
                         (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
                 }
             }
-            if (namedRows.isEmpty() && s.changeRowsNoneWhy == null) {
+            // The rows the page owes only after the change. Read the same way, with the pass being the one state the
+            // moved list above cannot express.
+            val appearRows = s.changeMustAppear.mapNotNull { runCatching { rule.activity.getString(it) }.getOrNull() }
+            for (label in appearRows) {
+                rowsNamed++
+                val was = valueUnder(beforeDump, label)
+                val now = valueUnder(after, label)
+                val state = when {
+                    was == null && now != null -> "appeared"
+                    was == null -> "still absent"
+                    else -> "was already on the page"
+                }
+                rowLines.add(label + ": " + state + " (before=" + (was ?: "<row not on the page>") +
+                    ", after=" + (now ?: "<row not on the page>") + ")")
+                if (state != "appeared") {
+                    k.failures += "INPUT CHANGE: the row '" + label + "' " + state + " when " + field +
+                        " went " + s.changeFrom + " -> " + s.changeTo + " (before=" +
+                        (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
+                }
+            }
+            if (namedRows == 0 && s.changeRowsNoneWhy == null) {
                 k.failures += "INPUT CHANGE: " + id + " names no row that must move and gives no reason, so its " +
                     "pair would pass on any line changing at all: name the rows in changeMustMove, or say in " +
                     "changeRowsNoneWhy why this page has none"
