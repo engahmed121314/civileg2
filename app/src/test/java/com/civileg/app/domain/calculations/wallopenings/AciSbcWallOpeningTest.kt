@@ -57,6 +57,36 @@ class AciSbcWallOpeningTest {
         )
     )
 
+    /**
+     * A lintel too shallow for its own cover, stirrup and bar is refused, and it prints the depth that could not be
+     * formed rather than a zero that reads like one. h = 4000 - 1600 - 2360 = 40 mm, cover 25, smallest stirrup 8,
+     * half the smallest bar 6: d = 40 - 25 - 8 - 6 = 1 mm... which is still positive, so the case that refuses is the
+     * one below with the opening 4 mm taller: h = 36, d = -3.
+     */
+    @Test
+    fun aSectionTooShallowForItsCoverIsRefusedAndPrintsTheDepthItCouldNotForm() {
+        val r = ACIWallOpening().design(inputs(openingHeightMm = 2364.0))
+        val l = r.lintel!!
+        assertEquals(WallOpeningDesign.Status.FAIL, r.status)
+        assertEquals("NO_SECTION", l.mode)
+        // h = 4000 - 1600 - 2364 = 36; d = 36 - 25 - 8 - 12/2 = -3. The negative is the number that could not be
+        // formed, and it is what the sheet prints: a clamped 0.00 would read as a depth beside a design never made.
+        assertEquals(36.0, l.depthMm, 1e-9)
+        assertEquals(-3.0, l.effectiveDepthMm, 1e-9)
+        // One reason, naming the inputs it used, in both languages.
+        val ar = r.warnings.first { it.contains("الغطاء") }
+        val en = r.warningsEn!![r.warnings.indexOf(ar)]
+        for (s in listOf(en)) {
+            assertTrue("the reason names the depth: $s", s.contains("h = 36"))
+            assertTrue("the reason names the cover: $s", s.contains("cover 25"))
+            assertTrue("the reason names the stirrup: $s", s.contains("smallest stirrup"))
+            assertTrue("the reason names the bar: $s", s.contains("smallest bar"))
+            assertTrue("the reason carries the depth it could not form: $s", s.contains("= -3 mm"))
+            assertTrue("the reason says what to do: $s", s.contains("Raise the opening"))
+        }
+        assertTrue("the Arabic reason carries the depth too: $ar", ar.contains("-3"))
+    }
+
     // 1. ACI beam lane: full PASS with the hand-calc values above (ACI 318M).
     @Test
     fun aci_beam_passesWithHandCalcNumbers() {
