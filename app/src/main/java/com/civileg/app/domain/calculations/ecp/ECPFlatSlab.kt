@@ -265,11 +265,24 @@ class ECPFlatSlab : FlatSlabDesign {
 
         // ── 5. Effective depths (phi12 assumed, as before) ────────────
         val dSlab = input.slabThickness - input.clearCover - ASSUMED_BAR_DIA / 2.0
-        val dropOk = input.dropThickness > 0 && input.dropSizeX >= input.lx / 3.0 && input.dropSizeY >= input.ly / 3.0 &&
-            input.dropThickness >= input.slabThickness / 4.0 &&
+        // 6-2-5-2-d, : the drop extends from the column centre lines not less than one-sixth of the LARGER
+        // of the two bays in that direction, capped at one quarter of the smaller span. The minimum is measured against
+        // the larger adjacent bay and the cap against the smaller span, so the two are deliberately different spans
+        // here and must not be collapsed into one. This page holds one span per direction and has no input for the
+        // adjacent bay, so it cannot evaluate the print's "larger of the two" for an unequal pair: it keeps the entered
+        // span for the arithmetic and does not claim the drop meets the clause, saying why.
+        val dropProjectionOk = input.dropThickness >= input.slabThickness / 4.0
+        val dropExtentOk = input.dropSizeX >= input.lx / 3.0 && input.dropSizeY >= input.ly / 3.0 &&
             input.dropSizeX <= lMin / 2.0 + 1e-6 && input.dropSizeY <= lMin / 2.0 + 1e-6
-        if (input.dropThickness > 0 && !dropOk) {
-            warn(warnList, "لوحة السقوط لا تحقق \u200e6-2-5-2-d\u200e: السماكة أسفل البلاطة >= t/4، والامتداد >= L/6 على كل جانب و<= L/4 من البحر الأصغر (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d: thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span (or extent not given). Drop is ignored for flexure.")
+        val dropOk = input.dropThickness > 0 && dropProjectionOk && dropExtentOk
+        if (input.dropThickness > 0 && !dropProjectionOk) {
+            warnFmt(warnList, "بروز السقوط أسفل البلاطة %.0f مم أقل من t/4 = %.0f مم المطلوبة في \u200e6-2-5-2-d\u200e، فلا يمكن احتساب السقوط في تخفيض السماكة أو تخفيض تسليح العزوم السالبة، وتُفحص البلاطة بدونه. يُهمَل السقوط في الانحناء.", "The drop projects %.0f mm below the slab, less than the t/4 = %.0f mm of \u200e6-2-5-2-d\u200e, so it cannot be counted towards the thickness or negative-steel reduction and the slab is checked without it. Drop is ignored for flexure.", input.dropThickness, input.slabThickness / 4.0)
+        }
+        if (input.dropThickness > 0 && !dropExtentOk) {
+            warn(warnList, "امتداد السقوط لا يحقق \u200e6-2-5-2-d\u200e: الامتداد >= L/6 من محور العمود في كل اتجاه و<= L/4 من البحر الأصغر، فلا يمكن احتساب السقوط في تخفيض السماكة أو تخفيض تسليح العزوم السالبة، وتُفحص البلاطة بدونه. يُهمَل السقوط في الانحناء.", "The drop's extent does not meet \u200e6-2-5-2-d\u200e: extent >= L/6 from the column centre line each way and <= L/4 of the smaller span, so it cannot be counted towards the thickness or negative-steel reduction and the slab is checked without it. Drop is ignored for flexure.")
+        }
+        if (dropOk) {
+            codeNotes.add(fsT("\u200e6-2-5-2-d\u200e يقيس الامتداد من محور العمود بسدس البحر الأكبر من الباكيتين في نفس الاتجاه، والصفحة تحمل بحراً واحداً لكل اتجاه ولا تُدخل البحر المجاور، فالسقوط محسوب على البحر المُدخل ولا يُدَّعى أنه يحقق البند على باكيتين غير متساويتين", "6-2-5-2-d measures the extent from the column centre line at one-sixth of the LARGER of the two bays in that direction; this page holds one span per direction and no adjacent bay, so the drop is sized on the entered span and is not claimed to meet the clause where the two bays are unequal"))
         }
         val dNeg = if (dropOk) dSlab + input.dropThickness else dSlab
         val dPos = dSlab
