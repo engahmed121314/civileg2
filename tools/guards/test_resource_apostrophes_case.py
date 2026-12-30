@@ -7,35 +7,29 @@ check CI depends on is proven through main() rather than around it.
 
 Run: python3 tools/guards/test_resource_apostrophes_case.py
 """
-import contextlib
-import importlib.util
-import io
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("resource_apostrophes.py"))
-g = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(g)
+GUARD = Path(__file__).with_name("resource_apostrophes.py")
 
 
 def run(files):
-    """Run main() over a temporary resource tree made of {relative path: text}."""
-    old_root = g.ROOT
-    out = io.StringIO()
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            for rel, text in files.items():
-                path = root / rel
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8")
-            g.ROOT = root
-            with contextlib.redirect_stdout(out):
-                code = g.main([])
-    finally:
-        g.ROOT = old_root
-    return code, out.getvalue()
+    """Run the guard as a program over a temporary resource tree made of {relative path: text}.
+
+    Dec 30: it used to import the guard and patch ROOT on the module, which proves the scan and never the program
+    CI starts - its --root handling, its exit codes, and the stderr it writes when a tree holds no values file.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for rel, text in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        proc = subprocess.run([sys.executable, str(GUARD), "--root", str(root)],
+                              capture_output=True, text=True, timeout=120)
+        return proc.returncode, proc.stdout + proc.stderr
 
 
 RES = "app/src/main/res"
@@ -127,14 +121,10 @@ def check_reads_every_values_file():
     if code != 0:
         failures.append(f"a tree with no violation should pass; exit {code}: {out.strip()[:160]}")
 
-    old_root = g.ROOT
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            g.ROOT = Path(tmp)
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                code = g.main([])
-    finally:
-        g.ROOT = old_root
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run([sys.executable, str(GUARD), "--root", tmp],
+                              capture_output=True, text=True, timeout=120)
+        code = proc.returncode
     if code != 2:
         failures.append(f"a tree with no values files should exit 2, not {code}")
     return failures

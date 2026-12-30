@@ -84,6 +84,15 @@ def collect():
 
 
 def main(argv):
+    global ROOT
+    argv = list(argv)
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("resource_apostrophes: --root takes the path of the repository to read", file=sys.stderr)
+            return 2
+        ROOT = Path(argv[i + 1]).resolve()
+        del argv[i:i + 2]
     files = values_files()
     if not files:
         print(f"resource_apostrophes: no values files under {res_dir()}", file=sys.stderr)
