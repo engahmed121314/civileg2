@@ -23,3 +23,11 @@ tools/harness/resource_xml_check.py --self-test
 tools/harness/resource_xml_check.py .
 tools/guards/test_close_carrier_case.py
 tools/guards/check_reason_pieces.py
+
+# The page-citation guard ran as its own step in .github/workflows/guards.yml and was not listed here, so on
+# 28 Dec run_gates reported 12 gates and no failures while the guard itself exited 1 on master: ECPBeam.kt had
+# gained a page citation in #2480 and the manifest's answer was green. A guard in one place and not the other
+# is a guard that goes red for days without anyone noticing, so it is a gate now, with its own case test.
+tools/guards/no_page_citations.py
+tools/guards/test_no_page_citations_case.py
+tools/guards/test_gates_manifest_case.py
