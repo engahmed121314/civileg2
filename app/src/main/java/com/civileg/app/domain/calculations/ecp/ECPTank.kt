@@ -265,7 +265,7 @@ class ECPTank : TankDesign {
             sheetRefs += "HOOP MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 1, EACH FACE, EACH DIRECTION; THE EQUAL SPLIT BETWEEN THE TWO FACES IS AN APP DECISION."
             // The percentage is not derivable from the rows without arithmetic, so the line states it and the limits the
             // bars were chosen under.
-            sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm)"
+            sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm). THE BOOK'S CLAUSE IS FOR A WALL IN COMPRESSION, WHERE THE HORIZONTAL STEEL TIES THE VERTICAL; APPLIED HERE AS A FLOOR TO A WATER-RETAINING WALL IN BENDING - AN APP DECISION."
             sheetRefs += "HOOP AND BASE SHEAR: ECP 203 EQ 4-29."
             sheetRefs += if (betaCrTabulated(fy))
                 "HOOP CRACK CONTROL: ECP 203 TABLE 4-15 SERVICE STEEL STRESS LIMIT."
@@ -817,8 +817,14 @@ barNotes = barNotes,
     )
 
     /**
-     * ECP 203 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30% of the gross section at fy = 240
-     * and 0.25% at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
+     * ECP 203 clause 6-5-2-2-2: the TOTAL horizontal steel of a wall is not less than 0.30% of the gross section at
+     * fy = 240 and 0.25% at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
+     *
+     * Two things about the citation. The number is 6-5-2-2-2 and not 6-5-2-2: the book prints this rule under "التسليح
+     * الأفقي" inside the simplified wall method, and the sheet cited the parent clause, which is the method and not the
+     * minimum. And the clause is written for a wall in compression, where the horizontal steel contains the vertical; a
+     * tank wall is a member in bending under water pressure, so applying this floor to it is an app decision, and the
+     * sheet says so beside the number.
      */
     internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025
 

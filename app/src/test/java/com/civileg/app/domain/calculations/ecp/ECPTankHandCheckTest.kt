@@ -21,7 +21,7 @@ import org.junit.Test
  *       Table 6-14 tension face 0.18%, half of the Table 6-14 0.40% two-face total = 0.20%) = 0.20% -> 600 governs
  *     n = 6 -> spacing 160 -> provided 706.9
  *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120 (cap min(15x12, 200) = 180);
- *       both faces 0.436% of b·t against the clause 6-5-2-2 total floor of 0.25%
+ *       both faces 0.436% of b·t against the clause 6-5-2-2-2 total floor of 0.25%
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*259/1000 = 185.3
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
@@ -114,7 +114,7 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun wallHorizontalClause6522() {
-        // Total of the two faces: 2 x 654.5 / (1000 x 300) = 0.436% against the clause 6-5-2-2 floor of 0.25%.
+        // Total of the two faces: 2 x 654.5 / (1000 x 300) = 0.436% against the clause 6-5-2-2-2 floor of 0.25%.
         val both = check(r, "Wall Horizontal Steel, Both Faces")
         assertEquals(0.25, both.limit, 1e-9)
         assertEquals(0.4363, both.value, 5e-4)
@@ -129,7 +129,7 @@ class ECPTankHandCheckTest {
     @Test fun circularHoopCarriesClause6522() {
         val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
         val hoop = c.safetyChecks.first { it.name == "Wall Hoop Steel, Two Layers" }
-        assertEquals(0.25, hoop.limit, 1e-9)                 // fy 400 is the fy >= 350 column of clause 6-5-2-2
+        assertEquals(0.25, hoop.limit, 1e-9)                 // fy 400 is the fy >= 350 column of clause 6-5-2-2-2
         assertEquals(0.4488, hoop.value, 1e-3)               // 2 x 785.4 / (1000 x 350)
         assertTrue(hoop.isSafe)
         val dia = c.safetyChecks.first { it.name == "Wall Hoop Bar Diameter" }
@@ -152,7 +152,8 @@ class ECPTankHandCheckTest {
         val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
         val line = c.codeRefs.firstOrNull { it.contains("WALL HOOP BARS") }
             ?: throw AssertionError("no hoop bar line on the sheet: ${c.codeRefs}")
-        assertTrue(line, line.contains("ECP 203 CLAUSE 6-5-2-2"))
+        assertTrue(line, line.contains("ECP 203 CLAUSE 6-5-2-2-2"))
+        assertTrue("and says the clause is a compressed wall, not a tank wall", line.contains("WALL IN COMPRESSION"))
         assertTrue(line, line.contains("BOTH LAYERS 0.449%"))
     }
 
@@ -215,7 +216,7 @@ class ECPTankHandCheckTest {
         // An absence proved by iterating a list is true of an empty list as well, so an engine that emitted no
         // check rows at all would satisfy this test perfectly. The ground case emits seven checks
         // (ECPTank.calculateTank on RECTANGULAR_GROUND: cantilever scope, crack-control grade, base model, wall
-        // shear, service steel stress, wall reinforcement ratio, and the wall horizontal steel row that clause 6-5-2-2
+        // shear, service steel stress, wall reinforcement ratio, and the wall horizontal steel row that clause 6-5-2-2-2
         // added - the total of the two faces against its 0.25% or 0.30% floor - and the four that clause 6-5-2-2-1's
         // vertical limits added: the total vertical steel against 0.50% of Ac,req, against 4% of b.t, the vertical bar
         // diameter against 10 mm, and the vertical spacing against 250 mm), plus the horizontal spacing ceiling beside
