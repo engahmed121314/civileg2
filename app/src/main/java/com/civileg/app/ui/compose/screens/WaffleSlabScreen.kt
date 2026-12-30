@@ -63,6 +63,11 @@ fun WaffleSlabScreen(
     // No position is preselected. The head check takes the transferred moment to the critical section the
     // column's position gives, so the page asks rather than assuming an interior column.
     var columnPosition by remember { mutableStateOf<com.civileg.app.domain.calculations.ColumnPosition?>(null) }
+    // The two inputs an edge or corner head check needs, both with no default: the free-edge distance that 4-2-2-4
+    // truncates the perimeter by, and the column's design load, which 6-2-5-7 takes as given. Blank means not entered,
+    // and the engine refuses the case by name rather than checking a number the page invented.
+    var freeEdgeDistance by remember { mutableStateOf("") }
+    var columnReaction by remember { mutableStateOf("") }
     var designCode by remember { mutableStateOf(defaultDesignCode().name) }
     var lx by remember { mutableStateOf("6000") }
     var ly by remember { mutableStateOf("7500") }
@@ -83,7 +88,7 @@ fun WaffleSlabScreen(
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
 
-    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth) {
+    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth, columnPosition, freeEdgeDistance, columnReaction) {
         viewModel.clearResult()
     }
 
@@ -179,6 +184,35 @@ fun WaffleSlabScreen(
                                         com.civileg.app.domain.calculations.ColumnPosition.CORNER -> stringResource(R.string.column_position_corner)
                                     })
                                 }
+                            }
+                            // Only an edge or corner column has a free edge and needs a reaction the app cannot derive.
+                            // The two fields appear for those positions and for no other, and neither carries a default.
+                            if (columnPosition == com.civileg.app.domain.calculations.ColumnPosition.EDGE ||
+                                columnPosition == com.civileg.app.domain.calculations.ColumnPosition.CORNER
+                            ) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = freeEdgeDistance,
+                                        onValueChange = { freeEdgeDistance = it },
+                                        label = { AppText(stringResource(R.string.wfs_free_edge_distance), fontSize = 12.sp) },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.weight(1f).testTag("waffle_free_edge_distance"),
+                                        shape = PremiumDesignSystem.InputShape, singleLine = true
+                                    )
+                                    OutlinedTextField(
+                                        value = columnReaction,
+                                        onValueChange = { columnReaction = it },
+                                        label = { AppText(stringResource(R.string.wfs_column_reaction), fontSize = 12.sp) },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.weight(1f).testTag("waffle_column_reaction"),
+                                        shape = PremiumDesignSystem.InputShape, singleLine = true
+                                    )
+                                }
+                                AppText(stringResource(R.string.wfs_edge_inputs_note))
                             }
                         }
                     }
@@ -309,7 +343,8 @@ fun WaffleSlabScreen(
                                 clearCover = clearCover.toDoubleOrNull() ?: Double.NaN,
                                 designCode = designCode,
                                 supportCase = supportCase,
-                                columnPlacement = columnPosition?.let { com.civileg.app.domain.calculations.ColumnPlacement(it) },
+                                columnPlacement = WafflePageInputs.placement(columnPosition, freeEdgeDistance),
+                                columnReactionKn = WafflePageInputs.columnReactionKn(columnReaction),
                                 spanBasis = spanBasis,
                                 supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
                             )

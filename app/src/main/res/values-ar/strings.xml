@@ -2810,6 +2810,9 @@
     <string name="column_slenderness_alpha_note">α من معادلة ‎6-35‎: 1 للطرف المثبت، 10 للمفصلي. والطول الفعال من معادلة ‎6-33‎ للعمود الممنوع جانبيًا، ومن معادلة ‎6-34‎ للعمود غير الممنوع.</string>
     <string name="column_cover_title">الغطاء الخرساني</string>
     <string name="wfs_column_position">موضع العمود</string>
+    <string name="wfs_free_edge_distance">البعد إلى الحافة الحرة، مم</string>
+    <string name="wfs_column_reaction">الحمل التصميمي للعمود، ك.ن</string>
+    <string name="wfs_edge_inputs_note">كلاهما مطلوب للعمود الطرفي أو الركني: البعد يحده القطاع الحرج وعرض الشريحة b0، والحمل يأخذه البند 6-2-5-7 معطىً فلا يشتقه التطبيق.</string>
     <string name="column_position_title">الحد الأقصى لحديد التسليح الطولي حسب موضع العمود (ECP ‎203‎ ‎6-4-7‎ ب)</string>
     <string name="column_position_sub">موضع العمود يحدد حد التسليح: ٤٪ من مساحة المقطع للعمود الداخلي، و٥٪ لعمود الحافة، و٦٪ لعمود الركن.</string>
     <string name="column_position_interior">داخلي</string>

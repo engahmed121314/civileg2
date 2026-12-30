@@ -69,6 +69,12 @@ class WaffleSlabViewModel @Inject constructor(
         supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED,
         /** Where the column sits. No default: the page asks, and the engine refuses a column case without it. */
         columnPlacement: com.civileg.app.domain.calculations.ColumnPlacement? = null,
+        /**
+         * The design load the column delivers to the head, kN. No default, for the reason [WaffleSlabDesign.WaffleSlabInput]
+         * gives: 6-2-5-7 takes the reaction as given and a tributary area is a modelling decision, so a number the app
+         * invented for it would reach a punching check the engineer never entered.
+         */
+        columnReactionKn: Double? = null,
         spanBasis: WaffleSlabDesign.SpanBasis = WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE,
         supportWidthMm: Double = 0.0
     ) {
@@ -109,7 +115,8 @@ class WaffleSlabViewModel @Inject constructor(
                     supportWidthMm = supportWidthMm,
                     designCode = code,
                     supportCase = supportCase,
-                    columnPlacement = columnPlacement
+                    columnPlacement = columnPlacement,
+                    columnReactionKn = columnReactionKn
                 )
                 lastInput = input
 
