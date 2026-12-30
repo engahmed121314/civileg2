@@ -118,7 +118,7 @@ class SteelConnectionDesign {
         /** ECP 205 8.5.2: phi_v = 0.6, stated beside Eq 8.2 and 8.3. */
         private const val PHI_SHEAR_BOLT_ECP = 0.6
 
-        /** ECP 205 8.5.3 (printed page 8-9): phi_br = 0.70, stated with Eq 8.4. */
+        /** ECP 205 8.5.3: phi_br = 0.70, stated with Eq 8.4. */
         private const val PHI_BEARING_ECP = 0.70
 
         /** One tonne-force per cm2 in MPa: ECP 205 Table 8.1 prints Fub in t/cm2. */
