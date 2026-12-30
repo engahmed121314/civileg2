@@ -39,10 +39,11 @@ class EcpAdvancedColumnMomentCapacityKTest {
      * 4000 mm braced, lambda 13.33 about the smaller side, inside the braced 15; Eq 6-34 gives He = 4 H0 = 16000 mm
      * unbraced, lambda 53.33, over the unbraced 10 and slender.
      *
-     * That is why the call sites are split rather than all alike. The two cases about the K limit itself run braced: on
-     * the unbraced He this section needs 6000 mm2 of steel - the 4 per cent of Ag ceiling - at every moment from 40 to
-     * 200 kN.m, so it is not a designed section and there is no K of its own to read. The case that runs both ways,
-     * `theBracingConditionMovesHeAndTheDesign`, states what moves and what does not.
+     * That is why every call site here runs BRACED, and it is a number rather than a preference: on the unbraced He of
+     * 16000 mm this section needs 6000 mm2 of steel - the 4 per cent of Ag ceiling - at every moment from 40 to
+     * 200 kN.m, so it is not a designed section and there is no K of its own to read. Braced, He is 4000 mm, the column
+     * is short at 13.33, and K is the section's own again. The case that runs both ways,
+     * `theBracingConditionMovesHeAndTheDesign`, states what the condition moves and what it does not.
      */
     private fun design(pu: Double, mx: Double, braced: Boolean) = engine.designAdvancedColumn(
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
@@ -75,8 +76,11 @@ class EcpAdvancedColumnMomentCapacityKTest {
     }
 
     @Test
-    fun `the limit is Rmax over gamma_c, so a section just over the singly reinforced line is over it`() {
-        val r = design(pu = 1200.0, mx = 230.0, braced = false)
+    fun `the limit is Rmax over gamma_c, so a section inside the band the old threshold let through is over the line`() {
+        // K here is 0.1741: above the clause's 0.124 and below the 0.186 the page used to compare against, which is the
+        // band where the old form kept the flat 0.8 d capacity. Running this case unbraced would put it on the 4 per cent
+        // ceiling at K 0.4958 and prove nothing about that band, so it runs braced at He 4000 mm.
+        val r = design(pu = 1200.0, mx = 230.0, braced = true)
         val asProvided = r.reinforcementResult.astProvided
         val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
         val kLimit = ECP2025Flexure.kLimit(fy)
@@ -92,14 +96,15 @@ class EcpAdvancedColumnMomentCapacityKTest {
 
     @Test
     fun `a heavily reinforced section no longer takes the most favourable lever arm`() {
-        val r = design(pu = 1500.0, mx = 300.0, braced = false)
+        val r = design(pu = 1500.0, mx = 300.0, braced = true)
         val asProvided = r.reinforcementResult.astProvided
         val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
         assertEquals(eq41Capacity(asProvided), r.momentCapacityX, 1e-6)
-        // The old form printed the capacity at z = 0.704 d whatever the steel was; the K here is 0.354, where the
-        // lever arm is 0.500 d. The gap is the size of the defect on this section, so it is asserted rather than noted.
+        // The old form printed the capacity at z = 0.704 d whatever the steel was; the K here is 0.2720, where the
+        // section's own lever arm is 0.619 d. The gap is the size of the defect on this section, so it is asserted
+        // rather than noted - braced at He 4000 mm, which is the only condition where this section is designed at all.
         assertTrue(
-            "at K 0.354 the old constant overstated the capacity by more than a tenth",
+            "at K 0.2720 the old constant overstated the capacity by more than a tenth",
             oldCapacity(asProvided) > r.momentCapacityX * 1.10
         )
     }
