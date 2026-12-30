@@ -44,6 +44,20 @@ object MemberTypeClassifier {
         code: DesignCode
     ): List<MemberTypeCheck> = members.map { classify(it, nodes, members, envelopes.firstOrNull { e -> e.memberId == it.id }, code) }
 
+    /**
+     * The deep-beam limit, in one place for the whole app.
+     *
+     * It is 4.0 for every code, and that is the point rather than a coincidence: ECP 203 6-3-2-1 (أ) Eq 6-28 is L/d not
+     * more than 4.0 on the effective depth, and ACI 318 9.9.1.1 (a) is clear span not more than 4h on the overall depth.
+     * Same number, different ratio, one limit.
+     *
+     * The continuity branches this app used to carry (2.0 continuous, 2.5 simple) are in neither clause: 1.25 and 2.5
+     * are ECP 6-3-2-2's SIMPLIFIED-DESIGN limits, which say when the simplified route may be used, not when a member is
+     * deep, and ACI 318 9.9.1.1 has no continuity branch at all. A page that classifies a deep beam reads this and does
+     * not restate the number.
+     */
+    const val DEEP_BEAM_LIMIT = 4.0
+
     fun classify(
         m: FrameMember,
         nodes: List<FrameNode>,
@@ -89,7 +103,7 @@ object MemberTypeClassifier {
             val h = s.depth
             if (h <= 0.0 || len <= 0.0) return no(MemberTypeReason.NoGeometry)
             val lnh = len / h
-            val deepAci = lnh <= 4.0 + 1e-9
+            val deepAci = lnh <= DEEP_BEAM_LIMIT + 1e-9
             return MemberTypeCheck(
                 memberId = m.id, declared = m.memberType, assessed = true,
                 kind = if (deepAci) MemberKind.DeepBeam else MemberKind.Beam,
@@ -104,7 +118,7 @@ object MemberTypeClassifier {
         val dEff = s.effectiveDepth
         if (dEff <= 0.0 || len <= 0.0) return no(MemberTypeReason.NoGeometry)
         val ld = len / dEff
-        val deep = ld <= 4.0 + 1e-9
+        val deep = ld <= DEEP_BEAM_LIMIT + 1e-9
         fun continuousAt(nodeId: Int, released: Boolean): Boolean {
             if (released) return false
             val n = nodes.firstOrNull { it.id == nodeId } ?: return false

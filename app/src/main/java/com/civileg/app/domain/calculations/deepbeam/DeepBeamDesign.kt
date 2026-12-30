@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.deepbeam
 
+import com.civileg.app.domain.calculations.MemberTypeClassifier
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.sin
@@ -96,11 +97,17 @@ data class DeepBeamResult(
 class DeepBeamDesign {
 
     companion object {
-        /** نسبة البحر/العمق الحدية لتصنيف الكمرة العميقة. */
-        fun spanToDepthLimit(code: DeepBeamCode, isContinuous: Boolean): Double = when (code) {
-            DeepBeamCode.ECP -> if (isContinuous) 2.0 else 2.5
-            DeepBeamCode.ACI, DeepBeamCode.SBC -> if (isContinuous) 2.5 else 4.0
-        }
+        /**
+         * The deep-beam limit. It reads [MemberTypeClassifier.DEEP_BEAM_LIMIT] rather than restating a number, so the page
+         * and the frame classifier cannot drift apart on when a beam is deep.
+         *
+         * The 2.0 and 2.5 this function used to return for a continuous and a simple span are not classification limits in
+         * either code: they are ECP 203 6-3-2-2's simplified-design limits, and ACI 318 9.9.1.1 has no continuity branch at
+         * all. [isContinuous] is kept in the signature because every caller passes it and the page still asks the question,
+         * but it no longer changes the answer.
+         */
+        fun spanToDepthLimit(@Suppress("UNUSED_PARAMETER") code: DeepBeamCode, @Suppress("UNUSED_PARAMETER") isContinuous: Boolean): Double =
+            MemberTypeClassifier.DEEP_BEAM_LIMIT
 
         /** فحص سريع لتصنيف الكمرة. */
         fun isDeepBeam(
