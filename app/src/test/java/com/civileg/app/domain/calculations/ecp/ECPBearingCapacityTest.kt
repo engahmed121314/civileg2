@@ -57,7 +57,11 @@ class ECPBearingCapacityTest {
 
     @Test
     fun `the AISC route is unchanged when the card is not the ECP one`() {
-        assertEquals(144.0, designer.calculateBearingCapacity(
+        // J3-10 takes the lesser of three, and this hand case had only two of them: at the edge 0.75 x 1.2 x 49 x 10 x 400
+        // = 176.4 kN, at the bolt line 0.75 x 2.4 x 20 x 10 x 400 = 144.0 kN, and Lc between the bolts - the spacing less
+        // the hole, 60 - 22 = 38 - 0.75 x 1.2 x 38 x 10 x 400 = 136.8 kN, which is the one that controls. 136.8 is what
+        // this function returned before the ECP branch was added, which is what "unchanged" is being pinned to here.
+        assertEquals(136.8, designer.calculateBearingCapacity(
             boltDiameter = 20.0, plateThickness = 10.0, fuPlate = 400.0,
             edgeDistance = 60.0, spacing = 60.0
         ), 1e-6)
