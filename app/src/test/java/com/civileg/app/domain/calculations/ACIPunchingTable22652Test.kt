@@ -50,8 +50,11 @@ class ACIPunchingTable22652Test {
     ): Double {
         val notes = mutableListOf<String>()
         val warnings = mutableListOf<String>()
+        // The slab's bar is entered, Dia 16, so d is slabDepth - cover - 8 mm as the hand arithmetic below computes it.
+        // Blank, the check assumes a Dia 20 on every code now, and these cases would each be 2 mm shallower.
         return aci.checkPunchingShear(
-            ColumnType.Rectangular(width, depth), 500.0, 30.0, slabDepth, 20.0, false, placement, warnings, notes
+            ColumnType.Rectangular(width, depth), 500.0, 30.0, slabDepth, 20.0, false, placement, warnings, notes,
+            slabBarDiameterMm = 16.0
         ).capacity
     }
 

@@ -227,6 +227,7 @@ private class AdvancedFormState {
     // ACI's punching check needs the slab's effective depth, and this page had no field for it, so every column on the
     // ACI door was checked against the engine's 200 mm whatever slab it actually sits in. Blank means 200 mm.
     var colSlabDepth by mutableStateOf("")
+    var colSlabBarDia by mutableStateOf("")
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -407,7 +408,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 private fun AdvancedFormState.columnSignature() = inputSignature(
     colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBracing, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colBetaDns, colSlabDepth, colExposure,
-    colExposureClass, colDurabilityRow
+    colExposureClass, colDurabilityRow, colSlabBarDia
 )
 
 private fun AdvancedFormState.slabSignature(): String {
@@ -460,7 +461,7 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
             // 7 beta_dns, 8 slab depth, 9 exposure. The order is the order of this list and the restore below reads the
             // same three positions: a field appended ahead of another restores three values into each other's slots,
             // which compiles, saves, and comes back wrong.
-            f.colBetaDns, f.colSlabDepth, f.colExposure.name
+            f.colBetaDns, f.colSlabDepth, f.colExposure.name, f.colSlabBarDia
         )
     },
     restore = { v ->
@@ -474,6 +475,8 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
             slDeflectionOn = v.getOrNull(6) == "1"
             colBetaDns = v.getOrNull(7) ?: ""
             colSlabDepth = v.getOrNull(8) ?: ""
+            // Appended, never inserted: the comment above the save list says why.
+            colSlabBarDia = v.getOrNull(10) ?: ""
             colExposure = v.getOrNull(9)?.takeIf { it.isNotEmpty() }
                 ?.let { runCatching { SurfaceExposure.valueOf(it) }.getOrNull() } ?: SurfaceExposure.INTERIOR
         }
@@ -623,7 +626,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
                     braced = requireBracing(form.colBracing),
-                    slabDepthMm = form.colSlabDepth.numOrNull()
+                    slabDepthMm = form.colSlabDepth.numOrNull(),
+                    slabBarDiameterMm = form.colSlabBarDia.numOrNull()
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -631,14 +635,16 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     isSeismicZone = form.colSeismicZone,
                     betaDns = form.colBetaDns.numOrNull() ?: 1.0,
                     exposure = form.colExposure,
-                    slabDepthMm = form.colSlabDepth.numOrNull()
+                    slabDepthMm = form.colSlabDepth.numOrNull(),
+                    slabBarDiameterMm = form.colSlabBarDia.numOrNull()
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
                     isSeismicZone = form.colSeismicZone,
                     betaDns = form.colBetaDns.numOrNull() ?: 1.0,
-                    slabDepth = form.colSlabDepth.numOrNull()
+                    slabDepth = form.colSlabDepth.numOrNull(),
+                    slabBarDiameterMm = form.colSlabBarDia.numOrNull()
                 )
             }
         }.onSuccess {
@@ -1312,6 +1318,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             form.colSlabDepth,
             Modifier.fillMaxWidth().testTag("adv_col_slab_depth")
         ) { form.colSlabDepth = it }
+        // The slab's bars are the second thing this page cannot know about the slab it punches through. Left blank, the
+        // check runs on a Dia 20 and the card says that is what it assumed.
+        NumField(
+            "Slab bar diameter for punching (mm, blank assumes Dia 20)",
+            form.colSlabBarDia,
+            Modifier.fillMaxWidth().testTag("adv_col_slab_bar_dia")
+        ) { form.colSlabBarDia = it }
     }
     item {
         CodeChips(
