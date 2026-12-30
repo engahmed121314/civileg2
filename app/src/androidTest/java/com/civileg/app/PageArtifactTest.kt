@@ -2894,25 +2894,37 @@ class PageArtifactTest {
             calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             resultTag = "column_export_pdf",
             tagged = listOf(
-                // 250 x 250, not the 300 the case opened on: a column below 18.7.2.1(a)'s 300 mm minimum is the
-                // input the chapter-18 refusal exists for, and this page has never been driven at one.
-                "width" to "250", "depth" to "250", "height" to "3.0", "deadLoad" to "350",
+                // 300 x 300, back at 18.7.2.1(a)'s minimum. The case drove 250 until 29 Dec, to reach the chapter-18
+                // refusal - but a 250 column on these loads is refused earlier, on steel layout ("No layout fits: the
+                // most steel that can be placed is 4 dia 25 = 1963 mm2 ... below As required = 2062 mm2"), so the page
+                // never produced a result and this case never reached the badge it exists for. At 300 the section
+                // designs, which is what the PRELIMINARY assertions below need. The 250 refusal is a real subject of
+                // its own - "the page refuses a section it cannot place steel in, and says what the widest set
+                // carries" - and it belongs in its own case, not folded into this one.
+                "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
                 "liveLoad" to "350", "fcu" to "30", "fy" to "420"
             ),
             changeTag = "deadLoad", changeFrom = "350", changeTo = "450",
             changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
-            // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
-            // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
-            // "Unbraced", which would leave the tap ambiguous.
-            taps = listOf("Unbraced", "Fixed - Fixed"),
+            // The page refuses to design until its bracing choice is made, so the case makes it. "Unbraced" is named
+            // rather than "Braced" because the harness matches a label as a substring and "Braced" is inside "Unbraced",
+            // which would leave the tap ambiguous.
+            //
+            // No end-condition tap, and not because the case gave up on one: the end-condition chips are inside the ECP
+            // branch (ColumnScreen.kt:409, under `ecpSlenderness = designCode == DesignCode.ECP` at :380), and this case
+            // selects SBC below, so those chips are never composed and a tap on "Fixed - Fixed" could only fail on a
+            // control the page was right not to draw. That is what the column page-artifact run reported on 29 Dec
+            // (`scrollTo ... 'Fixed - Fixed' was never displayed`). The end-condition path needs its own case running
+            // ECP; it is not this case's subject, which is the PRELIMINARY badge SBC buys.
+            taps = listOf("Unbraced"),
             // The code, from the selector's own resource: the moment review is not assessed for any code other than
             // ECP (ColumnMomentReview.kt:44), so choosing SBC is what makes the preliminary badge deterministic instead
             // of something the page happens to open on. Tapped before the slenderness chips, because choosing a code
             // can reset them.
             tapsRes = listOf(com.civileg.app.R.string.column_code_sbc),
             // The seismic-confinement switch, which is the page's own declaration that the member belongs to a seismic
-            // frame. Chapter 18 does not govern a member that was never declared one, so without this the 250 mm column
-            // gets the "Chapter 18 not applicable" row and designs on: the case would be green and would have exercised
+            // frame. Chapter 18 does not govern a member that was never declared one, so without this the column gets
+            // the "Chapter 18 not applicable" row and designs on: the case would be green and would have exercised
             // nothing. It is a switch, not a chip, so it goes through preDesignSwitches - a toggleable node carries no
             // `selected` state for tapsRes to read - and the harness reads the state back rather than trusting the tap.
             preDesignSwitches = listOf(com.civileg.app.R.string.column_seismic_confinement_title to true),
