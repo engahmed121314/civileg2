@@ -6007,10 +6007,11 @@ class CalculatorEngine @Inject constructor(
                 // shape and code (H/10 with a 250 mm floor on the ECP rectangular wall, H/12 with 200 mm elsewhere), so a
                 // page that recomputed it would be wrong on the other path, and one that named a single rule would be
                 // wrong on three. A design saved before the field prints the thickness without a comparison it cannot make.
-                formulaWithValues = if (res.minWallThicknessMm > 0.0)
+                formulaWithValues = (if (res.minWallThicknessMm > 0.0)
                     "t = ${"%.0f".format(res.wallThickness)} mm vs tmin = ${"%.0f".format(res.minWallThicknessMm)} mm, base = ${"%.0f".format(res.baseThickness)} mm"
                 else
-                    "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm (tmin not recorded for this design)",
+                    "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm (tmin not recorded for this design)") +
+                    "; " + com.civileg.app.domain.calculations.base.TankWallThicknessBasis.note(res.code, isCircularWall),
                 result = "${"%.0f".format(res.wallThickness)} mm", unit = "",
                 codeReference = ref
             ),
