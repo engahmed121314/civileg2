@@ -2418,9 +2418,17 @@ class CalculatorEngine @Inject constructor(
             )
         }
 
-        // ── Axial capacity (kN). For circular columns the engine uses b×h, so pass an
-        // equivalent depth that reproduces πD²/4 instead of D².
-        val axialDepth = if (isCircular) width * PI / 4.0 else depth
+        // ── Axial capacity (kN).
+        // The depth that makes width x depth the section's own area, because calculateAxialCapacity is written for a
+        // rectangle and forms its Ag as that product. A circle's area is pi D squared / 4, and a T's or an L's is its
+        // own area, not the box drawn around it: handing the box over formed Eq 4-12-a on a section nobody designed,
+        // and the advanced page, which asks columnType.getGrossArea() for the same capacity, would have printed a
+        // different number for the same column. One product, so the two pages cannot disagree.
+        val axialDepth = when {
+            isCircular -> width * PI / 4.0
+            section != null -> section.areaMm2 / width
+            else -> depth
+        }
         // ECP 203-2025 Eq 4-12-a only covers e <= max(0.05t, 20 mm): outside it no axial capacity is derived.
         // ECP 203-2025 Eq 4-11 / 6-4-3: max(0.05 t, 20 mm), t the dimension in the direction of that dimension, so each
         // axis has its own minimum. ASSUMPTION: mx across depth, my across width.
