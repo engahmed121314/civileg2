@@ -15,6 +15,10 @@ data class PTCodeParams(
     val transferTensionFactor: Double,
     val serviceCompRatio: Double,
     val serviceTensionFactor: Double,
+    /**
+     * حد شد الخرسانة في حالة الخدمة للبلاطات المسطحة: k = 0.75 بدلاً من 1.00 (جدول 5-1 بند 5، مطبوع 5-6).
+     */
+    val serviceTensionFactorSlab: Double = serviceTensionFactor,
     val jackingFpkRatio: Double,
     val jackingFp01kRatio: Double,
     val relaxationPercent: Double,
@@ -118,6 +122,33 @@ class PTDesignEngine(private val params: PTCodeParams) {
     // Loads and moments
     // ---------------------------------------------------------------------
 
+    /**
+     * جدول (5-1) بند 5 وملاحظته (مطبوع 5-6) يعطي k = 0.75 للبلاطات المسطحة فقط، وk = 1.00
+     * لجميع القطاعات الأخرى مثل الكباري سابقة الإجهاد. PostTensionedElementType لا يحتوي على
+     * نوع بلاطة مسطحة: الأنواع التسعة كلها كمرات أو بلاطات مرتكزة على كمرات، فكلها تأخذ
+     * k = 1.00. الفروع أدناه صريحة بلا else، فإضافة نوع جديد لا تُترجم حتى يُقرَّر معامله،
+     * ونوع البلاطة المسطحة يأخذ k = 0.75 بإضافته إلى قائمة true.
+     */
+    private fun isFlatSlab(type: PostTensionedElementType): Boolean = when (type) {
+        PostTensionedElementType.Beam,
+        PostTensionedElementType.Slab,
+        PostTensionedElementType.SlabTwoWay,
+        PostTensionedElementType.BandBeam,
+        PostTensionedElementType.TransferBeam,
+        PostTensionedElementType.Girder,
+        PostTensionedElementType.BridgeGirder,
+        PostTensionedElementType.TankWall,
+        PostTensionedElementType.SiloWall -> false
+    }
+
+    /**
+     * معامل حد شد الخرسانة في حالة الخدمة: ft ≤ k·fctr حيث fctr = 0.6√fcu.
+     * جدول (5-1) بند 5 وملاحظته (مطبوع 5-6): k = 0.75 للبلاطات المسطحة، k = 1.00 لغيرها.
+     * البند المرجع للجدول هو 5-2-3-1-2 (مطبوع 5-5).
+     */
+    private fun serviceTensionFactor(input: PostTensionedInput): Double =
+        if (isFlatSlab(input.elementType)) params.serviceTensionFactorSlab else params.serviceTensionFactor
+
     fun serviceMoments(input: PostTensionedInput): Triple<Double, Double, Double> {
         val l = input.span
         val coeff = input.supportType.momentCoeff
@@ -210,7 +241,7 @@ class PTDesignEngine(private val params: PTCodeParams) {
         val fci = params.strengthAtTransfer(input.fcu)
         val ftTransfer = params.transferTensionFactor * sqrt(fci)
         val fService = params.serviceStrength(input.fcu)
-        val ftService = params.serviceTensionFactor * sqrt(fService)
+        val ftService = serviceTensionFactor(input) * sqrt(fService)
         val fcTransfer = params.transferCompRatio * fci
         val fcService = params.serviceCompRatio * fService
 
@@ -270,7 +301,7 @@ class PTDesignEngine(private val params: PTCodeParams) {
         e: Double
     ): Double {
         val (_, _, mService) = serviceMoments(input)
-        val ftService = params.serviceTensionFactor * sqrt(params.serviceStrength(input.fcu))
+        val ftService = serviceTensionFactor(input) * sqrt(params.serviceStrength(input.fcu))
         val aTop = 1.0 / props.area - e / props.zTop
         val aBot = 1.0 / props.area + e / props.zBottom
         if (aBot <= 0.0) return 0.0
@@ -399,7 +430,7 @@ class PTDesignEngine(private val params: PTCodeParams) {
         val allowTransferComp = params.transferCompRatio * fci
         val allowTransferTens = params.transferTensionFactor * sqrt(fci)
         val allowServiceComp = params.serviceCompRatio * fService
-        val allowServiceTens = params.serviceTensionFactor * sqrt(fService)
+        val allowServiceTens = serviceTensionFactor(input) * sqrt(fService)
 
         val transferSafe = tTopT <= allowTransferComp && tBotT <= allowTransferComp &&
             tTopT >= -allowTransferTens && tBotT >= -allowTransferTens
@@ -834,7 +865,10 @@ class PTDesignEngine(private val params: PTCodeParams) {
         codeNotes.add("${params.code.version}: Post-tensioned design")
         codeNotes.add("Jacking stress ≤ min(${params.jackingFpkRatio} fpk, ${params.jackingFp01kRatio} fp01k)")
         codeNotes.add("Transfer limits: fc ≤ ${params.transferCompRatio} $transferName, ft ≤ ${params.transferTensionFactor}√$transferName")
-        codeNotes.add("Service limits: fc ≤ ${params.serviceCompRatio} $strengthName, ft ≤ ${params.serviceTensionFactor}√$strengthName")
+        val tensionMember =
+            if (isFlatSlab(designInput.elementType)) "flat slab, k = 0.75"
+            else "k = 1.00; the page has no flat-slab member type"
+        codeNotes.add("Service limits: fc ≤ ${params.serviceCompRatio} $strengthName, ft ≤ ${serviceTensionFactor(designInput)}√$strengthName ($tensionMember)")
 
         InputGuard.finite("effectiveForce", losses.effectiveForce)
         InputGuard.finite("flexuralCapacity", ultimate.flexuralCapacity)
@@ -876,8 +910,10 @@ class PTDesignEngine(private val params: PTCodeParams) {
  * transferCompRatio 0.48 fcui (جدول 5-1 بند 3-أ؛ 0.55 عند الأطراف بسيطة الارتكاز غير مميَّزة — تحفظاً).
  * transferTensionFactor 0.22 √fcui (بند 3-ج؛ 0.44 عند الأطراف بسيطة الارتكاز).
  * serviceCompRatio 0.40 fcu (بند 4-ب: سبق الإجهاد + جميع الأحمال المميزة؛ 0.35 للأحمال الدائمة فقط).
- * serviceTensionFactor 0.45 = k·fctr/√fcu مع k = 0.75 (قيمة البلاطات المسطحة مطبَّقة عمومياً كتحفظ؛
- * k = 1.00 لغيرها) وfctr = 0.6√fcu (معادلة 4-71-b) — بند 5-ب حالة القطاع غير المشرخ.
+ * serviceTensionFactor 0.60 = k·fctr/√fcu مع k = 1.00، وserviceTensionFactorSlab 0.45 = نفس
+ * المعادلة مع k = 0.75 للبلاطات المسطحة — جدول (5-1) بند 5 وملاحظته (مطبوع 5-6)،
+ * وfctr = 0.6√fcu (معادلة 4-71-b) — بند 5-ب حالة القطاع غير المشرخ.
+ * القائمة الحالية لا تحتوي نوع بلاطة مسطحة، فكل الأنواع تأخذ k = 1.00 اليوم.
  * jackingFpkRatio 0.75 fpu (جدول 5-2 صف 1؛ قيمة 0.80 للكباري والمنشآت الخاصة فقط مع مراقبة جودة عالية).
  * jackingFp01kRatio 0.90 fpy (جدول 5-2 صف 1: الأقل من 0.9 fpy أو 0.75 fpu). */
 val ECP_PT_PARAMS = PTCodeParams(
@@ -886,7 +922,8 @@ val ECP_PT_PARAMS = PTCodeParams(
     transferCompRatio = 0.48,
     transferTensionFactor = 0.22,
     serviceCompRatio = 0.40,
-    serviceTensionFactor = 0.45,
+    serviceTensionFactor = 0.60,
+    serviceTensionFactorSlab = 0.45,
     jackingFpkRatio = 0.75,
     jackingFp01kRatio = 0.90,
     relaxationPercent = 2.5,
