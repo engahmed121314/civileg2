@@ -547,7 +547,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
+            ResultRow(stringResource(R.string.steel_total_weight) + " " + stringResource(R.string.steel_weight_basis_sentence, res.weightBasis), "${String.format("%.1f", res.totalWeight)} Tons")
             ResultRow(stringResource(R.string.steel_weight_m2) + " " + stringResource(R.string.steel_partial), "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(SteelNoteArabic.takeoffKey(k), "${String.format("%.2f", v)} Tons") }
@@ -805,7 +805,7 @@ fun SecondaryMembersCard(res: SecondaryMembersResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " " + stringResource(R.string.steel_entered_not_checked) } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
+            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " " + stringResource(R.string.steel_entered_not_checked) } ?: stringResource(R.string.steel_purlins_not_designed), fontSize = AppFontSize.Medium)
         }
     }
 }
@@ -3678,7 +3678,7 @@ fun SteelBOMTable(
     // No placeholder inputs or result: without a real analysis there is no BOM.
     if (inputs == null || result == null) {
         AppText(
-            "Bill of materials unavailable: run the warehouse analysis first.",
+            stringResource(R.string.steel_bom_unavailable),
             color = MaterialTheme.colorScheme.error,
             modifier = modifier.fillMaxWidth().padding(12.dp)
         )
