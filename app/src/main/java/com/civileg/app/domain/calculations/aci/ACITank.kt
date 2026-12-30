@@ -90,6 +90,7 @@ class ACITank : TankDesign {
         // The governing minimum before the 25 mm module rounding, kept for the calculation step's limit.
         val wallMinMm = max(H / 12.0 * 1000, MIN_WALL_THICKNESS)
         val wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
+        // app rule with no printed basis: see TankThicknessBasis.baseNote
         val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
 
         // 3. الضغط الهيدروستاتيكي الأقصى
@@ -114,16 +115,28 @@ class ACITank : TankDesign {
         // 7. الكميات والتكلفة
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
+        // The wall's concrete is the outer envelope minus the void, not the perimeter times the thickness. The perimeter
+        // form counts each of the four corner blocks twice, once in each wall run: on a 4 x 3 m tank with 250 mm walls
+        // and 2.5 m high it billed 8.75 m3 where 8.13 is built, 0.63 m3 of concrete that does not exist. Both terms are
+        // volumes - they were called wallArea and baseArea, and a sum of two areas reads as a solid block to anyone who
+        // takes the names at their word, which is how this line was mistaken for one for a year.
+        val wallVolume = if (isCircular) {
             val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
+            val innerRadius = max(radius - wallThicknessM, 0.0)
+            PI * (radius * radius - innerRadius * innerRadius) * H
         } else {
-            2 * (L + B) * H * wallThicknessM
+            val innerL = max(L - 2 * wallThicknessM, 0.0)
+            val innerB = max(B - 2 * wallThicknessM, 0.0)
+            (L * B - innerL * innerB) * H
         }
-        val baseArea = planAreaM2 * baseThicknessM
-        val concreteVolume = wallArea + baseArea
-        val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
-        val steelWeight = concreteVolume * steelWeightKgPerM3
+        val baseVolume = planAreaM2 * baseThicknessM
+        // No roof term: this page models an open-top tank only - no top slab, no roof beam - and its own wall check says
+        // so in words. A design with a roof would need its slab added here, and the page does not offer one.
+        val concreteVolume = wallVolume + baseVolume
+        // The steel figure is not computed here. It is the bar schedule's own total, set in CalculatorEngine.designTank
+        // once the schedule can be built from this result: a volumetric ratio printed beside a schedule that lists the
+        // bars is two answers to one question, and the BOQ row took the ratio.
+        val steelWeight = 0.0 // kg, until the schedule totals it
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // 8. فحص الرفع للخزانات تحت الأرض

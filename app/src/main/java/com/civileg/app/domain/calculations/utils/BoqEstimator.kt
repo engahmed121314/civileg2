@@ -195,7 +195,11 @@ object BoqEstimator {
 
     fun tankRows(result: TankResult, mark: String = "Tank"): List<BoqRow> =
         tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
-            isCircular = result.type.name.contains("CIRCULAR"))
+            isCircular = result.type.name.contains("CIRCULAR"),
+            baseThicknessM = result.baseThickness / 1000.0,
+            wallThicknessM = result.wallThickness / 1000.0,
+            steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(
+                result.steelFromSchedule, result.type.name.contains("CIRCULAR")))
 
     /**
      * The wall's steel figure: the bar schedule total for the whole wall when one was built, otherwise the per-metre
@@ -340,17 +344,55 @@ object BoqEstimator {
         excavationDepthM: Double = 0.0,
         blindingThicknessM: Double = 0.0,
         waterproofingAreaM2: Double = 0.0,
-        isCircular: Boolean = false
+        isCircular: Boolean = false,
+        baseThicknessM: Double = 0.0,
+        wallThicknessM: Double = 0.0,
+        // The sentence beside the steel figure, from the result that produced it: the schedule's total, or the statement
+        // that no schedule was issued and no weight is computed.
+        steelBasis: String = com.civileg.app.domain.calculations.base.TankSteelBasis.NO_SCHEDULE_NOTE
     ): List<BoqRow> {
         // Circular tank: lengthM is the diameter.
-        val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
-        val baseArea = if (isCircular) Math.PI * lengthM * lengthM / 4.0 else lengthM * widthM
+        //
+        // A tank wall is cast between two forms, so the formwork is the area in contact on both sides: the outer face and
+        // the inner face, each at the height. The row used to bill one face at the outer perimeter, which is neither of
+        // the two answers - on a 4 x 3 m tank with 250 mm walls that is 35.00 m2 against 65.00 m2 of form actually
+        // erected, and on the 6 m circular tank 62.20 against 118.71. The page's own pit carries a 250 mm working space
+        // all round (L + 0.5), which is there to erect and strip that outer form.
+        val outerWallForm = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
+        val innerWallForm = if (wallThicknessM > 0.0) {
+            if (isCircular) {
+                Math.PI * (lengthM - 2 * wallThicknessM) * heightM
+            } else {
+                2 * ((lengthM - 2 * wallThicknessM) + (widthM - 2 * wallThicknessM)) * heightM
+            }
+        } else 0.0
+        val wallFormArea = if (wallThicknessM > 0.0) outerWallForm + innerWallForm else 0.0
+        // The base is cast on blinding - the page bills the blinding as its own row - so its underside is not formed and
+        // there is no soffit to take off. What is formed is the edge, the perimeter at the base thickness. The row used
+        // to bill the whole footprint as "Formwork - base", which on a 4 x 3 m tank with a 250 mm base was 12.0 m2
+        // against the 3.5 m2 of edge that is actually built.
+        //
+        // An elevated tank's floor is a suspended slab with a soffit; this page offers no elevated type today, so that
+        // case is not branched here rather than being branched untested.
+        val baseEdgeForm = if (baseThicknessM > 0.0) {
+            if (isCircular) Math.PI * lengthM * baseThicknessM else 2 * (lengthM + widthM) * baseThicknessM
+        } else 0.0
         val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
-            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE})", "kg", steelWeightKg),
-            item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
-            item(4, "Formwork - $mark (base)", "m2", baseArea)
+            item(2, "Reinforcement steel - $mark ($steelBasis)", "kg", steelWeightKg),
+            if (wallThicknessM > 0.0) {
+                item(3, "Formwork - $mark (walls, both faces)", "m2", wallFormArea)
+            } else {
+                item(3, "Formwork - $mark (walls, both faces): NOT AVAILABLE (the wall thickness is not recorded, so " +
+                    "the inner face cannot be taken off)", "n/a", 0.0)
+            },
+            if (baseThicknessM > 0.0) {
+                item(4, "Formwork - $mark (base edges)", "m2", baseEdgeForm)
+            } else {
+                item(4, "Formwork - $mark (base edges): NOT AVAILABLE (the base thickness is not recorded, so no edge " +
+                    "area can be taken off)", "n/a", 0.0)
+            }
         )
         if (blindingThicknessM > 0.0) {
             rows.add(item(rows.size + 1, "Blinding concrete - $mark", "m3", pitArea * blindingThicknessM))

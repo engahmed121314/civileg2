@@ -35,13 +35,15 @@ class CircularTankPlanAreaTest {
 
     @Test
     fun `the circular base concrete is the circle too`() {
-        // wall 2*pi*3*3.3*0.275 = 17.106 m3, base pi*3^2*0.6 = 16.965 m3, total 34.071. The square base gave 21.6 and a
-        // total of 38.706, so the concrete and the steel weight off it were 13 per cent high.
+        // wall pi*(3^2 - 2.725^2)*3.3 = 16.322 m3 - the mean-radius form 2*pi*3*3.3*0.275 = 17.106 counted the ring's
+        // own thickness twice, 0.784 m3 of concrete that is not built. Base pi*3^2*0.6 = 16.965 m3, total 33.287. The
+        // square base gave 21.6 and a total of 38.706, so the concrete and the steel weight off it were 13 per cent high.
         val res = ECPTank().calculateTank(6000.0, 6000.0, 3300.0, 3000.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
         assertEquals(275.0, res.wallThickness, 1e-9)
         assertEquals(600.0, res.baseThickness, 1e-9)
-        assertEquals(34.070572328181306, res.concreteVolume, 1e-9)
-        assertEquals(4088.468679381757, res.steelWeight, 1e-6)
+        assertEquals(33.286548611570, res.concreteVolume, 1e-9)
+        // The engine weighs no steel: the bar schedule does, through designTank, and a circular tank issues none.
+        assertEquals(0.0, res.steelWeight, 0.0)
     }
 
     @Test

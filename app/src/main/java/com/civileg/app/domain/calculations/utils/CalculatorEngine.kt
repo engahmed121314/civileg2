@@ -996,6 +996,11 @@ class CalculatorEngine @Inject constructor(
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
+        /**
+         * TRUE when [steelWeight] is the bar schedule's own total. FALSE when the design issues no schedule: the figure is
+         * then zero and the basis line says no weight is computed, rather than an estimate standing in for a take-off.
+         */
+        val steelFromSchedule: Boolean = false,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
         val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
@@ -6096,18 +6101,20 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
                 // The wording is now free text, and the Arabic comes from the key: the old string was also the lookup key,
-                // so it said "code crack/serviceability" - which is not the basis for the ECP rectangular wall, H/10 from
-                // the tank design notes - and could not be corrected without silently dropping the translation.
+                // so it said "code crack/serviceability" - which is not the basis for the ECP rectangular wall, H/10, an app
+                // value with no printed basis in the references held - and could not be corrected without silently dropping the translation.
                 formula = "t ≥ tmin (the minimum this engine's rule gives for this shape and code)",
                 formulaKey = "tank_t_min",
                 // The limit is printed from the field the engine recorded, not derived here. The rule behind it differs by
                 // shape and code (H/10 with a 250 mm floor on the ECP rectangular wall, H/12 with 200 mm elsewhere), so a
                 // page that recomputed it would be wrong on the other path, and one that named a single rule would be
                 // wrong on three. A design saved before the field prints the thickness without a comparison it cannot make.
-                formulaWithValues = if (res.minWallThicknessMm > 0.0)
+                formulaWithValues = (if (res.minWallThicknessMm > 0.0)
                     "t = ${"%.0f".format(res.wallThickness)} mm vs tmin = ${"%.0f".format(res.minWallThicknessMm)} mm, base = ${"%.0f".format(res.baseThickness)} mm"
                 else
-                    "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm (tmin not recorded for this design)",
+                    "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm (tmin not recorded for this design)") +
+                    "; " + com.civileg.app.domain.calculations.base.TankThicknessBasis.note(code, isCircularWall) +
+                    "; " + com.civileg.app.domain.calculations.base.TankThicknessBasis.baseNote(code, isCircularWall),
                 result = "${"%.0f".format(res.wallThickness)} mm", unit = "",
                 codeReference = ref
             ),
@@ -6138,7 +6145,7 @@ class CalculatorEngine @Inject constructor(
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
 
-        return TankResult(
+        val built = TankResult(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
@@ -6147,7 +6154,7 @@ class CalculatorEngine @Inject constructor(
             codeAcceptanceComplete = res.assessmentComplete,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
-            // working moment (gamma_w*h^3/6, the tank design notes), so the 1.4 fluid factor (ECP 203-2025
+            // working moment (gamma_w*h^3/6, an app model with no printed basis in the references held), so the 1.4 fluid factor (ECP 203-2025
             // Eq 3-3, printed) is applied here; SBC/ACI engines already store it factored
             // (SBC 304-CR-18 5.3.7(a), printed). No soil model exists on this page, so
             // soilPressure stays unset and the PDF does not print a Soil Pressure row.
@@ -6166,6 +6173,16 @@ class CalculatorEngine @Inject constructor(
             warningsEn = res.warningsEn,
             codeRefs = res.codeRefs,
             bondLengths = res.bondLengths
+        )
+
+        // The steel figure is the schedule's own total, not volume times a ratio: the page prints a bar schedule, and a
+        // BOQ row that says 120 kg/m3 while the schedule beside it lists bars is two answers to one question. When the
+        // design issues no schedule - a circular tank today - the figure stays zero and the basis line says so, because a
+        // ratio in its place is an estimate wearing the schedule's clothes.
+        val scheduleKg = com.civileg.app.domain.calculations.base.TankBarSchedule.entries(built).sumOf { it.totalWeightKg }
+        return built.copy(
+            steelWeight = scheduleKg,
+            steelFromSchedule = scheduleKg > 0.0
         )
     }
 

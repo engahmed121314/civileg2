@@ -26,6 +26,19 @@ fun isArabicUi(): Boolean {
 }
 
 /**
+ * The resource that carries [TankSteelBasis.note]'s sentence for the same two flags.
+ *
+ * One function beside the other so the English sentence and the Arabic resource cannot be chosen by two different
+ * rules: the screen used to pick the resource itself with an if/else on the schedule flag, which had no state for a
+ * circular tank.
+ */
+fun tankSteelNoteRes(fromSchedule: Boolean, isCircular: Boolean): Int = when {
+    fromSchedule -> R.string.tank_steel_schedule
+    isCircular -> R.string.tank_steel_circular
+    else -> R.string.tank_steel_no_schedule
+}
+
+/**
  * Display text for a BOQ line. The estimator writes English lines; in the Arabic UI the known
  * phrases are shown from the string resources and the member mark and numbers are kept.
  * A phrase that is not known is shown unchanged.
@@ -50,7 +63,9 @@ fun localizedBoqText(text: String): String {
         HordiSlabSteelBasis.TOTAL_NOTE to stringResource(R.string.hordi_steel_total),
         HordiSlabSteelBasis.NONE_NOTE to stringResource(R.string.hordi_steel_none),
         HordiSlabSteelBasis.STRIP_NOTE to stringResource(R.string.hordi_steel_strip),
-        TankSteelBasis.NOTE to stringResource(R.string.tank_steel_basis),
+        TankSteelBasis.SCHEDULE_NOTE to stringResource(R.string.tank_steel_schedule),
+        TankSteelBasis.CIRCULAR_NOTE to stringResource(R.string.tank_steel_circular),
+        TankSteelBasis.NO_SCHEDULE_NOTE to stringResource(R.string.tank_steel_no_schedule),
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
         // The project BOQ's stored-aggregate sentences: whole sentences, before the short fragments below them.

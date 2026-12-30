@@ -4,6 +4,7 @@ import android.os.Parcelable
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlinx.parcelize.Parcelize
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.entities.DesignCode
 
 interface TankDesign {
     fun calculateTank(
@@ -91,10 +92,13 @@ data class TankResult(
      * The minimum wall thickness the engine's own rule required (mm, before the 25 mm module rounding); 0 = not recorded.
      *
      * The calculation step printed "t >= tmin (code crack/serviceability)" and the thickness, so the reader saw the
-     * number that passed and never the limit it passed against. The limit is the engine's, not a second derivation on
-     * the page: the codes take different rules (ECP 203's rectangular wall is H/10 with a 250 mm floor, the circular
-     * and the ACI/SBC walls are H/12 with a 200 mm floor), and a step that printed one of them would be wrong on the
-     * other. A design saved before this field prints no comparison rather than a zero limit.
+     * number that passed and never the limit it passed against. The limit is printed from this field, not derived on
+     * the page: the rule differs by shape and code (H/10 with a 250 mm floor on the ECP rectangular wall, H/12 with a
+     * 200 mm floor elsewhere), and a step that printed one of them would be wrong on the other.
+     *
+     * Both thickness rules are app assumptions and not code ones - no printed ECP 203, ACI or SBC clause gives a tank wall
+     * thickness - so every surface that prints it prints [TankThicknessBasis]'s sentences beside it. A design saved
+     * before this field prints no comparison rather than a zero limit.
      */
     val minWallThicknessMm: Double = 0.0,
     /**
@@ -244,10 +248,70 @@ object TankSheetBarNotes {
     }
 }
 
+/**
+ * The tank wall thickness rule, and the sentence that says where it comes from.
+ *
+ * No printed ECP 203, ACI or SBC clause gives a tank wall thickness. ECP 203 names a tank only to class its exposure
+ * (Table 4-11) and does not size its wall; the ACI and SBC paths here are generic member checks, since
+ * SBC 304 1.4.8 excludes tanks. The rule the engines apply is an app assumption, so every surface that prints the
+ * thickness prints one of these sentences and none of them cites a clause for it.
+ */
+object TankThicknessBasis {
+    /** The ECP rectangular wall: H/10 with a 250 mm floor. */
+    const val WALL_RECT_NOTE: String =
+        "app assumption: wall thickness H/10, not less than 250 mm (a minimum, not a default), not from a code clause"
+
+    /** The circular wall, and the ACI and SBC paths: H/12 with a 200 mm floor. */
+    const val WALL_SLENDER_NOTE: String =
+        "app assumption: wall thickness H/12, not less than 200 mm (a minimum, not a default), not from a code clause"
+
+    /** The ECP rectangular base: Ls/16 on the shorter span, with a 250 mm floor. */
+    const val BASE_RECT_NOTE: String =
+        "app assumption: base thickness Ls/16, not less than 250 mm (a minimum, not a default), not from a code clause"
+
+    /** The circular base, on every code: the diameter over 10, with a 250 mm floor. */
+    const val BASE_CIRC_NOTE: String =
+        "app assumption: base thickness D/10, not less than 250 mm (a minimum, not a default), not from a code clause"
+
+    /** The ACI and SBC rectangular base: the width over 10, with a 250 mm floor. */
+    const val BASE_WIDTH_NOTE: String =
+        "app assumption: base thickness B/10, not less than 250 mm (a minimum, not a default), not from a code clause"
+
+    /** The wall sentence for a design's own shape and code. */
+    fun note(code: DesignCode, isCircular: Boolean): String =
+        if (code == DesignCode.ECP && !isCircular) WALL_RECT_NOTE else WALL_SLENDER_NOTE
+
+    /** The base sentence for a design's own shape and code. */
+    fun baseNote(code: DesignCode, isCircular: Boolean): String = when {
+        isCircular -> BASE_CIRC_NOTE
+        code == DesignCode.ECP -> BASE_RECT_NOTE
+        else -> BASE_WIDTH_NOTE
+    }
+}
+
 object TankSteelBasis {
-    /** The single home of the tank steel ratio, kg of steel per m3 of concrete. An app estimate, not a code value. */
-    const val KG_PER_M3 = 120.0
-    /** The sentence printed beside the figure. */
-    val NOTE: String = "indicative ratio of ${KG_PER_M3.toInt()} kg/m3 of concrete volume, not designed bars and not a " +
-        "take-off from a bar schedule"
+    /** The sentence printed beside a steel figure that is the schedule's own total. */
+    const val SCHEDULE_NOTE: String =
+        "sum of the bar schedule this page prints: every scheduled bar's count x cutting length x unit weight"
+
+    /** The sentence printed when the design issues no schedule at all. */
+    const val NO_SCHEDULE_NOTE: String =
+        "no steel figure: this design issues no bar schedule, so no weight is computed and none is estimated"
+
+    /**
+     * The sentence for a circular tank, whose bars are designed and drawn and whose layout this page does not model.
+     *
+     * It says the page cannot schedule the tank rather than that the steel is zero: a reader who sees 0.0 kg beside a
+     * short sentence will take the zero for a quantity, and the zero here is the absence of a take-off.
+     */
+    const val CIRCULAR_NOTE: String =
+        "no steel figure: the bars of a circular tank are designed and drawn, but this page cannot schedule hoops and " +
+            "radial bars, so no weight is computed and none is estimated"
+
+    /** The sentence for a result: the schedule's total, the circular reason, or the plain absence. */
+    fun note(fromSchedule: Boolean, isCircular: Boolean = false): String = when {
+        fromSchedule -> SCHEDULE_NOTE
+        isCircular -> CIRCULAR_NOTE
+        else -> NO_SCHEDULE_NOTE
+    }
 }

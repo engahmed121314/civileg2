@@ -38,12 +38,12 @@ class ECPTank : TankDesign {
          * thickness; its top face takes item 1. One rule for both base shapes.
          */
         internal const val BASE_BOTTOM_RHO_MIN = 0.0015
-        private const val MIN_WALL_THICKNESS = 250.0 // the tank design notes: tw not less than 250 mm (rectangular)
+        private const val MIN_WALL_THICKNESS = 250.0 // app value, no printed basis in the references held
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
         // Rectangular tanks: ECP 203-2025 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
-        // (the tank design notes use 1.5; the 2025 code governs.)
+        // (1.5 is an app value with no printed basis in the references held; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
-        private const val MAX_CANTILEVER_WALL_H = 3.0 // m, the tank design notes
+        private const val MAX_CANTILEVER_WALL_H = 3.0 // m, app value, no printed basis in the references held
         // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
         // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
         private val CRACK_STRESS_HG = arrayOf(
@@ -129,12 +129,15 @@ class ECPTank : TankDesign {
         // thickness was measured against instead of naming a rule the page does not show.
         val wallMinMm = if (isCircular) max(H / 12.0 * 1000, 200.0) else max(H / 10.0 * 1000, MIN_WALL_THICKNESS)
         if (isCircular) {
-            // circular: unchanged app rule (the design reference cover rectangular tanks only)
+            // circular: app rule, no printed basis. The circular-tank chapter in the references held prints coefficient
+            // tables for the ring tension, the wall moment and the base slab, and no thickness rule of any kind.
             wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
+            // app rule with no printed basis, the same as the wall: see TankThicknessBasis.BASE_CIRC_NOTE
             baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         } else {
-            // the tank design notes, printed: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
-            // printed: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
+            // app values, no printed basis in the references held: cantilever wall tw = H/10, not less than 250 mm
+            // (h <= 3.0 m); floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span). The circular-tank chapter
+            // sizes the wall at the base from the fixing moment through a coefficient table indexed on H²/Dt, not by a ratio of H.
             wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
             baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         }
@@ -150,7 +153,7 @@ class ECPTank : TankDesign {
             val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
             safetyChecks.add(TankSafetyCheck(
                 "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (the tank design notes) is sourced",
+                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, so only the cantilever wall is modelled - an app assumption with no printed basis in the references held",
                 notAssessed = !inHeight
             ))
             val fyTabulated = betaCrTabulated(fy)
@@ -159,14 +162,14 @@ class ECPTank : TankDesign {
                 "NOT ASSESSED for other grades: ECP 203 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
-            // The base is designed as a floor slab carried on the four wall lines (the tank design notes). That model has a
-            // printed source for a floor spanning between walls; a base bearing on soil has none, and both the ground and
-            // the underground tank sit on soil. So the row names the model that produced the base steel and the app does
+            // The base is designed as a floor slab carried on the four wall lines. That is an app model with no printed
+            // basis in the references held; a base bearing on soil has no model either, and both the ground and the
+            // underground tank sit on soil. So the row names the model that produced the base steel and the app does
             // not judge the base as a code check. It no longer depends on a location the user picks: the elevated case is
             // off the page, and the two rows that used to gate on it went with it.
             safetyChecks.add(TankSafetyCheck(
                 "Base Model (floor on wall supports)", 1.0, 1.0, "-", false,
-                "The base is designed as a floor slab carried on the four wall lines, the model the tank design notes print; a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
+                "The base is designed as a floor slab carried on the four wall lines, an app model with no printed basis in the references held; a base bearing on soil has no sourced model either, so the app does not judge the base",
                 notAssessed = true
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203 Table 4-11 item c); seawater/aggressive exposure (Section 4) is not modelled")
@@ -192,16 +195,28 @@ class ECPTank : TankDesign {
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
+        // The wall's concrete is the outer envelope minus the void, not the perimeter times the thickness. The perimeter
+        // form counts each of the four corner blocks twice, once in each wall run: on a 4 x 3 m tank with 250 mm walls
+        // and 2.5 m high it billed 8.75 m3 where 8.13 is built, 0.63 m3 of concrete that does not exist. Both terms are
+        // volumes - they were called wallArea and baseArea, and a sum of two areas reads as a solid block to anyone who
+        // takes the names at their word, which is how this line was mistaken for one for a year.
+        val wallVolume = if (isCircular) {
             val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
+            val innerRadius = max(radius - wallThicknessM, 0.0)
+            PI * (radius * radius - innerRadius * innerRadius) * H
         } else {
-            2 * (L + B) * H * wallThicknessM
+            val innerL = max(L - 2 * wallThicknessM, 0.0)
+            val innerB = max(B - 2 * wallThicknessM, 0.0)
+            (L * B - innerL * innerB) * H
         }
-        val baseArea = planAreaM2 * baseThicknessM
-        val concreteVolume = wallArea + baseArea // m³
-        val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
-        val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
+        val baseVolume = planAreaM2 * baseThicknessM
+        // No roof term: this page models an open-top tank only - no top slab, no roof beam - and its own wall check says
+        // so in words. A design with a roof would need its slab added here, and the page does not offer one.
+        val concreteVolume = wallVolume + baseVolume // m³
+        // The steel figure is not computed here. It is the bar schedule's own total, set in CalculatorEngine.designTank
+        // once the schedule can be built from this result: a volumetric ratio printed beside a schedule that lists the
+        // bars is two answers to one question, and the BOQ row took the ratio.
+        val steelWeight = 0.0 // kg, until the schedule totals it
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // 7. فحص السلامة (computed after the uplift check below): isSafe = no supported check failed; scope gaps are notAssessed checks
@@ -250,7 +265,7 @@ class ECPTank : TankDesign {
             sheetRefs += "HOOP MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 1, EACH FACE, EACH DIRECTION; THE EQUAL SPLIT BETWEEN THE TWO FACES IS AN APP DECISION."
             // The percentage is not derivable from the rows without arithmetic, so the line states it and the limits the
             // bars were chosen under.
-            sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm)"
+            sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm). THE BOOK'S CLAUSE IS FOR A WALL IN COMPRESSION, WHERE THE HORIZONTAL STEEL TIES THE VERTICAL; APPLIED HERE AS A FLOOR TO A WATER-RETAINING WALL IN BENDING - AN APP DECISION."
             sheetRefs += "HOOP AND BASE SHEAR: ECP 203 EQ 4-29."
             sheetRefs += if (betaCrTabulated(fy))
                 "HOOP CRACK CONTROL: ECP 203 TABLE 4-15 SERVICE STEEL STRESS LIMIT."
@@ -371,11 +386,12 @@ class ECPTank : TankDesign {
     }
 
     /**
-     * Rectangular wall: cantilever strip fixed at the base, triangular water load (the tank design notes, printed,
-     * h <= 3.0 m; the open-top tank has no roof beam, so the notes' two-way / one-way-vertical walls (which need a top support)
-     * are not modelled and a warning is raised above 3.0 m).
+     * Rectangular wall: cantilever strip fixed at the base, triangular water load. The cantilever is sound engineering
+     * but no printed basis for it is in the references held, so it is an app model; h <= 3.0 m is an app limit, and the
+     * open-top tank has no roof beam, so two-way / one-way-vertical walls (which need a top support) are not modelled and
+     * a warning is raised above 3.0 m.
      * Working M = gamma_w*h^3/6, shear V = gamma_w*h^2/2, Mu = 1.4 M (ECP 203-2025 Eq 3-3).
-     * Steel: As = Mu/(betaCr*fy/gamma_s*z) (notes; betaCr = ECP 203-2025 Tables 4-14/4-15), min rho per ECP 203-2025.
+     * Steel: As = Mu/(betaCr*fy/gamma_s*z) (app method; betaCr = ECP 203-2025 Tables 4-14/4-15), min rho per ECP 203-2025.
      * Horizontal steel: the same minimum, each face (ECP 203-2025, per face and per direction).
      */
     private fun designRectangularWall(
@@ -402,7 +418,7 @@ class ECPTank : TankDesign {
         val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203 Table 4-1
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203 البند 4-3-2-7 وجدول 6-14), 5Φ12/m (the tank design notes))")
+        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203 البند 4-3-2-7 وجدول 6-14), 5Φ12/m (app value, no printed basis in the references held))")
 
         val barDiameter = des.dia
         val spacing = des.spacing
@@ -417,7 +433,7 @@ class ECPTank : TankDesign {
         val rhoHorizontalTotal = horizontalTotalMin(fy)
         val asHorizontalFace = max(
             max(rhoMinSection3(wallThickness) * b * wallThickness, rhoHorizontalTotal * b * wallThickness / 2.0),
-            5.0 * PI * 10.0 * 10.0 / 4.0   // >= 5Φ10/m secondary steel (the tank design notes)
+            5.0 * PI * 10.0 * 10.0 / 4.0   // >= 5Φ10/m secondary steel (app value, no printed basis in the references held)
         )
         val hDiaMin = max(8.0, 0.25 * barDiameter)
         val hBarDia = max(selectBarsSafeECP(asHorizontalFace).first, hDiaMin)
@@ -475,7 +491,7 @@ class ECPTank : TankDesign {
         // check, so the sum is reported in this row's own text and in the notes instead of as a row of its own.
         val rhoBothFaces = 2.0 * rho
         // Which of the wall's three minimums governs, named from the numbers rather than assumed: the face ratio on b.t,
-        // Eq [4-9] on b.d, or the notes' five bars of 12 mm.
+        // Eq [4-9] on b.d, or five 12 mm bars per metre (an app value).
         // Read off the design, not recomputed: the row prints the area the design applied and the rule it came from, so
         // the label and the number cannot come from different rules.
         val faceArea = rhoFaceMin * b * wallThickness
@@ -498,7 +514,7 @@ class ECPTank : TankDesign {
         ))
         codeNotes.add("Governing wall minimum: " + governingRule + ".")
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203 Eq 3-3)")
+        codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (app model, no printed basis in the references held; factor ECP 203 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203 Tables 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
         val barNotes = mutableListOf<String>()
         barNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
@@ -713,7 +729,7 @@ class ECPTank : TankDesign {
 
         var asRequired = Mu_Nmm / (fs * leverArm)
         // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
-        // never less than the tank notes' 5 bars of 12 mm per metre.
+        // never less than five 12 mm bars per metre (an app value, no printed basis in the references held).
         val rhoTop = rhoMinSection3(baseThickness)
         val asMin = max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
         if (asRequired < asMin) {
@@ -776,7 +792,16 @@ barNotes = barNotes,
      */
     internal fun tankCover(fcu: Double): Double = max(coverSection3(fcu), WATER_CONTACT_COVER)
 
-    /** ECP 203-2025 clause 4-3-2-7 item 1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
+    /**
+     * ECP 203-2025 clause 4-3-2-7 item هـ-1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per
+     * direction.
+     *
+     * Provenance, so the number is not "verified" by a comment that never saw the page: the supplied scan is missing the
+     * page that carries this clause's heading - a page of Tables 4-14/4-15, footed 4-84, sits in its place - so the
+     * number rests on two readings of the item itself, both of which record it as 4-3-2-7 with items هـ-1 and هـ-2. The
+     * structure agrees: the crack-control clause before it already spends its item هـ, so a different clause starts on
+     * the missing page. The number stands until a copy carrying that page settles it, and only the number would change.
+     */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
         t >= 600.0 -> 0.0030
@@ -801,8 +826,14 @@ barNotes = barNotes,
     )
 
     /**
-     * ECP 203 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30% of the gross section at fy = 240
-     * and 0.25% at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
+     * ECP 203 clause 6-5-2-2-2: the TOTAL horizontal steel of a wall is not less than 0.30% of the gross section at
+     * fy = 240 and 0.25% at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
+     *
+     * Two things about the citation. The number is 6-5-2-2-2 and not 6-5-2-2: the book prints this rule under "التسليح
+     * الأفقي" inside the simplified wall method, and the sheet cited the parent clause, which is the method and not the
+     * minimum. And the clause is written for a wall in compression, where the horizontal steel contains the vertical; a
+     * tank wall is a member in bending under water pressure, so applying this floor to it is an app decision, and the
+     * sheet says so beside the number.
      */
     internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025
 
@@ -925,8 +956,8 @@ barNotes = barNotes,
     )
 
     /**
-     * Flexural steel for a water-retaining 1 m strip: As = Mu / (betaCr * fy/gamma_s * z) (the tank design notes printed with
-     * betaCr from ECP 203-2025 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203-2025).
+     * Flexural steel for a water-retaining 1 m strip: As = Mu / (betaCr * fy/gamma_s * z) (an app method; betaCr from
+     * ECP 203-2025 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203-2025).
      * The bar diameter is chosen first because betaCr and d depend on it.
      */
     internal fun designWaterFlexure(
@@ -941,13 +972,14 @@ barNotes = barNotes,
         val b = 1000.0
         val fs = fy / GAMMA_S
         val rhoMin = rhoMinOverride ?: rhoMinSection3(t)
-        // the tank design notes: tank slabs/walls, 5-10 bars per metre, minimum main steel 5Φ12/m on the tension side
+        // app value: tank slabs/walls, 5-10 bars per metre, minimum main steel 5Φ12/m on the tension side. Sound as a
+        // floor for tank walls, but no printed basis for it is in the references held
         val fiveBars = 5.0 * PI * 12.0 * 12.0 / 4.0
         var last: FlexureDesign? = null
         for (dia in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
             val d = t - cover - dia / 2.0
             // The three minimums a wall's flexural steel carries, all evaluated: the face ratio on b.t (clause 4-3-2-7's
-            // band and Table 6-14's terms), clause 4-2-1-2-ح item 1's Eq [4-9] on b.d, and the notes' five bars. The
+            // band and Table 6-14's terms), clause 4-2-1-2-ح item 1's Eq [4-9] on b.d, and five 12 mm bars per metre. The
             // greater governs, and the caller names which one did.
             val faceArea = rhoMin * b * t
             val K = muNmm / (fcu * b * d * d)
@@ -960,7 +992,7 @@ barNotes = barNotes,
             val flexuralArea = if (applyFlexuralMin) EcpMinSteel.minimumArea(asFlex, b, d, t, fcu, fy) else 0.0
             val asMin = max(max(faceArea, flexuralArea), fiveBars)
             val minRule = when {
-                fiveBars >= asMin - 1e-9 -> "the tank design notes' five bars of 12 mm"
+                fiveBars >= asMin - 1e-9 -> "five 12 mm bars per metre (app value, no printed basis in the references held)"
                 flexuralArea >= asMin - 1e-9 -> "clause 4-2-1-2-ح item 1 on b·d (1.3 x the calculated steel, capped by Eq [4-9])"
                 else -> "the face minimum on b·t"
             }
@@ -977,7 +1009,7 @@ barNotes = barNotes,
 
 
     /**
-     * Rectangular ELEVATED tank floor (the tank design notes, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
+     * Rectangular ELEVATED tank floor (an app model; no printed basis in the references held): wf = tf*gamma_c + gamma_w*h,
      * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
      * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
      * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
@@ -1002,7 +1034,7 @@ barNotes = barNotes,
         val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203)")
-        codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
+        codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (app model, no printed basis in the references held)")
         val barNotes = mutableListOf<String>()
         barNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, des.dia.toInt(), des.spacing.toInt()))
         codeNotes.add("βcr = ${"%.2f".format(des.beta)}")
