@@ -71,6 +71,18 @@ class RaftTakeoffTest {
         assertTrue(basis.contains("psi_t 1.3 on the top layer and 1.0 on the bottom"))
     }
 
+    @Test fun theEcpTopLayerTakesItsTopBarFactorAndTheBottomLayerDoesNot() {
+        // ECP 203 Eq 4-66 carries eta = 1.30 for a bar with more than 300 mm of concrete below it, which in a 600 mm raft is
+        // the top layer. The takeoff passed the default 1.00 for both layers, so every ECP raft's top bars were lapped short.
+        val i = input(12000.0)
+        val bottom = RaftTakeoff.barCut(5900.0, 16.0, i, topBar = false)!!
+        val top = RaftTakeoff.barCut(5900.0, 16.0, i, topBar = true)!!
+        // ld = 0.75 x (360 / 1.15) / (4 x 0.30 x sqrt(25 / 1.5)) x 16 = 766.80 mm, and Class-of-1.3 gives 996.84 mm. With
+        // eta 1.3 on the top bar the development length is 996.84 and the lap 1295.89 mm - 299 mm longer for the same bar.
+        assertEquals(996.8358, bottom.lapMm, 0.01)
+        assertEquals(1295.8866, top.lapMm, 0.01)
+    }
+
     @Test fun aBarThatFitsTheStockIsOnePieceAndTheScheduleMatchesTheEngineSteel() {
         val i = input(12000.0)
         val res = RaftFoundationEngine.design(i)

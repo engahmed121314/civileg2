@@ -14,7 +14,9 @@ object RaftTakeoff {
 
     /** The lap every joint is cut to, from the selected code's own rule.
      *
-     *  ECP 203: the tension development length (Eq 4-66, Table 4-8) times 1.3. The reduction to the development length needs
+     *  ECP 203: the tension development length (Eq 4-66, Table 4-8) times 1.3, with eta 1.30 on a top bar that has more
+     *  than 300 mm of concrete below it - the same top-layer rule the ACI and SBC path takes, and the takeoff was passing
+     *  the default 1.00 there, so the top layer of every ECP raft was lapped 23 per cent short. The reduction to the development length needs
      *  both a provided area at least twice the required and no more than half the bars lapped at a section, and neither is
      *  known for a raft strip, so the 1.3 case is the one that applies.
      *
@@ -33,7 +35,10 @@ object RaftTakeoff {
         spacingMm: Double = 0.0, coverMm: Double = 0.0, topBar: Boolean = false
     ): Double? = when (input.code) {
         DesignCode.ECP -> RcDevelopmentLength.ecpTensionLap(
-            RcDevelopmentLength.ecpTension(input.fcu, input.fy, diaMm).length, null, null
+            RcDevelopmentLength.ecpTension(
+                fcuMpa = input.fcu, fyMpa = input.fy, dbMm = diaMm,
+                topBarWithMoreThan300mmBelow = topBar
+            ).length, null, null
         )
         DesignCode.ACI, DesignCode.SBC -> {
             val row = aciSbcRow(diaMm, spacingMm, coverMm)
