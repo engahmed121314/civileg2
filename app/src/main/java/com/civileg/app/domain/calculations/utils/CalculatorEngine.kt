@@ -1298,20 +1298,13 @@ class CalculatorEngine @Inject constructor(
         // paths, which are now only reached with a compressive or zero force.
         if (inputs.axialLoad < 0.0) {
             val demandKn = abs(inputs.axialLoad)
-            val en = when {
-                code == com.civileg.app.domain.entities.DesignCode.ECP ->
-                    "In tension: this repository holds no ECP steel code text, so no ECP tension factors exist here. The tension design in this engine is the AISC 360 basis, which is not ECP's, so no verdict is given."
-                connection == null ->
-                    "In tension: the connection at the member end is not known, so the net area, the shear-lag factor and the block-shear plane cannot be formed. Rupture or block shear usually governs a tension member, so a verdict on the gross area alone would be a green light on the limit that does not govern: the member is not pronounced safe."
-                abs(inputs.moment) > 1e-9 ->
-                    "In tension with a moment: the tension design forms the axial force only, and combined tension and bending has no path in this engine. Designing the axial force alone would be a verdict on half the demand, so no verdict is given."
-                else -> null
-            }
-            if (en != null) {
-                val ar = "عضو في الشد: " + if (code == com.civileg.app.domain.entities.DesignCode.ECP)
-                    "لا يوجد نص كود مصري للصلب في هذا المستودع، فلا تُصدر نتيجة أمان."
-                else
-                    "اتصال طرف العضو غير معروف، فلا يمكن تكوين المساحة الصافية ومعامل تأخر القص ومستوى انفصال الكتلة، ولا تُصدر نتيجة أمان."
+            // One decision for both languages: the Arabic half used to branch on two reasons while this one branched
+            // on three, so the moment case was explained as an unknown connection in Arabic. See SteelTensionRefusal.
+            val texts = com.civileg.app.domain.calculations.steel.SteelTensionRefusal.text(
+                code = code, connectionKnown = connection != null, momentKnM = inputs.moment
+            )
+            if (texts != null) {
+                val (ar, en) = texts
                 return steelMemberRefusal(section, memberType, ar, en)
             }
             // The design already exists: AISCSteelDesignEngine.designTensionMember forms the gross yielding, the net
