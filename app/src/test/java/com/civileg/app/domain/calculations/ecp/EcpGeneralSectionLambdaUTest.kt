@@ -78,12 +78,17 @@ class EcpGeneralSectionLambdaUTest {
     }
 
     /**
-     * He = 0.65 x 9000 = 5850 mm, i = 300 / sqrt(12) = 86.60 mm, lambda_u = 5850/86.60 = 67.55. Above Table 6-7's 50
-     * for a general section and below Table 6-8's 100, so the page must read it against the 100, say so, and name the
-     * shape general. With the rectangular 30 it printed "above the limit on at least one axis" and a 6-4-5-a warning.
+     * He = H0 = 8000 mm at 6-4-5-1 Eq 6-33 with both alphas at 10, i = 300 / sqrt(12) = 86.60 mm, lambda_u =
+     * 8000/86.60 = 92.38. Above Table 6-7's 50 for a general section and below Table 6-8's 100, so the page must read it
+     * against the 100, say so, and name the shape general. With the rectangular 30 it printed "above the limit on at
+     * least one axis" and a 6-4-5-a warning.
+     *
+     * The fixture was 9.0 m while He came from an end-condition k of 0.65. The clause's He is the whole H0, and at 9.0 m
+     * that is lambda_u 103.92 - above the ceiling this test exists to stay inside - so the length moved to 8.0 m rather
+     * than a new expectation being written onto a case that no longer exists.
      */
     @Test
-    fun generalSectionAtLambda67_isInsideTheCeiling() {
+    fun generalSectionAtLambda92_isInsideTheCeiling() {
         val result = ECPAdvancedColumn().designAdvancedColumn(
             columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = ColumnType.LShaped(legWidth = 500.0, legDepth = 500.0, thickness = 300.0),
@@ -92,7 +97,7 @@ class EcpGeneralSectionLambdaUTest {
             axialLoad = 1500.0,
             momentX = 100.0,
             momentY = 0.0,
-            unsupportedLength = 9.0,
+            unsupportedLength = 8.0,
             endConditions = fixedEnds,
             connectedSlab = ConnectedSlabType.SOLID,
             hasCap = false,
@@ -101,12 +106,12 @@ class EcpGeneralSectionLambdaUTest {
             braced = true
         )
 
-        assertEquals(67.55, result.slendernessRatio, 0.01)
-        assertTrue("lambda_u = 67.55 is above Table 6-7's 50 for a general section", result.isSlender)
+        assertEquals(92.38, result.slendernessRatio, 0.01)
+        assertTrue("lambda_u = 92.38 is above Table 6-7's 50 for a general section", result.isSlender)
         val ceiling = result.codeNotes.firstOrNull { it.contains("6-4-5-a") }
         assertNotNull("the page prints the Table 6-8 ceiling", ceiling)
         assertTrue(ceiling!!, ceiling.contains("the slenderness limit is 100 for a general section"))
-        assertTrue(ceiling, ceiling.contains("lambda_u = H0/i = 5850/87 = 67.55"))
+        assertTrue(ceiling, ceiling.contains("lambda_u = H0/i = 8000/87 = 92.38"))
         assertTrue(ceiling, ceiling.contains("inside the limit"))
         assertTrue(
             "a column inside the ceiling must not be warned against 6-4-5-a",
@@ -115,7 +120,8 @@ class EcpGeneralSectionLambdaUTest {
     }
 
     /**
-     * He = 0.65 x 15000 = 9750 mm, i = 86.60 mm, lambda_u = 112.58, above the 100 of Table 6-8. Table 6-9 prints a
+     * He = H0 = 15000 mm at Eq 6-33 with both alphas at 10, i = 86.60 mm, lambda_u = 173.21, above the 100 of
+     * Table 6-8. Table 6-9 prints a
      * rectangular set and a circular one and no row for lambda_u, so the page must say the relaxation has nothing to
      * offer this shape rather than name the rectangular 35 of 6-9-a.
      */
@@ -138,7 +144,7 @@ class EcpGeneralSectionLambdaUTest {
             braced = true
         )
 
-        assertEquals(112.58, result.slendernessRatio, 0.01)
+        assertEquals(173.21, result.slendernessRatio, 0.01)
         assertTrue(result.codeNotes.any { it.contains("no relaxation is printed for a general section") })
         assertTrue(result.warnings.any { it.contains("no general-section row") })
         assertTrue(
