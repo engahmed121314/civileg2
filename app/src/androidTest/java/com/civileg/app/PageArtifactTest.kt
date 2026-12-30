@@ -3995,7 +3995,7 @@ class PageArtifactTest {
                         (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
                 }
             }
-            if (namedRows == 0 && s.changeRowsNoneWhy == null) {
+            if (namedRows.isEmpty() && s.changeRowsNoneWhy == null) {
                 k.failures += "INPUT CHANGE: " + id + " names no row that must move and gives no reason, so its " +
                     "pair would pass on any line changing at all: name the rows in changeMustMove, or say in " +
                     "changeRowsNoneWhy why this page has none"
