@@ -89,6 +89,13 @@ tank             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 steel            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 hordi_slab       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# flat_slab_short is the flat slab page with the panel cut to 4.5 m square: same page, same export row, and its spec
+# sets the two spans and nothing else. It exists to render the sheet where SECTION A-A's four callouts and SECTION
+# B-B's four are drawn on top of each other - A-A's section base is planY0 + ly - 1900 and B-B's is fixed at planY0 +
+# 900, so the gap between the pairs shrinks one millimetre per millimetre taken off ly, and the 2779 mm they hold on
+# the 7.5 m panel is gone at 4.5 m. It owes the flat_slab set, and its run is expected red on the overlap checker
+# until the callout step is fixed: a frame that shows the defect is the point of the case.
+flat_slab_short  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # wind_load and concrete_mix export a report and draw no sheet: the wind page reports pressures and coefficients and

@@ -3083,6 +3083,36 @@ class PageArtifactTest {
             requiredPlaces = 2,
             requiredReportStrings = listOf("Governing: punching shear")
         )
+        // The same page on a 4.5 m square panel, as its own case and not as a change to the one above.
+        //
+        // The four callouts that sit in the gap between SECTION A-A and SECTION B-B are placed from each section's own
+        // base, and the two bases are not both driven by the panel: B-B's is fixed at planY0 + 900 and A-A's is
+        // planY0 + ly - 1900 (FlatSlabDxfSheet.kt, the two section() calls). So every millimetre taken off ly moves
+        // A-A's four labels one millimetre toward B-B's, and the pairs that are 2779 mm apart on the 7.5 m panel - A-A's
+        // column-strip BOT label at y 8992.5 against B-B's column-strip TOP at y 6213.5, read from this page's own
+        // 03-drawing.dxf of 28 Dec - land on each other 3000 mm further down, at 4.5 m.
+        //
+        // What this case is for is the frame. It sets the two spans and leaves every other field on the page's default,
+        // and it declares no layout at all: the sheet it renders is the evidence, and the run's overlap checker names
+        // any string printed on top of another. A case that asserted where the labels should be would be answering the
+        // question this case exists to ask.
+        "flat_slab_short" -> PageSpec(
+            open = "home_flat_slab", design = "fs_design_button",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "flat_slab_export_pdf",
+            labels = listOf("Lx (m)" to "4.5", "Ly (m)" to "4.5"),
+            // The driven input is the span the sheet is laid out on, so the pair proves the drawing answered the new
+            // panel rather than the one it had a moment before. It is the longer of the two spans that moves: a panel
+            // that grows is a design that still stands, where a 200 mm slab on this one may not.
+            changeLabel = "Ly (m)", changeFrom = "4.5", changeTo = "5.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The one sentence this case declares is the page's own title, which is true at any panel size. The sheet's
+            // own lines cannot be declared here: this page draws its sheet in a Compose canvas and exports the DXF from
+            // a button, so it composes no DxfSheetView and 03-drawing-boxes.txt records no sheet text (see
+            // sheetSurfaceNone below) - a sheet sentence named as a required string would be asserted against a dump
+            // that cannot hold it. A sheet that failed to appear is caught by the DXF step's own failure, by name.
+            requiredPageRes = listOf(com.civileg.app.R.string.fs_title)
+        )
         // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
         // component (DesignInputField, StrapInputField, NumberField) rather than a tagged form. The label
         // text below is the English string each screen passes to that component.
@@ -3453,6 +3483,9 @@ class PageArtifactTest {
      */
     private val sheetSurfaceNone: Map<String, String> = mapOf(
         "flat_slab" to "FlatSlabScreen draws ProfessionalFlatSlabDrawing, a Compose canvas, and exports the sheet from a button; it composes no DxfSheetView",
+        // The short-panel case is the same page and the same surface: its sheet is the DXF the page exports, not a
+        // view on the screen, so its boxes file is silent for the same reason and says so by name.
+        "flat_slab_short" to "FlatSlabScreen draws ProfessionalFlatSlabDrawing, a Compose canvas, and exports the sheet from a button; it composes no DxfSheetView",
         "waffle_slab" to "WaffleSlabScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
         "pile" to "PileFoundationScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
         "steel" to "SteelDesignScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
