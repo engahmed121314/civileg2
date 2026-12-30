@@ -41,6 +41,16 @@ class SteelDrawingLabelsTest {
         "3D PERSPECTIVE (Wireframe)" to "perspectiveTitle"
     )
 
+
+    /** The short status words the page prints where a value is absent or not computed. */
+    private val statusWords = mapOf(
+        "not designed" to "steel_not_designed",
+        "not itemised" to "steel_not_itemised",
+        "no section entered" to "steel_no_section_entered",
+        "(PARTIAL)" to "steel_partial",
+        "(entered, not checked)" to "steel_entered_not_checked"
+    )
+
     private fun stringValue(xml: String, key: String): String? =
         Regex("""<string name="${Regex.escape(key)}">([^<]*)</string>""").find(xml)?.groupValues?.get(1)
 
@@ -77,4 +87,24 @@ class SteelDrawingLabelsTest {
             assertFalse("$english must not be drawn as a literal", page.contains("drawText(text = \"$english\""))
         }
     }
+
+    @Test
+    fun everyStatusWordIsAStringResourceWithBothLanguages() {
+        val values = res("main/res/values/strings.xml").readText(charset = Charsets.UTF_8)
+        val arabic = res("main/res/values-ar/strings.xml").readText(charset = Charsets.UTF_8)
+        val page = res("main/java/com/civileg/app/ui/compose/screens/SteelDesignScreen.kt")
+            .readText(charset = Charsets.UTF_8)
+        statusWords.forEach { (english, key) ->
+            assertEquals("$key must carry what the page printed", english, stringValue(values, key))
+            val ar = stringValue(arabic, key)
+            assertTrue("$key is missing from values-ar", ar != null && ar.isNotBlank())
+            assertTrue("$key's Arabic must differ from its English", ar != english)
+            assertTrue("the page must use R.string.$key", page.contains("R.string.$key"))
+            assertFalse("the literal \"$english\" is back beside the resource", page.contains("\"$english\""))
+        }
+        // The one remaining English-only status word is a default inside a non-composable factory, not a page label.
+        assertTrue("the connection factory still records its absence in words",
+            page.contains("surfaceTreatment = \"not recorded\""))
+    }
+
 }

@@ -548,7 +548,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
-            ResultRow(stringResource(R.string.steel_weight_m2) + " (PARTIAL)", "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
+            ResultRow(stringResource(R.string.steel_weight_m2) + " " + stringResource(R.string.steel_partial), "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(SteelNoteArabic.takeoffKey(k), "${String.format("%.2f", v)} Tons") }
             ResultRow(stringResource(R.string.steel_base_plate_row), stringResource(R.string.steel_not_computed_not_designed))
@@ -805,7 +805,7 @@ fun SecondaryMembersCard(res: SecondaryMembersResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
+            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " " + stringResource(R.string.steel_entered_not_checked) } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
         }
     }
 }
@@ -3101,7 +3101,7 @@ fun SteelStructureAndBOMTab(
                     // Shop Drawing
                     val dxfBlockedReason = if (finalResult != null) viewModel.dxfUnavailableReason() else null
                     val lastInputs = viewModel.getLastWarehouseInputs
-                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "no section entered"
+                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: stringResource(R.string.steel_no_section_entered)
                     SteelShopDrawingPreview(
                         sectionName = sectionName,
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
@@ -3701,22 +3701,22 @@ fun SteelBOMTable(
             BOMRow(
                 item = stringResource(R.string.steel_bom_columns),
                 quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
-                weight = "not itemised",
-                section = result.mainFrame.columnSection?.sectionName ?: "not designed"
+                weight = stringResource(R.string.steel_not_itemised),
+                section = result.mainFrame.columnSection?.sectionName ?: stringResource(R.string.steel_not_designed)
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_rafters),
                 quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
-                weight = "not itemised",
+                weight = stringResource(R.string.steel_not_itemised),
                 section = result.mainFrame.rafterSection.sectionName
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_purlins),
                 quantity = "${result.secondaryMembers.purlinCount}",
-                weight = "not itemised",
-                section = result.secondaryMembers.purlinSection?.sectionName ?: "not designed"
+                weight = stringResource(R.string.steel_not_itemised),
+                section = result.secondaryMembers.purlinSection?.sectionName ?: stringResource(R.string.steel_not_designed)
             )
 
             Divider()

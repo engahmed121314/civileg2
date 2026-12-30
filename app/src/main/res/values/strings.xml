@@ -4655,4 +4655,9 @@
     <string name="steel_drawing_menu">Menu</string>
     <string name="steel_bracing_elevation">X-bracing elevation</string>
     <string name="steel_none">none</string>
+    <string name="steel_not_designed">not designed</string>
+    <string name="steel_not_itemised">not itemised</string>
+    <string name="steel_no_section_entered">no section entered</string>
+    <string name="steel_partial">(PARTIAL)</string>
+    <string name="steel_entered_not_checked">(entered, not checked)</string>
 </resources>
