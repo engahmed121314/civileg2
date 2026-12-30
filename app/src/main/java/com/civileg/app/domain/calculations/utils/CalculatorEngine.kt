@@ -3019,10 +3019,16 @@ class CalculatorEngine @Inject constructor(
         // width x depth, and ACIColumn.biaxialUtilization lays the bars on the perimeter of that rectangle. An L or a T
         // would therefore come back with its bounding rectangle's capacity - a different section, so the refusal is
         // named here with the methods that decide it rather than printed as a verdict the engine did not compute.
+        // The section's own box, not the passed width and depth: those are the page's two-side row, which a T and an L
+        // do not show, and a refusal that printed them would put a stale 300 x 300 in the one message whose job is to be
+        // trusted.
+        val sectionBox = section?.outline?.pointsMm?.let { pts ->
+            (pts.maxOf { it.first } - pts.minOf { it.first }) to (pts.maxOf { it.second } - pts.minOf { it.second })
+        }
         val aciSectionRefusal: ColumnSectionSentenceArabic.ReadAsRectanglePieces? =
             if (section != null && domainCode == DesignCode.ACI) {
                 ColumnSectionSentenceArabic.ReadAsRectanglePieces(
-                    section.shapeName, width, depth,
+                    section.shapeName, sectionBox?.first ?: width, sectionBox?.second ?: depth,
                     codeName = "ACI",
                     steelMethod = "ACIColumn.calculateReinforcement",
                     contourMethod = "ACIColumn.biaxialUtilization"
@@ -3033,7 +3039,7 @@ class CalculatorEngine @Inject constructor(
                 // rectangle's perimeter. Refused here for the same reason and in the same words, with SBC's own methods
                 // named, so the page never prints a rectangle's capacity as an L's.
                 ColumnSectionSentenceArabic.ReadAsRectanglePieces(
-                    section.shapeName, width, depth,
+                    section.shapeName, sectionBox?.first ?: width, sectionBox?.second ?: depth,
                     codeName = "SBC",
                     steelMethod = "SBCColumn.calculateReinforcement",
                     contourMethod = "ACIColumn.biaxialUtilization"
