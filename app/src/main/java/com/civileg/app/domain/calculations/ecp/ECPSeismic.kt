@@ -47,9 +47,10 @@ class ECPSeismic(
      */
     private val ct: Double = 0.075,
     /**
-     * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
-     * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
-     * ECP 201-2012 shows only the period test). null = unknown: lambda = 1.00 (conservative).
+     * Number of storeys above foundation. ECP 201-2012 8-3-7-2-2 item 2, with Eq. 8-16, carries lambda = 0.85
+     * where T1 is not more than 2 Tc AND the building has more than two storeys, and 1.00 where T1 exceeds 2 Tc.
+     * The storey count is what decides the second condition, so it is an input here and not a note. null = unknown:
+     * lambda = 1.00, the unreduced value, and the result says the reduction was not applied.
      */
     private val storeys: Int? = null,
     /**
