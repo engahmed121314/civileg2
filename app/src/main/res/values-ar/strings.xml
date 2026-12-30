@@ -2764,8 +2764,8 @@
     <string name="seismic_ecp_detailing_met">الإطار يستوفي اشتراطات المطاولة المحدودة بالبند ‎6-8-2-2‎</string>
     <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند ‎6-8-2-1‎)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع.</string>
     <string name="seismic_spectrum_type">نوع الطيف (جدول ‎8-3‎ من ECP 201؛ البند ‎8-4-2-1‎)</string>
-    <string name="seismic_spectrum_type_1">Type 1</string>
-    <string name="seismic_spectrum_type_2">Type 2</string>
+    <string name="seismic_spectrum_type_1">نوع 1</string>
+    <string name="seismic_spectrum_type_2">نوع 2</string>
     <string name="seismic_spectrum_type_1_applies">كل مناطق الجمهورية</string>
     <string name="seismic_spectrum_type_2_applies">الشريط الساحلي حتى 40 كم من البحر المتوسط (البند ‎8-4-2-1‎)</string>
     <string name="seismic_spectrum_type_result">نوع الطيف</string>
@@ -4549,4 +4549,35 @@
     <string name="steel_conn_end_note">الوصلات بالمسامير والمركبة غير معروضة هنا: قطر المسمار وعدده وتوزيعه هي التي تحدد المساحة الصافية ومعامل تأخر القص، وهذه الصفحة لا تجمعها.</string>
     <string name="steel_conn_welded_note">ملحومة: التصميم يأخذ المساحة الكلية بمعامل U = 1.0، وهي قيمة الجدول D3.1 للحام العرضي. طول اللحام واتجاهه لا يُقرآن، فلا يُصمَّم اللحام الطولي هنا.</string>
     <string name="steel_pu_demand_kn">Pu = %1$s كيلونيوتن شد</string>
+    <string name="column_zone_confined_bottom">منطقة الحصر، الأسفل</string>
+    <string name="column_zone_confined_top">منطقة الحصر، الأعلى</string>
+    <string name="column_zone_between">بين المنطقتين</string>
+    <string name="column_zone_stair_stirrups">كانات السلم</string>
+    <string name="chk_circular_section">قطاع دائري</string>
+    <string name="chk_flexure">الانحناء</string>
+    <string name="chk_suffix_bottom">الأسفل</string>
+    <string name="chk_suffix_top">الأعلى</string>
+    <string name="chk_heel_flexure">انحناء الكعب</string>
+    <string name="chk_toe_flexure">انحناء الإصبع</string>
+    <string name="chk_second_order">عزم الرتبة الثانية (6.2.6)</string>
+    <string name="chk_slender_upper">الحد الأعلى للنحافة (جدول ‎6-8‎)</string>
+    <string name="chk_stem_anchorage">تثبيت الجذع</string>
+    <string name="chk_stirrup_spacing">تباعد الكانات</string>
+    <string name="chk_strap_bottom_placement">وضع أسياخ كمرة الشد السفلية</string>
+    <string name="chk_strap_top_placement">وضع أسياخ كمرة الشد العلوية</string>
+    <string name="chk_strap_flexure">انحناء كمرة الشد (As)</string>
+    <string name="step_cover">الغطاء الخرساني</string>
+    <string name="step_geometry">الأبعاد الهندسية</string>
+    <string name="step_group_efficiency">كفاءة المجموعة</string>
+    <string name="step_heel_top_steel">حديد الكعب العلوي</string>
+    <string name="step_lateral_per_pile">القدرة الجانبية (لكل خازوق)</string>
+    <string name="step_pile_reinforcement">تسليح الخوازيق</string>
+    <string name="step_reinforcement">تسليح</string>
+    <string name="step_service_load_area">حمل الخدمة ومساحة المخطط</string>
+    <string name="step_single_pile_capacity">قدرة الخازوق الواحد</string>
+    <string name="step_stem_bar_anchorage">تثبيت أسياخ الجذع في القاعدة</string>
+    <string name="step_stem_shear">قص الجذع</string>
+    <string name="step_toe_bottom_steel">حديد الإصبع السفلي</string>
+    <string name="chk_flexure_bottom">الانحناء - الأسفل</string>
+    <string name="chk_flexure_top">الانحناء - الأعلى</string>
 </resources>

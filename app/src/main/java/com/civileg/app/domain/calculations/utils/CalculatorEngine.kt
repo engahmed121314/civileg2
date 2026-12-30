@@ -281,7 +281,21 @@ class CalculatorEngine @Inject constructor(
          * A row that states a fact about the section and carries no verdict. It prints as INFO in the report, it never
          * decides the banner, and it is not part of any "all checks passed" reading.
          */
-        val informational: Boolean = false
+        val informational: Boolean = false,
+        /**
+         * The sentence behind a short [name]: why the row is what it is, printed under the row rather than in its name.
+         *
+         * Some rows are named by an explanation - the slender ceiling row said "Slender upper limit (Table 6-8); 6-4-5-b
+         * relaxation to Table 6-9-a not applied (primary moments from external loads, e/t not above 0.05, ultimate load
+         * within the tabulated ratio)" - and a name that long is not a name: it makes the row a paragraph and pushes the
+         * number away from the label it belongs to. The name is shortened and this carries the reasoning, so nothing
+         * comes off the card.
+         *
+         * Null on every row that has no explanation of its own, and on a result saved before this field existed: results
+         * are stored as JSON, so a record written by an older build has no value here. Same shape and same reason as
+         * [reason].
+         */
+        val detail: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -2834,12 +2848,16 @@ class CalculatorEngine @Inject constructor(
                 // reader most needs to see, and dropping the row leaves him unable to tell it from a column that passed.
                 if (domainCode == DesignCode.ECP && (isSlender || slendernessRefused))
                     DesignSafetyCheck(
-                        "Slender upper limit (Table 6-8); 6-4-5-b relaxation to Table 6-9-a not applied (primary moments from external loads, e/t not above 0.05, ultimate load within the tabulated ratio)",
+                        "Slender upper limit (Table 6-8)",
                         slenderness, ecpMaxSlenderness, "",
                         withinEcpMaxSlenderness && !slendernessRefused,
                         notAssessed = slendernessRefused,
                         reason = slendernessRefusalReason,
-                        key = KEY_SLENDERNESS
+                        key = KEY_SLENDERNESS,
+                        // The reasoning the row's name used to carry. It stays on the card, under the row, because it is
+                        // the reason the 6-4-5-b relaxation was not applied and the row says "not applied".
+                        detail = "6-4-5-b relaxation to Table 6-9-a not applied: primary moments from external loads, " +
+                            "e/t not above 0.05, ultimate load within the tabulated ratio"
                     ) else null
             ),
             isSafe = isSafe,

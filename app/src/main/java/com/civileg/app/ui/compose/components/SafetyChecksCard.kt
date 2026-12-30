@@ -94,6 +94,16 @@ fun SafetyChecksCard(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
+                        // The sentence behind a short name. It belongs to the row, so it prints whether the row ran or
+                        // not, and it is English prose from the engine exactly as the reason is: the row's name is
+                        // worded, the reasoning is quoted.
+                        row.explanation?.let {
+                            AppText(
+                                it,
+                                fontSize = smallLine,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (row.state == CheckRowState.DID_NOT_RUN) {
                             // A reason is one English sentence written by whichever engine produced the check. The card
                             // assembles the Arabic from its parts; a producer that has not been filled in yet says so

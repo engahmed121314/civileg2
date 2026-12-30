@@ -41,6 +41,41 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Floor Support Confirmation" to R.string.chk_tank_floor_support,
     "Circular Tank Method" to R.string.chk_tank_circular,
     "Uplift Safety Factor (informational)" to R.string.chk_tank_uplift_info,
+    // The column, strap-beam and second-order rows: the engine's own names for them were printed in English on an
+    // Arabic card. Where the app already printed Arabic for the concept the entry points at that string; the three
+    // composed names ("Circular section", the strap-beam placements) get one string each rather than a second
+    // vocabulary invented here.
+    "Axial Capacity" to R.string.column_axial_capacity,
+    "Biaxial Moment" to R.string.column_check_biaxial,
+    "Column section" to R.string.footing_view_column,
+    "Crack width" to R.string.rebar_tab_crack,
+    "Deflection Check" to R.string.waffle_slab_deflection_check,
+    // The engine writes this one with a lower-case w, so the entry above it never matched.
+    "One-way Shear" to R.string.check_one_way_shear,
+    "Reinforcement Ratio" to R.string.column_reinforcement_ratio,
+    "Slenderness" to R.string.column_slenderness,
+    "Circular section" to R.string.chk_circular_section,
+    "Flexure" to R.string.chk_flexure,
+    // Listed whole, not only as a term plus a qualifier: a lookup that answers "which resource words this name" has to
+    // answer for the name the engine emits, and one name cannot be two resources. The suffix machinery below still
+    // composes a qualifier the table has no full entry for - the footing numbers - so a new suffix costs one line.
+    "Flexure - Bottom" to R.string.chk_flexure_bottom,
+    "Flexure - Top" to R.string.chk_flexure_top,
+    "Heel Flexure" to R.string.chk_heel_flexure,
+    "Toe Flexure" to R.string.chk_toe_flexure,
+    "Second-order moment (6.2.6)" to R.string.chk_second_order,
+    // A row name that was really an explanation. The card prints the limit and the ratio beside it; the sentence behind
+    // the name (6-4-5-b relaxation, e/t, the tabulated ratio) is the engine's reasoning, not a row label, and printing
+    // it whole made the row name a paragraph.
+    // The short name the row now carries, and the long one it carried before this field existed: a result saved by an
+    // older build still names the row that way, and a stored result is not re-worded by a later build.
+    "Slender upper limit (Table 6-8)" to R.string.chk_slender_upper,
+    "Slender upper limit (Table 6-8); 6-4-5-b relaxation to Table 6-9-a not applied (primary moments from external loads, e/t not above 0.05, ultimate load within the tabulated ratio)" to R.string.chk_slender_upper,
+    "Stem Anchorage" to R.string.chk_stem_anchorage,
+    "Stirrup spacing" to R.string.chk_stirrup_spacing,
+    "Strap Beam Bottom Bar Placement" to R.string.chk_strap_bottom_placement,
+    "Strap Beam Top Bar Placement" to R.string.chk_strap_top_placement,
+    "Strap Beam Flexure (As)" to R.string.chk_strap_flexure,
     "Crack Width" to R.string.check_crack_width,
     "Crack Control (fs)" to R.string.check_crack_control,
     "Waist Thickness" to R.string.chk_st_waist,
@@ -114,9 +149,25 @@ private val checkNameResources: Map<String, Int> = mapOf(
  */
 private const val MINIMUM_GOVERNS = "minimum governs ("
 
+/**
+ * The resource for an engine's check name, or null when the table has no entry.
+ *
+ * The map is keyed on the engine's own spelling, because that is what a reader checks the table against; the lookup
+ * folds the case on both sides, because a table written by hand will always be one capital out somewhere - the engine
+ * writes "One-way Shear" where the table was written "One-Way Shear", and that row printed English for it.
+ */
+internal fun checkNameResourceFor(name: String): Int? =
+    checkNameResources[name] ?: checkNameByLower[name.lowercase()]
+
+/** The same table, keyed by the lower-case form of each engine spelling, so a capital letter cannot lose a row. */
+private val checkNameByLower: Map<String, Int> = checkNameResources.entries.associate { it.key.lowercase() to it.value }
+
 private val suffixResources: Map<String, Int> = mapOf(
     "Footing 1" to R.string.chk_suffix_footing_1,
-    "Footing 2" to R.string.chk_suffix_footing_2
+    "Footing 2" to R.string.chk_suffix_footing_2,
+    // "Flexure - Bottom" and "Flexure - Top": the direction is a qualifier on the term, not a second name.
+    "Bottom" to R.string.chk_suffix_bottom,
+    "Top" to R.string.chk_suffix_top
 )
 
 /** The arm descriptions the footing engines put inside a "minimum governs (...)" suffix, after the clause. */
@@ -133,9 +184,13 @@ fun localizedCheckName(name: String): String {
     if (name.startsWith(flagPrefix)) return stringResource(R.string.chk_st_flag_prefix) + " " + localizedCheckName(name.removePrefix(flagPrefix))
     val geoPrefix = "Geometry limit: "
     if (name.startsWith(geoPrefix)) return stringResource(R.string.chk_st_geo_prefix) + " " + localizedCheckName(name.removePrefix(geoPrefix))
-    checkNameResources[name]?.let { return stringResource(it) }
+    // Keyed on the engine's own spelling, matched without regard to case: the engine writes "One-way Shear" where the
+    // table was written from "One-Way Shear", and a table keyed by hand will always be one capital out somewhere. The
+    // map stays keyed by the engine's spelling - that is what a reader of the table checks it against - and the lookup
+    // folds the case on both sides.
+    checkNameResourceFor(name)?.let { return stringResource(it) }
     val parts = name.split(" - ", limit = 2)
-    val base = checkNameResources[parts[0]] ?: return name
+    val base = checkNameResources[parts[0]] ?: checkNameByLower[parts[0].lowercase()] ?: return name
     val head = stringResource(base)
     return if (parts.size == 2) "$head - ${localizedCheckSuffix(parts[1])}" else head
 }
@@ -143,6 +198,7 @@ fun localizedCheckName(name: String): String {
 @Composable
 private fun localizedCheckSuffix(suffix: String): String {
     suffixResources[suffix]?.let { return stringResource(it) }
+    suffixResources.entries.firstOrNull { it.key.equals(suffix, ignoreCase = true) }?.let { return stringResource(it.value) }
     if (!suffix.startsWith(MINIMUM_GOVERNS) || !suffix.endsWith(")")) return suffix
     val inner = suffix.substring(MINIMUM_GOVERNS.length, suffix.length - 1)
     val comma = inner.indexOf(',')
