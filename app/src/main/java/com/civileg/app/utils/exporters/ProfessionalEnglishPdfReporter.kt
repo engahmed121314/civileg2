@@ -1104,7 +1104,7 @@ object ProfessionalEnglishPdfReporter {
      * @param reportType Type of structural element being designed
      * @param title Report title (e.g., "Reinforced Concrete Beam Design Report")
      * @param subtitle Subtitle line
-     * @param designCode Design code name (e.g., "ACI 318-19")
+     * @param designCode Design code name (e.g., "ACI 318-14")
      * @param inputs Map of design input parameters
      * @param results Map of design result values
      * @param safetyChecks List of safety verification checks

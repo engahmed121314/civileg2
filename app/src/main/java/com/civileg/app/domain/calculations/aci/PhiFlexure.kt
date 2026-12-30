@@ -8,7 +8,7 @@ package com.civileg.app.domain.calculations.aci
  * tension-controlled end - and the same lower limit eps_ty = fy / Es. They differ in one place: the strain at which
  * the section becomes tension-controlled.
  *
- *   ACI 318-19, Table 21.2.2: tension-controlled at eps_ty + 0.003.
+ *   ACI 318-14, Table 21.2.2: tension-controlled at eps_ty + 0.003.
  *   SBC 304-CR-2018, clause 21.2.2, Table 21.2.2: tension-controlled at a fixed 0.005 for every grade, and clause
  *   21.2.2.1 permits eps_ty = 0.002 for Grade 420. The transition is the older form,
  *   0.65 + 0.25 (eps_t - eps_ty) / (0.005 - eps_ty).
@@ -42,7 +42,7 @@ object PhiFlexure {
 
     /** The two code tables this rule can state, named as a code choice rather than as a number. */
     enum class Code {
-        /** ACI 318-19 Table 21.2.2: tension-controlled at eps_ty + 0.003. */
+        /** ACI 318-14 Table 21.2.2: tension-controlled at eps_ty + 0.003. */
         ACI_318_19,
 
         /** SBC 304-CR-2018 clause 21.2.2 Table 21.2.2: tension-controlled at a fixed 0.005. */
