@@ -151,7 +151,7 @@ object ComplianceMatrix {
         "ACI" to ComplianceStandard("ACI 318", "ACI", "ACI 318-14 (ACI 318M-14)", aciConcrete + ecpRebar + aiscSteel + soilChecks,
             note = "The edition the app computes to, and the one the checklist's clause references are read against."),
         "SBC" to ComplianceStandard("Saudi Building Code", "SBC", "304-2018", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
-        "AISC" to ComplianceStandard("AISC 360-16", "AISC", "360-16", aiscSteel),
+        "AISC" to ComplianceStandard("AISC 360", "AISC", "360-16", aiscSteel),
         "AASHTO" to ComplianceStandard("AASHTO LRFD", "AASHTO", "8th Ed.", roadsChecks + bridgesChecks),
         "ASCE" to ComplianceStandard("ASCE 7", "ASCE", "", buildingsChecks),
         "TUNNEL" to ComplianceStandard("Tunnel Standards", "TUNNEL", "NFPA 502 / ISRM", tunnelsChecks)

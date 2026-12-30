@@ -248,7 +248,7 @@ object SteelFrameDesign {
                 forcesFromEnvelope = envelope != null,
                 isSafe = false, assessed = false,
                 reason = "axial demand N = ${fmt1(abs(puSigned))} kN is above 0.2 phi Pn = " +
-                    "${fmt1(BEAM_COLUMN_AXIAL_RATIO * axialCap)} kN on ${bestSection.name}, the AISC 360-16 H1-1b " +
+                    "${fmt1(BEAM_COLUMN_AXIAL_RATIO * axialCap)} kN on ${bestSection.name}, the AISC 360 H1-1b " +
                     "threshold: this member is a beam-column, and this page designs a beam as a beam",
                 warnings = warnings, codeNotes = codeNotes
             )
@@ -262,7 +262,7 @@ object SteelFrameDesign {
         // the engine implements H1-1a/H1-1b, so that is what the note says.
         if (code == DesignCode.SBC) codeNotes.add("SBC 306 - Chapter H (AISC H1 interaction, adopted basis)")
         else if (code == DesignCode.ECP) codeNotes.add("ECP 205 - البند 6 (AISC H1 interaction, adopted basis)")
-        else codeNotes.add("AISC 360-16 - Chapter H")
+        else codeNotes.add("AISC 360 - Chapter H")
 
         return SteelMemberDesignResult(
             memberId = member.id,

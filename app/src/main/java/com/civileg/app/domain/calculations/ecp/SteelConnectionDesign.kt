@@ -799,8 +799,8 @@ class SteelConnectionDesign {
             codeNotesEn.add("📌 ECP 205 8.5.2 Eq $eq: shear capacity = 0.6 × Fnv × As = 0.6 × ${"%.0f".format(getBoltShearStress(boltGrade))} × ${"%.0f".format(getBoltThreadArea(boltDiameter))} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""}")
             codeNotesEn.add("📌 ECP 205 8.5.2 e not applied: the 15 per cent reduction for M12 and M14 in 2 mm clearance holes needs a hole-clearance input this page does not have")
         } else {
-            codeNotes.add("📌 AISC 360-16 Table J3.2: مقاومة القص = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
-            codeNotesEn.add("📌 AISC 360-16 Table J3.2: shear capacity = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""}")
+            codeNotes.add("📌 AISC 360 Table J3.2: مقاومة القص = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
+            codeNotesEn.add("📌 AISC 360 Table J3.2: shear capacity = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""}")
         }
 
         // ===================== حساب مقاومة التحمل =====================
@@ -823,8 +823,8 @@ class SteelConnectionDesign {
             boltGrade = boltGrade,
             boltDiameter = boltDiameter
         )
-        codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
-        codeNotesEn.add("📌 AISC 360-16 Table J3.2 (adopted basis): tension capacity = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+        codeNotes.add("📌 AISC 360 Table J3.2 (adopted basis): مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+        codeNotesEn.add("📌 AISC 360 Table J3.2 (adopted basis): tension capacity = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
 
         // ===================== فحص حسب نوع الوصلة =====================
 

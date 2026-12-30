@@ -174,6 +174,33 @@ EDITION_SUFFIX = re.compile(
 
 KT_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
+_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\", "'": "'", "$": "$"}
+
+
+def kotlin_unescape(text: str) -> str:
+    """Decode a Kotlin string literal's escapes before the patterns read it.
+
+    Without this, a bidi isolate written as \u2069 reaches the year pattern as the four digits 2069, so two Arabic
+    strings that print no year at all were listed as edition-year citations because of it.
+    """
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c != "\\" or i + 1 >= n:
+            out.append(c)
+            i += 1
+            continue
+        nxt = text[i + 1]
+        if nxt == "u" and i + 6 <= n and re.fullmatch(r"[0-9a-fA-F]{4}", text[i + 2:i + 6]):
+            out.append(chr(int(text[i + 2:i + 6], 16)))
+            i += 6
+            continue
+        out.append(_ESCAPES.get(nxt, nxt))
+        i += 2
+    return "".join(out)
+
 # A Kotlin string literal is not the text it prints: "\u2069" is a bidi isolate mark, not the year 2069, and
 # "\u0643\u0648\u062f" is the Arabic word for code. Reading the source text instead of the value made two strings
 # in this tree count as citations - "\u2069" was read as the year 2069 next to the word "code" - and an entry that
@@ -283,7 +310,7 @@ def _kt_strings_with_lines(lines):
             out.append(c)
             i += 1
         for m in KT_STRING.finditer("".join(out)):
-            yield number, m.group(1)
+            yield number, kotlin_unescape(m.group(1))
 
 
 def printed_fragment(text: str):

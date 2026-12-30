@@ -362,7 +362,7 @@ object CompositeBeamDesign {
             "beams of concrete elements, and the chapter summary says in terms that composite structural " +
             "steel-concrete beams are not covered in that chapter. Its composite clauses are 16.4 (horizontal shear transfer in composite concrete flexural " +
             "members), 10.2.2 (composite columns) and 20.5 (headed shear stud reinforcement, the ASTM A1044 stud " +
-            "rail), and Chapter 17 covers headed studs as anchors. Those come from AISC 360-16 Chapter I, so this " +
+            "rail), and Chapter 17 covers headed studs as anchors. Those come from AISC 360 Chapter I, so this " +
             "result is SBC 304 demand over a resistance route SBC 304 does not contain."
         else -> null
     }

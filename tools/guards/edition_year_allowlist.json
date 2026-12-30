@@ -1,42 +1,6 @@
 {
-  "uncovered_ceiling": 10,
+  "uncovered_ceiling": 0,
   "entries": [
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/SteelFrameDesign.kt",
-      "fragment": "AISC 360-16",
-      "count": 2,
-      "document": null
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/AISCSteelDesignEngine.kt",
-      "fragment": "AISC 360-16",
-      "count": 9,
-      "document": null
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/compositebeam/CompositeBeamDesign.kt",
-      "fragment": "AISC 360-16",
-      "count": 1,
-      "document": null
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/SteelBasePlateDesign.kt",
-      "fragment": "AISC 360-16",
-      "count": 3,
-      "document": null
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/SteelConnectionDesign.kt",
-      "fragment": "AISC 360-16",
-      "count": 4,
-      "document": null
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt",
-      "fragment": "AISC 360-16",
-      "count": 7,
-      "document": null
-    },
     {
       "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt",
       "fragment": "SBC 301-CR-18",
@@ -58,12 +22,6 @@
         "pages": 360,
         "sha256": "761bf99a1905f1d9ac6daf0bedfb1e08445c26e3b7bbae3a91ae43ba05021ed3"
       }
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/steel/WarehouseBracing.kt",
-      "fragment": "AISC 360-16",
-      "count": 1,
-      "document": null
     },
     {
       "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
@@ -97,12 +55,6 @@
         "pages": 524,
         "sha256": "d2b49f8827a32fa5979a566ee3d5428d607966cb32c22b264972f152916d037d"
       }
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt",
-      "fragment": "AISC 360-16",
-      "count": 1,
-      "document": null
     },
     {
       "file": "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt",
@@ -171,6 +123,17 @@
       }
     },
     {
+      "file": "app/src/main/res/values/arrays.xml",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": {
+        "title": "Building Code Requirements for Structural Concrete (ACI 318) and Commentary (ACI 318RM-14)",
+        "edition": "ACI 318M-14",
+        "pages": 524,
+        "sha256": "d2b49f8827a32fa5979a566ee3d5428d607966cb32c22b264972f152916d037d"
+      }
+    },
+    {
       "file": "app/src/main/res/values/strings.xml",
       "fragment": "ECP 203-2025",
       "count": 12,
@@ -213,18 +176,6 @@
         "pages": 284,
         "sha256": "2e700ddc39c95a37df35df773e80256d861e180e4c0074fc55feaf41d78fd865"
       }
-    },
-    {
-      "file": "core/calculations/src/main/kotlin/com/civileg/core/engine/steel/SteelExceptions.kt",
-      "fragment": "AISC 360-16",
-      "count": 4,
-      "document": null
-    },
-    {
-      "file": "core/calculations/src/main/kotlin/com/civileg/core/engine/steel/aisc/AISC360Engine.kt",
-      "fragment": "AISC 360-16",
-      "count": 1,
-      "document": null
     }
   ]
 }

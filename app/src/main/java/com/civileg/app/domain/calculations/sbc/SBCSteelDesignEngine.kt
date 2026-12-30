@@ -331,7 +331,7 @@ class SBCSteelDesignEngine {
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_BEAM_FLEXURE)
-        codeNotes.add("SBC 306: تصميم الكمرات (Chapter F - يتبع AISC 360-16)")
+        codeNotes.add("SBC 306: تصميم الكمرات (Chapter F - يتبع AISC 360)")
         codeNotes.add("درجة الصلب: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)")
 
         // خصائص المقطع
@@ -498,7 +498,7 @@ class SBCSteelDesignEngine {
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_COLUMN_COMPRESSION)
-        codeNotes.add("SBC 306: تصميم الأعمدة (Chapter E - يتبع AISC 360-16)")
+        codeNotes.add("SBC 306: تصميم الأعمدة (Chapter E - يتبع AISC 360)")
         codeNotes.add("درجة الصلب: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)")
 
         // خصائص المقطع
@@ -655,7 +655,7 @@ class SBCSteelDesignEngine {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
-        codeNotes.add("SBC 306 / AISC 360-16 H1: فحص التحميل المركب (محور + انحناء)")
+        codeNotes.add("SBC 306 / AISC 360 H1: فحص التحميل المركب (محور + انحناء)")
 
         // 1. حساب قدرة الضغط
         val colResult = designColumn(section, grade, Pu, 0.0, 0.0, Kx, Ky, Lx, Ly, isCoastal, false)
@@ -680,7 +680,7 @@ class SBCSteelDesignEngine {
 
         val isSafe = interactionRatio <= 1.0
 
-        codeNotes.add("المعادلة المستخدمة: SBC 306 $equation (AISC 360-16 $equation)")
+        codeNotes.add("المعادلة المستخدمة: SBC 306 $equation (AISC 360 $equation)")
         codeNotes.add("Pu/φPn = ${String.format("%.3f", pr)}, Mux/φMnx = ${String.format("%.3f", mrx)}, Muy/φMny = ${String.format("%.3f", mry)}")
         codeNotes.add("نسبة التفاعل = ${String.format("%.3f", interactionRatio)}")
 
@@ -756,7 +756,7 @@ class SBCSteelDesignEngine {
         val uncheckedEn = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_BOLTED_CONNECTION)
-        codeNotes.add("SBC 306: تصميم الوصلات (Chapter J - يتبع AISC 360-16)")
+        codeNotes.add("SBC 306: تصميم الوصلات (Chapter J - يتبع AISC 360)")
         codeNotes.add("درجة الصلب: ${grade.displayName}, سماكة الصفيحة: ${String.format("%.1f", plateThickness)} mm")
 
         var capacity = 0.0
@@ -1195,7 +1195,7 @@ class SBCSteelDesignEngine {
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_COMBINED_STRESS)
-        codeNotes.add("SBC 306: تصميم الكوابرج (Chapter C & E - يتبع AISC 360-16)")
+        codeNotes.add("SBC 306: تصميم الكوابرج (Chapter C & E - يتبع AISC 360)")
         codeNotes.add("درجة الصلب: ${grade.displayName}")
 
         val isTension = axialLoad < 0
@@ -1243,7 +1243,7 @@ class SBCSteelDesignEngine {
             phiPn = Pn
 
             codeNotes.add("عنصر شد: φFyAg=${String.format("%.1f", PHI_TENSION * Pn_yield)} kN, φFuAe=${String.format("%.1f", PHI_RUPTURE * Pn_rupture)} kN (An=${String.format("%.0f", An)} mm², U=${String.format("%.2f", shearLagU.coerceIn(0.5, 1.0))})")
-            codeNotes.add("AISC 360-16 D2/D3 adopted basis (SBC 306 text not available): tension yielding + rupture")
+            codeNotes.add("AISC 360 D2/D3 adopted basis (SBC 306 text not available): tension yielding + rupture")
         } else {
             // === تصميم عنصر الضغط - AISC E3 / SBC 306 E3 ===
             val slendernessRatio = if (r > 0) unbracedLength / r else 0.0
