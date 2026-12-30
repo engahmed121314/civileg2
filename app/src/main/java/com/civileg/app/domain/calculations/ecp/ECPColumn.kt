@@ -43,8 +43,15 @@ class ECPColumn(
         /** The tie this engine places outside the bar, mm: the same 10 mm floor maxFitOnPerimeter uses. */
         private const val TIE_MM = 10.0
 
-        /** The bar the sizing diagram assumes before a bar is chosen, mm. The design then picks the real one. */
-        private const val NOMINAL_BAR_MM = 20.0
+        /**
+         * The bar the sizing diagram assumes before a bar is chosen, mm. The design then picks the real one.
+         *
+         * Not private: the advanced column reads the cover of Table 4-13 before any bar is chosen, and the table's
+         * footnote makes that cover not less than the largest bar. It applies the footnote at this diameter and names
+         * it on the sheet, so the bar the cover is floored at and the bar the diagram is drawn at are one number
+         * rather than two.
+         */
+        const val NOMINAL_BAR_MM = 20.0
     }
 
     /**

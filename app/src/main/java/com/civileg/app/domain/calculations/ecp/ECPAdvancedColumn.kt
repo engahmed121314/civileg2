@@ -5,6 +5,10 @@ import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.exposure.CoverOutcome
+import com.civileg.app.domain.calculations.exposure.EcpColumnCover
+import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
+import com.civileg.app.domain.calculations.exposure.EcpCoverGroup
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -37,12 +41,85 @@ data class InteractionDiagramPoint(
     val isTensionControlled: Boolean  // εt ≥ εy ?
 )
 
-class ECPAdvancedColumn : ColumnDesign {
-    
-    // 40 mm is stated, not defaulted: this page has no cover input at all - it is the dependency the advanced column
-    // sheet row is waiting on - so the engine is handed the value it has always used rather than choosing one itself.
-    // When the page reads Table 4-13, this is the line that passes the resolved cover.
-    private val baseDesign = ECPColumn(coverMm = 40.0)
+class ECPAdvancedColumn(
+    /**
+     * The ECP cover inputs the page collected: the exposure class of the tension surface (Table 4-11), fcu, and the
+     * durability row the engineer picked from Tables 2-21 to 2-23. The cover this design is sized on is read from them
+     * once, in the initializer below, so the steel that is sized, the capacity that is checked and the sentence the
+     * sheet prints all carry one number.
+     *
+     * Null keeps the engine constant and says so on the sheet: a caller that predates the page input still designs,
+     * and the note below prints the constant, names the row it is, and states that Table 4-13 was not read. A page that
+     * collects the class always passes it, so the constant cannot stand in silently for a class a reader chose.
+     */
+    ecpCover: EcpColumnInputs? = null
+) : ColumnDesign {
+
+    /**
+     * The cover this design is sized on, mm: the number the tables gave, or the engine constant when no class was
+     * chosen. It is the value [baseDesign] is constructed with, and it is readable so a test can hold the read to the
+     * design instead of to the sentence that describes it.
+     */
+    val coverMm: Double
+
+    /** The sentence that says which table and row gave [coverMm]. Every design this engine returns carries it. */
+    private val coverNote: String
+
+    /** Whether the cover was read from the code's tables, or is the engine constant standing in for them. */
+    private val coverChosen: Boolean = ecpCover != null
+
+    init {
+        if (ecpCover == null) {
+            coverMm = COVER
+            coverNote =
+                "COVER ${fmt(COVER)} mm: ECP 203-2025 Table 4-13 was not read, because this design was given no " +
+                    "exposure class and no durability row of Tables 2-21 to 2-23. ${fmt(COVER)} mm is the engine " +
+                    "constant this path has always used, and it is Table 2-21's last row - cycles of wetting and " +
+                    "drying - standing for every environment: above the print for a dry column, below it for a " +
+                    "chloride or sea-water one. / " +
+                    "الغطاء ${fmt(COVER)} مم: لم يُقرأ جدول 4-13 من الكود المصري 203-2025، لأن هذا التصميم لم يُعطَ قسم " +
+                    "تعرض ولا صف متانة من الجداول 2-21 إلى 2-23. والقيمة ${fmt(COVER)} مم هي ثابت المحرك الذي " +
+                    "استُخدم دائماً، وهي الصف الأخير من جدول 2-21 - دورات من البلل والجفاف - قائماً مقام كل بيئة: " +
+                    "أعلى من المطبوع لعمود جاف، وأقل منه لعمود معرض للكلوريدات أو لماء البحر."
+        } else {
+            val read = EcpColumnCover.cover(
+                ecpCover.exposureClass,
+                ecpCover.fcuNmm2,
+                ECPColumn.NOMINAL_BAR_MM,
+                ecpCover.durability,
+                EcpCoverGroup.GENERAL
+            )
+            when (read) {
+                is CoverOutcome.Cover -> {
+                    coverMm = read.mm
+                    coverNote =
+                        "COVER ${fmt(read.mm)} mm: ${read.governingTable} - ${read.governingRow}. Both sources are " +
+                            "minimums, so the larger governs: Table 4-13 in the group for all elements except walls " +
+                            "and solid slabs, keyed on the exposure class of the tension surface and on fcu, and the " +
+                            "floor of clause 2-4-3-2-7 against Tables 2-21 to 2-23. Table 4-13's footnote also makes " +
+                            "the cover not less than the largest bar, applied here at the " +
+                            "${fmt(ECPColumn.NOMINAL_BAR_MM)} mm bar this engine's diagram assumes before a bar is " +
+                            "chosen: no value in the column group of Table 4-13 is below that diameter, so the " +
+                            "footnote changes nothing on this path today, and it will bite once the design places a " +
+                            "bar and names it. / " +
+                            "الغطاء ${fmt(read.mm)} مم: ${read.governingTable} - ${read.governingRow}. والمصدران حدان " +
+                            "أدنيان فالأكبر حاكم: جدول 4-13 في مجموعة كل العناصر عدا الحوائط والبلاطات المصمتة، " +
+                            "مقروءاً من قسم تعرض سطح الشد ومن fcu، وحد البند 2-4-3-2-7 مقابل الجداول 2-21 إلى 2-23. " +
+                            "وحاشية جدول 4-13 تجعل الغطاء لا يقل عن أكبر سيخ، وهي مطبقة هنا عند السيخ " +
+                            "${fmt(ECPColumn.NOMINAL_BAR_MM)} مم الذي يفترضه منحنى هذا المحرك قبل اختيار السيخ: ولا " +
+                            "قيمة في مجموعة الأعمدة بجدول 4-13 تقل عن ذلك القطر، فالحاشية لا تغير شيئاً على هذا " +
+                            "المسار اليوم، وستؤثر عندما يضع التصميم سيخاً ويسميه."
+                }
+                is CoverOutcome.Refused -> throw IllegalArgumentException(read.reasonEn)
+            }
+        }
+    }
+
+    /** A whole number prints without a decimal tail, so the sheet reads 35 mm and not 35.0 mm. */
+    private fun fmt(value: Double): String =
+        if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
+
+    private val baseDesign = ECPColumn(coverMm = coverMm)
 
     /**
      * تصميم متقدم للأعمدة بجميع أنواعها حسب الكود المصري ECP 203
@@ -94,6 +171,19 @@ class ECPAdvancedColumn : ColumnDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // Where the cover came from, on every design this engine returns: a reader who sees 40 mm and no row cannot
+        // tell whether the app chose it or the code did.
+        codeNotes.add(coverNote)
+        // A design whose cover nobody chose goes on the warnings list as well as the notes: the constant is a number
+        // that looks plausible, so the one surface it must not be quiet on is the one a reader skims for what is wrong.
+        if (!coverChosen) warnings.add(
+            "Cover not read from ECP 203-2025: no exposure class and no durability row were supplied, so this design " +
+                "is sized on the ${fmt(COVER)} mm engine constant, which is Table 2-21's last row standing for every " +
+                "environment. Do not read this design as verified for cover. / " +
+                "الغطاء لم يُقرأ من الكود المصري 203-2025: لم يُعطَ قسم تعرض ولا صف متانة، فالتصميم مبني على ثابت " +
+                "المحرك ${fmt(COVER)} مم، وهو الصف الأخير من جدول 2-21 قائماً مقام كل بيئة. لا تقرأ هذا التصميم " +
+                "متحققاً من الغطاء."
+        )
         codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MIN)
         

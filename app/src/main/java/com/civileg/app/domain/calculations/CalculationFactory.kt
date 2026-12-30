@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.aci.*
 import com.civileg.app.domain.calculations.sbc.*
 import com.civileg.app.domain.calculations.wallopenings.*
 import com.civileg.app.domain.calculations.soilstructure.*
+import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
 import com.civileg.app.domain.entities.DesignCode
 
 object CalculationFactory {
@@ -71,8 +72,16 @@ object CalculationFactory {
 
     // ========== التصميم المتقدم (Advanced Design) ==========
 
-    fun getAdvancedColumnDesign(code: DesignCode) = when (InputGuard.notNull("code", code)) {
-        DesignCode.ECP -> ECPAdvancedColumn()
+    /**
+     * [ecpCover] is the cover the ECP engine is sized on, read from Table 4-13 and the clause 2-4-3-2-7 floor by the
+     * caller that holds the exposure class and the durability row. It is a parameter here rather than a decision the
+     * engine makes, because this factory is the one place outside the page that could hand out an ECP advanced engine
+     * with no cover: with no value the engine falls back to its 40 mm constant and says so on the result, and a caller
+     * that has the inputs has no reason to accept that. ACI and SBC ignore it.
+     */
+    fun getAdvancedColumnDesign(code: DesignCode, ecpCover: EcpColumnInputs? = null) =
+        when (InputGuard.notNull("code", code)) {
+        DesignCode.ECP -> ECPAdvancedColumn(ecpCover)
         DesignCode.ACI -> ACIAdvancedColumn()
         DesignCode.SBC -> SBCAdvancedColumn()
     }
