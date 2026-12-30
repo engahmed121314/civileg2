@@ -66,6 +66,48 @@ class ConcreteFrameDesignTest {
 
     // ── 1. اختيار الكود يغيّر كمية الحديد المطلوبة ──
 
+    // ── A check that could not be formed is a sentence, not a ratio ──
+    // The 300 x 300 member from the frames page: 140.6 kN.m on a section that needs compression steel, and required
+    // steel that cannot be laid in one layer of a 300 mm width. The page printed 99900% for flexure - the sentinel
+    // 999.0 that stood in for a capacity of zero - and drew a section whose callout read "0Ø16 (bot) + 0Ø16 (top)".
+    private fun unarrangeableMember(): FrameMember = FrameMember(
+        id = 3, nodeI = 1, nodeJ = 2,
+        materialType = FrameMaterialType.Concrete,
+        memberType = FrameMemberType.Beam,
+        concreteSection = ConcreteSectionProps(width = 300.0, depth = 300.0, fcu = 25.0, fy = 360.0, cover = 40.0),
+        name = "B3"
+    )
+
+    private fun unarrangeableForces(): MemberEndForces = MemberEndForces(
+        memberId = 3,
+        mi_z = 140.6,
+        mj_z = 0.0,
+        fi_y = 5.1
+    )
+
+    @Test
+    fun `a section with no arrangeable layout reports a reason and no moment ratio`() {
+        val r = ConcreteFrameDesign.designSingleMember(
+            unarrangeableMember(), unarrangeableForces(), null, DesignCode.ECP
+        )
+        // The engine already says it in words; the assertion is that the number stops standing in for it.
+        assertEquals(0, r.numBarsBot)
+        assertEquals(0, r.numBarsTop)
+        assertTrue("a reason is owed", r.momentNotAssessedReason != null)
+        assertTrue("the reason names the layout", r.momentNotAssessedReason!!.contains("no reinforcement layout was issued"))
+        assertTrue("no ratio is printed", r.momentUtilization.isNaN())
+        assertTrue("and the verdict is not safe", !r.isSafe)
+    }
+
+    @Test
+    fun `a section that can be designed reports a finite ratio and no reason`() {
+        // The other side of the same branch: the golden beam forms its ratio, and nothing claims it could not.
+        val r = ConcreteFrameDesign.designSingleMember(beamMember(), forces(), null, DesignCode.ECP)
+        assertEquals(null, r.momentNotAssessedReason)
+        assertTrue("a finite ratio", r.momentUtilization.isFinite())
+        assertTrue("not the old sentinel", r.momentUtilization != 999.0)
+    }
+
     @Test
     fun `same beam different codes different required steel`() {
         val member = beamMember()

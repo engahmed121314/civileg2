@@ -3075,10 +3075,19 @@ private fun ConcreteBeamResultCard(
                         )
                         Spacer(Modifier.height(4.dp))
 
-                        // Utilization bars
-                        Row {
-                            AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
-                            UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
+                        // Utilization bars. A check that could not be formed prints its reason instead of a bar: a
+                        // bar at 99900% was a sentinel drawn as a measurement over a section the card above it had
+                        // already refused to design.
+                        val momentReason = cr.momentNotAssessedReason
+                        if (momentReason != null) {
+                            // The theme's error colour, not a literal: the contrast ratchet counts every hardcoded
+                            // colour in the app, and a new one is a baseline move nobody asked for.
+                            AppText(momentReason, fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Row {
+                                AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
+                                UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
+                            }
                         }
                         Spacer(Modifier.height(2.dp))
                         Row {

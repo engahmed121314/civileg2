@@ -38,6 +38,11 @@ fun FrameRebarSectionDrawing(
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
+    // No layout was issued for this member: the required steel does not fit the section width in one layer, the engine
+    // says so in words, and it hands back no bars. A drawing of the bars that could not be arranged - which was a box
+    // with the callout "0Ø16 (bot) + 0Ø16 (top)" under it - is the page contradicting its own diagnosis in the place a
+    // fabricator reads. Nothing is drawn and nothing is captioned; the card carries the sentence.
+    if (result.numBarsBot <= 0 && result.numBarsTop <= 0) return
     val isColumn = result.memberType == FrameMemberType.Column
     val barDia = result.barDia.takeIf { it > 0.0 }?.toInt() ?: 16
     val tieDia = result.stirrupDia.takeIf { it > 0.0 }?.toInt() ?: 8

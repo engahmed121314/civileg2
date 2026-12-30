@@ -650,7 +650,17 @@ fun FrameMemberExpandedCard(
                                     "Φ${concrete.stirrupDia.roundToText()} @ ${concrete.stirrupSpacing.roundToText()} mm"
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                UtilisationRow("الانحناء", concrete.momentUtilization, concrete.isSafe)
+                                val momentReason = concrete.momentNotAssessedReason
+                                if (momentReason != null) {
+                                    AppText(
+                                        momentReason,
+                                        color = CardMuted,
+                                        fontSize = FrameCanvasType.caption,
+                                        maxLines = 4
+                                    )
+                                } else {
+                                    UtilisationRow("الانحناء", concrete.momentUtilization, concrete.isSafe)
+                                }
                                 val shearReason = concrete.shearNotAssessedReason
                                 if (shearReason != null) {
                                     AppText(
