@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.drawing.SheetPaper
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -86,6 +87,22 @@ class SheetBandClearsQueuedStringsTest {
         )
     }
 
+    /**
+     * The four numbers at the front of [SheetFit.extentText], and nothing after them.
+     *
+     * The line grew a suffix of band parts after a bar, so a sheet that misses its scale says which term of the band
+     * moved. The four numbers are unchanged and still first - the comment in SheetFit says so - so a reader that wants
+     * the extent takes the part before the bar. Splitting the whole line on spaces splits on the bar and on "top=" and
+     * throws NumberFormatException, which is what this test did until now. The count is asserted so the next suffix
+     * cannot change what this test is reading without it being told.
+     */
+    private fun extentNumbers(): List<Double> {
+        val head = SheetFit.extentText().substringBefore(" | ")
+        val numbers = head.split(" ").map { it.toDouble() }
+        assertEquals("the extent line starts with its four numbers: $head", 4, numbers.size)
+        return numbers
+    }
+
     @Test
     fun theTitleBlockSitsBelowTheLowestStringTheQueuePrints() {
         render()
@@ -93,7 +110,7 @@ class SheetBandClearsQueuedStringsTest {
         val lowest = lowestStringBottom(denominator)
         // The sheet's extent is top - blockBottom + 2 pad, so the block's bottom is recoverable from the numbers the
         // sheet recorded rather than from a constant this test would be inventing.
-        val extent = SheetFit.extentText().split(" ").map { it.toDouble() }
+        val extent = extentNumbers()
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
         val blockBottom = extent[2] - extent[3] + 2.0 * pad
         assertTrue(
