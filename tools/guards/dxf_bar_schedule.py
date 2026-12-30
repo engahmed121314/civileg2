@@ -37,7 +37,7 @@ and exited 2 - so checks A, B and C below never ran on a single produced sheet, 
 fixture spoke the full vocabulary and passed. The fixture now prints what the app prints, so the two cannot
 drift apart again in silence.
 
-Exit codes: 0 all checks passed on every sheet given; 1 a check failed; 2 nothing was checked (no DXF
+Exit codes: 0 all checks passed on every sheet given; 1 a check failed; 3 nothing was checked (no DXF
 given, no schedule found, or a file that could not be read) - a run that checked nothing is not a pass.
 """
 import sys
@@ -234,7 +234,7 @@ def main(argv):
             return 2
     if not files:
         print("NOTHING CHECKED: no .dxf file under %s" % ", ".join(targets), file=sys.stderr)
-        return 2
+        return 3
 
     failures = []
     sheets = 0
@@ -262,7 +262,8 @@ def main(argv):
 
     if sheets == 0:
         print("NOTHING CHECKED: %d DXF files, none carrying a bar schedule" % len(files), file=sys.stderr)
-        return 2
+        # 3, not 2: the files were read and held no schedule. 2 stays for a path this guard could not open.
+        return 3
     if failures:
         for line in failures:
             print("FAIL: " + line, file=sys.stderr)
