@@ -34,8 +34,17 @@ concurrency:
   # which is why the group is the ref and not the commit: a commit-keyed group let the runs pile up, and
   # a cancelled run is not evidence that its commit was green. A pull request keeps one group per ref and
   # still cancels the superseded run on a new push.
+  #
+  # queue: max, because the group alone was replacing master's runs rather than queueing them. With the
+  # default queue of single, at most one run can be pending in a group: the next merge's run cancels the
+  # waiting one before a runner ever picks it up, so a merge sprint leaves every commit in it with no run
+  # of its own - 20 of the last 21 master diagnostic runs and 19 of the last 20 Android CI/CD runs were
+  # cancelled with no jobs at all, each about fourteen seconds after it was created, at the moment the
+  # next merge landed. queue: max lets up to 100 runs wait in the group instead, which is what this
+  # block always meant: one at a time, every commit its own evidence.
   group: android-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || 'master' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: max
 
 env:
   JAVA_VERSION: '17'
