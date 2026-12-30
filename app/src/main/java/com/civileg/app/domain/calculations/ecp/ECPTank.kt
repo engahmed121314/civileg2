@@ -131,6 +131,7 @@ class ECPTank : TankDesign {
         if (isCircular) {
             // circular: unchanged app rule (the design reference cover rectangular tanks only)
             wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
+            // app rule with no printed basis, the same as the wall: see TankThicknessBasis.BASE_CIRC_NOTE
             baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         } else {
             // the tank design notes, printed: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);

@@ -202,7 +202,8 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
             "Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable",
             // The same sentence the calculation step prints: the thickness rule is an app assumption, and a sheet that
             // stayed silent about it would read as a code value the reader can rely on.
-            TankWallThicknessBasis.note(result.code, result.type.name.contains("CIRCULAR"))
+            TankThicknessBasis.note(result.code, result.type.name.contains("CIRCULAR")),
+            TankThicknessBasis.baseNote(result.code, result.type.name.contains("CIRCULAR"))
         ),
         designCodeLabel = result.code.version
     )
