@@ -96,7 +96,18 @@ object StrapFootingDesignEngine {
         val width: Double,       // mm
         val length: Double,      // mm
         val thickness: Double,   // mm
-        val reinforcement: ReinforcementResult
+        /** The row whose bars run along the length and are spaced across the width: [length] is its span. */
+        val reinforcement: ReinforcementResult,
+        /**
+         * The row whose bars run across the width and are spaced along the length. A pad bends in both directions and
+         * each has its own moment, its own rate and its own dimension; one row for both states one direction's steel
+         * in the other direction's layout.
+         *
+         * On a strap pad the adapter states this same row a second time, as the transverse row it prints: this field
+         * is the witness the test holds equal to that row, not a second source that could print something else. Two
+         * statements of one row are one fact written down twice, and the test is what keeps them the same fact.
+         */
+        val reinforcementAcross: ReinforcementResult
     )
 
     data class StrapBeamResult(
@@ -260,6 +271,51 @@ object StrapFootingDesignEngine {
             placeable = !notPlaceable,
             placementProblem = problem
         )
+    }
+
+    /**
+     * يرفض القاعدة مرة واحدة: الاتجاهان معًا، لا تحذير لكل اتجاه.
+     *
+     * A pad is one design. When either direction cannot be placed, the pad is refused once: both directions'
+     * requirements in the same sentence, so the reader can see which one drove it, then the widest set that fits -
+     * the smallest standard diameter above the one selected whose bars sit inside the usable width at or above the
+     * minimum spacing and clear distance and still carry the requirement - with what it carries against what was
+     * required. Two per-direction warnings would leave the conclusion for the reader to assemble.
+     */
+    private fun padRefusal(
+        pad: String,
+        alongRequiredMm2: Double, alongWidthMm: Double,
+        acrossRequiredMm2: Double, acrossWidthMm: Double,
+        alongBars: ReinforcementResult, acrossBars: ReinforcementResult,
+        sideMm: Double, minSpacing: Double, minClear: (Double) -> Double
+    ): String? {
+        if (alongBars.isSafe && acrossBars.isSafe) return null
+        fun remedy(required: Double, widthMm: Double): String {
+            val usable = widthMm - 2.0 * sideMm
+            for (d2 in STANDARD_DIAMETERS) {
+                val n = max(ceil(required / barArea(d2)).toInt(), 2)
+                val spacing = widthMm / n
+                val clear = if (n <= 1) usable else (usable - n * d2) / (n - 1)
+                val carries = n * barArea(d2)
+                if (spacing >= minSpacing - 1e-9 && clear >= minClear(d2) - 1e-9 && carries >= required - 1e-9) {
+                    return "Ø${d2.toInt()} at $n bars over ${"%.0f".format(widthMm)} mm, carrying " +
+                        "${"%.0f".format(carries)} mm² against the ${"%.0f".format(required)} mm² required"
+                }
+            }
+            return "no set up to Ø32 fits ${"%.0f".format(required)} mm² over ${"%.0f".format(widthMm)} mm at " +
+                "${"%.0f".format(minSpacing)} mm - increase the pad depth"
+        }
+        val along = "along the length needs ${"%.0f".format(alongRequiredMm2)} mm² over ${"%.0f".format(alongWidthMm)} mm"
+        val across = "across the width needs ${"%.0f".format(acrossRequiredMm2)} mm² over ${"%.0f".format(acrossWidthMm)} mm"
+        val acrossDrives = !acrossBars.isSafe && (alongBars.isSafe || acrossRequiredMm2 >= alongRequiredMm2)
+        val driverRequired = if (acrossDrives) acrossRequiredMm2 else alongRequiredMm2
+        val driverWidth = if (acrossDrives) acrossWidthMm else alongWidthMm
+        val asDesigned = listOfNotNull(
+            if (!alongBars.isSafe) "${alongBars.numberOfBars}Ø${alongBars.barDiameter.toInt()} at ${"%.1f".format(alongBars.spacing)} mm along the length" else null,
+            if (!acrossBars.isSafe) "${acrossBars.numberOfBars}Ø${acrossBars.barDiameter.toInt()} at ${"%.1f".format(acrossBars.spacing)} mm across the width" else null
+        ).joinToString(" and ")
+        return "$pad cannot be placed as designed: $along and $across; as designed $asDesigned, below the " +
+            "${"%.0f".format(minSpacing)} mm minimum. The widest set that fits is ${remedy(driverRequired, driverWidth)}."
     }
 
     /** The diameters a placement remedy is computed over: the two this engine selects and the next one up. */
@@ -435,20 +491,38 @@ object StrapFootingDesignEngine {
         // STRAP-4: flexure in BOTH directions; the short-direction cantilever at the column face usually governs.
         val mu1Len = qu1 * max(pOut1, pIn1).pow(2) / 2.0                          // kN.m/m, length direction
         val mu1W = qu1 * (a1 - inputs.column1Width / 1000.0).pow(2) / 8.0          // kN.m/m, width direction: 2·q·proj²/2 over 1 m
-        val mu1 = max(mu1Len, mu1W)
-        val steel1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
-        if (steel1.depthTooSmall) depthTooSmall.add("Footing 1")
+        // One moment per direction, one rate per direction, one total per direction. The old max(mu1Len, mu1W)
+        // collapsed the two into one rate and multiplied it by the width for both, so whichever moment governed, one
+        // of the two rows was the other direction's steel in this direction's layout.
+        val steel1 = flexureSteel(mu1Len, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1 along the length", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        val steel1Across = flexureSteel(mu1W, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1 across the width", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        if (steel1.depthTooSmall || steel1Across.depthTooSmall) depthTooSmall.add("Footing 1")
         val as1 = steel1.area
+        val as1Across = steel1Across.area
         // The cited clear-spacing rule the code lane injected; with none, only the physical fit is checked.
         val clearRule: (Double) -> Double = inputs.clearSpacingMm ?: { 0.0 }
-        val bar1 = chooseBars(as1 * a1, a1 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, flexFails, "Footing 1")  // as1 is per metre, a1 is in metres
+        // The length-direction steel is spaced across the pad's width (a1); the width-direction steel is spaced along
+        // its length (l1). Each total is its own rate times the dimension its bars are spaced on.
+        val bar1 = chooseBars(as1 * a1, a1 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, null, "Footing 1 along the length")
+        val bar1Across = chooseBars(as1Across * l1, l1 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, null, "Footing 1 across the width")
 
         val p2Proj = max((a2 - inputs.column2Depth / 1000.0) / 2.0, 0.05)
+        val p2ProjAcross = max((b2 - inputs.column2Width / 1000.0) / 2.0, 0.05)
         val mu2 = qu2 * p2Proj.pow(2) / 2.0
-        val steel2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
-        if (steel2.depthTooSmall) depthTooSmall.add("Footing 2")
+        val mu2Across = qu2 * p2ProjAcross.pow(2) / 2.0
+        val steel2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2 along the length", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        val steel2Across = flexureSteel(mu2Across, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2 across the width", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        if (steel2.depthTooSmall || steel2Across.depthTooSmall) depthTooSmall.add("Footing 2")
         val as2 = steel2.area
-        val bar2 = chooseBars(as2 * b2, b2 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, flexFails, "Footing 2")  // as2 is per metre, b2 is in metres
+        val as2Across = steel2Across.area
+        // Square or not, both directions are designed and each states its own row.
+        val bar2 = chooseBars(as2 * b2, b2 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, null, "Footing 2 along the length")
+        val bar2Across = chooseBars(as2Across * a2, a2 * 1000.0, 16.0, 100.0, 200.0, cover, clearRule, inputs.clearSpacingBasis, null, "Footing 2 across the width")
+
+        // A pad is one design: a pad whose steel cannot be placed is refused once, naming both directions' requirements
+        // and the widest set that fits, rather than once per direction, which leaves the reader to assemble the verdict.
+        padRefusal("Footing 1", as1 * a1, a1 * 1000.0, as1Across * l1, l1 * 1000.0, bar1, bar1Across, cover, 100.0, clearRule)?.let { flexFails.add(it) }
+        padRefusal("Footing 2", as2 * b2, b2 * 1000.0, as2Across * a2, a2 * 1000.0, bar2, bar2Across, cover, 100.0, clearRule)?.let { flexFails.add(it) }
 
         // The step used to pair a per-metre area with a whole-width bar count and no width, which reads as if 59 D16 covered 6508 mm²/m.
         fun barStep(name: String, asPerM: Double, widthMm: Double, bar: ReinforcementResult, minSpacing: Double, notAssessed: Boolean = false): String {
@@ -461,8 +535,10 @@ object StrapFootingDesignEngine {
             return "As $name = ${"%.0f".format(asPerM)} mm²/m × ${"%.0f".format(widthMm)} mm = ${"%.0f".format(bar.areaRequired)} mm² " +
                 "→ ${bar.numberOfBars}Ø${bar.barDiameter.toInt()}@${"%.1f".format(bar.spacing)} mm$verdict$basis"
         }
-        steps.add(barStep("footing 1", as1, a1 * 1000.0, bar1, 100.0, steel1.depthTooSmall))
-        steps.add(barStep("footing 2", as2, b2 * 1000.0, bar2, 100.0, steel2.depthTooSmall))
+        steps.add(barStep("footing 1 along the length", as1, a1 * 1000.0, bar1, 100.0, steel1.depthTooSmall))
+        steps.add(barStep("footing 1 across the width", as1Across, l1 * 1000.0, bar1Across, 100.0, steel1Across.depthTooSmall))
+        steps.add(barStep("footing 2 along the length", as2, b2 * 1000.0, bar2, 100.0, steel2.depthTooSmall))
+        steps.add(barStep("footing 2 across the width", as2Across, a2 * 1000.0, bar2Across, 100.0, steel2Across.depthTooSmall))
 
         // ── 7. تصميم الكاميرا الرابطة ──
         val e1 = abs(c1 - x1)
@@ -509,7 +585,8 @@ object StrapFootingDesignEngine {
         // ── 8. التقييم ──
         val bearingOk = q1 <= qAllow * 1.001 && q2 <= qAllow * 1.001
         val punchingOk = punch1.first <= punch1.second && punch2.first <= punch2.second
-        val flexureOk = bar1.isSafe && bar2.isSafe && strapTop.isSafe && strapBottom.isSafe && flexFails.isEmpty()
+        val flexureOk = bar1.isSafe && bar1Across.isSafe && bar2.isSafe && bar2Across.isSafe &&
+            strapTop.isSafe && strapBottom.isSafe && flexFails.isEmpty()
         val shearOk = vs <= totalStrapShearCapacity
         val isSafe = bearingOk && punchingOk && flexureOk && shearOk
 
@@ -531,10 +608,10 @@ object StrapFootingDesignEngine {
 
         return Result(
             footing1 = FootingDimension(
-                width = a1 * 1000.0, length = l1 * 1000.0, thickness = h1, reinforcement = bar1
+                width = a1 * 1000.0, length = l1 * 1000.0, thickness = h1, reinforcement = bar1, reinforcementAcross = bar1Across
             ),
             footing2 = FootingDimension(
-                width = b2 * 1000.0, length = a2 * 1000.0, thickness = h2, reinforcement = bar2
+                width = b2 * 1000.0, length = a2 * 1000.0, thickness = h2, reinforcement = bar2, reinforcementAcross = bar2Across
             ),
             strapBeam = StrapBeamResult(
                 width = strapW, depth = strapDepth,

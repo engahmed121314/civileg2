@@ -41,9 +41,12 @@ class SBCStrapFootingHandCheckTest {
     }
 
     @Test fun footing1FlexureUsesFcPrimePhi() {
-        // Width direction governs: Mu = 339.58*(3.0-0.4)^2/8 = 286.94 kN.m/m, d = 475 (h = 550), Rn = 286.94e6/(0.9*1000*475^2) = 1.413 MPa
-        // rho = (0.85*24/420)*(1-sqrt(1-2*1.413/(0.85*24))) = 0.003490, As = 1657.7 mm2/m, over 3.0 m = 4973.0 mm2
-        // (As,min = 0.0018*1000*550 = 990 mm2/m, Table 8.6.1.1 printed, not governing)
-        assertEquals(4973.0, run().footing1.reinforcement.areaRequired, 1.0)
+        // Width direction governs per metre: Mu = 339.58*(3.0-0.4)^2/8 = 286.94 kN.m/m, d = 475 (h = 550),
+        // Rn = 286.94e6/(0.9*1000*475^2) = 1.413 MPa, rho = (0.85*24/420)*(1-sqrt(1-2*1.413/(0.85*24))) = 0.003490,
+        // As = 1657.7 mm2/m. Those bars span the 3.0 m width and are spaced along the 1.5 m length, so the total is
+        // 1657.7 x 1.5 = 2486.5 mm2 -> 13 bars at 115.4 mm. (The old pin read 1657.7 x 3.0 = 4973, the rate over the
+        // dimension the bars do not span. As,min = 0.0018*1000*550 = 990 mm2/m, Table 8.6.1.1 printed, not governing.)
+        assertEquals(2486.5, run().footing1.reinforcementAcross.areaRequired, 1.0)
+        assertEquals(3522.3, run().footing1.reinforcement.areaRequired, 1.0)   // length direction, over the 3.0 m width
     }
 }

@@ -119,12 +119,12 @@ class StrapFootingBarPlacementTest {
     @Test
     fun theFootingPadsKeepTheirSelectionAndArePlacedInsideTheCover() {
         // The placement check runs on the pads too and must change nothing there: case 0, footing 1 is 2550 mm wide with
-        // 18 dia16 at 141.7 mm on centres, usable 2550 - 2 x 75 = 2400, clear (2400 - 288)/17 = 124.2 mm.
+        // 14 dia16 at 182.1 mm on centres (length direction), usable 2550 - 2 x 75 = 2400, clear (2400 - 224)/13 = 167.4 mm.
         val bar = ACIStrapFooting().design(hand).footing1.reinforcement
-        assertEquals(18, bar.numberOfBars)
-        assertEquals(141.7, bar.spacing, 0.1)
+        assertEquals(14, bar.numberOfBars)
+        assertEquals(182.1, bar.spacing, 0.1)
         assertEquals(2400.0, bar.usableWidthMm, 1e-9)
-        assertEquals(124.2, bar.clearSpacingMm, 0.2)
+        assertEquals(167.4, bar.clearSpacingMm, 0.2)
         assertTrue(bar.placeable)
         assertTrue(bar.isSafe)
     }
