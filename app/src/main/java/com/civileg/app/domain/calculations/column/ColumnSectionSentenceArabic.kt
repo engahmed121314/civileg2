@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.utils.CheckReasonKind
 import com.civileg.app.domain.calculations.utils.CheckReasonPieces
+import com.civileg.app.utils.ArabicClauseRefs
 import java.util.Locale
 
 /**
@@ -72,6 +73,43 @@ object ColumnSectionSentenceArabic {
             ColumnSectionPm.NotFormedKind.BARS_NOT_PLACED ->
                 "فلا يتسع المحيط لهذا العدد من الأسياخ"
         }
+    }
+
+    /**
+     * The sentence an L or a T gets on the ACI path, where the engine has no section of its own.
+     *
+     * ACI's column path sizes the steel from the entered width x depth and lays the bars on the perimeter of that
+     * rectangle, so an L or a T would come back with a capacity that belongs to its bounding rectangle - a different
+     * section, with a different moment at the same steel. The refusal names the methods that do it, because the reader
+     * has to be able to find the code that decides this, and it says what the path does cover rather than calling the
+     * shape unsupported.
+     */
+    data class ReadAsRectanglePieces(
+        val shapeName: String,
+        val widthMm: Double,
+        val depthMm: Double
+    ) {
+
+        /** The lead the safety row prints before the sentence. */
+        fun checkReasonLead(): String =
+            "The ACI column path reads an L or a T as its bounding rectangle, so the column is not designed: "
+
+        fun english(): String =
+            "the ACI column path has no section of its own: ACIColumn.calculateReinforcement sizes the steel from the " +
+                "entered " + mm(widthMm) + " x " + mm(depthMm) + " mm, and ACIColumn.biaxialUtilization lays the bars " +
+                "on the perimeter of that rectangle. Read that way an " + shapeName + " is its bounding rectangle, a " +
+                "different section that carries a different moment at the same steel, so no capacity is reported for " +
+                "it here. The path covers a rectangular section; a circle is refused before this point."
+
+        fun toCheckReasonPieces(): CheckReasonPieces = CheckReasonPieces(
+            kind = CheckReasonKind.SECTION_READ_AS_ANOTHER_SHAPE,
+            subject = shapeName,
+            values = listOf(widthMm, depthMm),
+            detail = ArabicClauseRefs.isolate(
+                "فإن ACIColumn.calculateReinforcement يقدّر الحديد من العرض والعمق المدخلين، و" +
+                    "ACIColumn.biaxialUtilization يضع الأسياخ على محيط هذا المستطيل"
+            )
+        )
     }
 
     /** A dimension as the sentence prints it: whole millimetres without a decimal tail, otherwise one decimal. */

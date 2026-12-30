@@ -2999,26 +2999,38 @@ class CalculatorEngine @Inject constructor(
         // with 12 x 25 mm bars), so the rectangle would take about a quarter less steel than the section needs. The probe
         // is the smallest reinforcement a column may have: if the bars cannot be placed on the outline at that count, no
         // larger count makes the section formable.
-        val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? = if (section != null && !isCircular) {
-            val probe = com.civileg.app.domain.calculations.column.ColumnSectionPm.ecp(
-                section, designCoverMm, 10.0, 20.0,
-                com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false), fcu, fy
-            )
-            if (probe.points.isEmpty()) {
-                // The parts, not a finished string: the refusal is printed in English on the sheet and worded in Arabic
-                // on the card, and both are built from these three facts so neither can drift from the other.
-                ColumnSectionSentenceArabic.ReasonPieces(
-                    shapeName = section.shapeName,
-                    widthMm = width,
-                    depthMm = depth,
-                    notFormed = probe.notFormed
-                        ?: com.civileg.app.domain.calculations.column.ColumnSectionPm.NotFormedKind.NO_OUTLINE,
-                    diagramBasis = probe.basis
-                )
+        // ACI's column path has no section of its own: ACIColumn.calculateReinforcement sizes the steel from the entered
+        // width x depth, and ACIColumn.biaxialUtilization lays the bars on the perimeter of that rectangle. An L or a T
+        // would therefore come back with its bounding rectangle's capacity - a different section, so the refusal is
+        // named here with the methods that decide it rather than printed as a verdict the engine did not compute.
+        val aciSectionRefusal: ColumnSectionSentenceArabic.ReadAsRectanglePieces? =
+            if (section != null && domainCode == DesignCode.ACI) {
+                ColumnSectionSentenceArabic.ReadAsRectanglePieces(section.shapeName, width, depth)
             } else null
-        } else null
-        if (sectionRefusal != null) {
-            val refusalSentence = sectionRefusal.english()
+        val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? =
+            if (section != null && !isCircular && aciSectionRefusal == null) {
+                val probe = com.civileg.app.domain.calculations.column.ColumnSectionPm.ecp(
+                    section, designCoverMm, 10.0, 20.0,
+                    com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false), fcu, fy
+                )
+                if (probe.points.isEmpty()) {
+                    // The parts, not a finished string: the refusal is printed in English on the sheet and worded in
+                    // Arabic on the card, and both are built from these three facts so neither can drift.
+                    ColumnSectionSentenceArabic.ReasonPieces(
+                        shapeName = section.shapeName,
+                        widthMm = width,
+                        depthMm = depth,
+                        notFormed = probe.notFormed
+                            ?: com.civileg.app.domain.calculations.column.ColumnSectionPm.NotFormedKind.NO_OUTLINE,
+                        diagramBasis = probe.basis
+                    )
+                } else null
+            } else null
+        val refusalSentence: String? = aciSectionRefusal?.english() ?: sectionRefusal?.english()
+        if (refusalSentence != null) {
+            val refusalReasonText = aciSectionRefusal?.checkReasonLead()
+                ?: "The section's own P-M diagram could not be formed, so the column is not designed: "
+            val refusalPieces = aciSectionRefusal?.toCheckReasonPieces() ?: sectionRefusal?.toCheckReasonPieces()
             return designed.copy(
                 isSafe = false,
                 refusalReason = refusalSentence,
@@ -3027,12 +3039,14 @@ class CalculatorEngine @Inject constructor(
                         name = "Column section",
                         value = 0.0, limit = 0.0, unit = "",
                         isSafe = false, notAssessed = true,
-                        reason = "The section's own P-M diagram could not be formed, so the column is not designed: " +
-                            refusalSentence,
-                        reasonPieces = sectionRefusal.toCheckReasonPieces()
+                        reason = refusalReasonText + refusalSentence,
+                        reasonPieces = refusalPieces
                     )
                 ),
-                pmCurves = ColumnPmCurves(basis = "No curve: " + sectionRefusal.diagramBasis),
+                // The curve's basis keeps the probe's own sentence when there was a probe: it carries the bar
+                // placement's raw reason, which the refusal sentence deliberately does not, because that reason has no
+                // Arabic and would print English inside an Arabic frame.
+                pmCurves = ColumnPmCurves(basis = "No curve: " + (sectionRefusal?.diagramBasis ?: refusalSentence)),
                 axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
                 astRequiredMm2 = 0.0,
                 concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0

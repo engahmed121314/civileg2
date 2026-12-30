@@ -59,6 +59,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.column.ColumnShape
 import com.civileg.app.viewmodel.ColumnViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
@@ -229,28 +230,79 @@ fun ColumnScreen(
                 // - already takes it: until this control existed none of them could be reached.
                 AppText(stringResource(R.string.column_section_shape), style = MaterialTheme.typography.labelMedium)
                 ChipRow {
+                    // Every chip here is a section the page can enter and hand to a design. There is no chip for a shape
+                    // whose dimensions the page cannot take, because a control that cannot be used is a row that says
+                    // nothing true. The shape is written by name and the old boolean with it, so a project saved before
+                    // the name existed keeps the section it was saved with.
                     FilterChip(
-                        selected = !uiState.isCircular,
-                        onClick = { viewModel.updateInputs(isCircular = false) },
+                        selected = uiState.shape == ColumnShape.RECTANGULAR,
+                        onClick = { viewModel.updateInputs(columnShape = ColumnShape.RECTANGULAR.storedName) },
                         label = { Text(stringResource(R.string.rectangular), style = MaterialTheme.typography.labelSmall) }
                     )
                     FilterChip(
-                        selected = uiState.isCircular,
-                        onClick = { viewModel.updateInputs(isCircular = true) },
+                        selected = uiState.shape == ColumnShape.CIRCULAR,
+                        onClick = { viewModel.updateInputs(columnShape = ColumnShape.CIRCULAR.storedName) },
                         label = { Text(stringResource(R.string.circular), style = MaterialTheme.typography.labelSmall) }
+                    )
+                    FilterChip(
+                        selected = uiState.shape == ColumnShape.TEE,
+                        onClick = { viewModel.updateInputs(columnShape = ColumnShape.TEE.storedName) },
+                        label = { Text(stringResource(R.string.tee_section), style = MaterialTheme.typography.labelSmall) }
+                    )
+                    FilterChip(
+                        selected = uiState.shape == ColumnShape.ELL,
+                        onClick = { viewModel.updateInputs(columnShape = ColumnShape.ELL.storedName) },
+                        label = { Text(stringResource(R.string.ell_section), style = MaterialTheme.typography.labelSmall) }
                     )
                 }
             }
 
-            item(key = "column_dimensions") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // One side for a circle: the field is the diameter and the depth field is not shown, because a second
-                    // side the design ignores is an input the user cannot see the effect of.
-                    ValidatedNumberField(form, "width", uiState.width,
-                        stringResource(if (uiState.isCircular) R.string.column_diameter_hint else R.string.section_width_b_mm),
-                        { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
-                    if (!uiState.isCircular) {
-                        ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+            // A T and an L have their own fields below, so the two-side row belongs to the shapes that have two sides.
+            // A record whose stored name this app does not know shows no dimension row at all: nothing is entered for a
+            // section the app cannot name.
+            if (uiState.shape == ColumnShape.RECTANGULAR || uiState.shape == ColumnShape.CIRCULAR) {
+                item(key = "column_dimensions") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // One side for a circle: the field is the diameter and the depth field is not shown, because a
+                        // second side the design ignores is an input the user cannot see the effect of.
+                        ValidatedNumberField(form, "width", uiState.width,
+                            stringResource(if (uiState.shape == ColumnShape.CIRCULAR) R.string.column_diameter_hint else R.string.section_width_b_mm),
+                            { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
+                        if (uiState.shape == ColumnShape.RECTANGULAR) {
+                            ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            if (uiState.shape == ColumnShape.TEE) {
+                // A T is a flange over a web: four numbers, and all four are needed - a flange width with no web depth is
+                // not a T, and there is no default that would make it one.
+                item(key = "column_tee_dimensions") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "flangeWidth", uiState.flangeWidth, stringResource(R.string.column_flange_width_mm), { form.clear("flangeWidth"); viewModel.updateInputs(flangeWidth = it) }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "flangeThickness", uiState.flangeThickness, stringResource(R.string.column_flange_thickness_mm), { form.clear("flangeThickness"); viewModel.updateInputs(flangeThickness = it) }, Modifier.weight(1f))
+                    }
+                }
+                item(key = "column_tee_web_dimensions") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "webWidth", uiState.webWidth, stringResource(R.string.column_web_width_mm), { form.clear("webWidth"); viewModel.updateInputs(webWidth = it) }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "webDepth", uiState.webDepth, stringResource(R.string.column_web_depth_mm), { form.clear("webDepth"); viewModel.updateInputs(webDepth = it) }, Modifier.weight(1f))
+                    }
+                }
+            }
+
+            if (uiState.shape == ColumnShape.ELL) {
+                // An L is two legs of one thickness: the overall leg width and leg depth plus that thickness.
+                item(key = "column_ell_dimensions") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "legWidth", uiState.legWidth, stringResource(R.string.column_leg_width_mm), { form.clear("legWidth"); viewModel.updateInputs(legWidth = it) }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "legDepth", uiState.legDepth, stringResource(R.string.column_leg_depth_mm), { form.clear("legDepth"); viewModel.updateInputs(legDepth = it) }, Modifier.weight(1f))
+                    }
+                }
+                item(key = "column_ell_thickness") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "legThickness", uiState.legThickness, stringResource(R.string.column_leg_thickness_mm), { form.clear("legThickness"); viewModel.updateInputs(legThickness = it) }, Modifier.weight(1f))
                     }
                 }
             }

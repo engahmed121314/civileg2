@@ -4590,4 +4590,13 @@
     <string name="step_toe_bottom_steel">Toe bottom steel</string>
     <string name="chk_flexure_bottom">Flexure - Bottom</string>
     <string name="chk_flexure_top">Flexure - Top</string>
+    <string name="tee_section">T section</string>
+    <string name="ell_section">L section</string>
+    <string name="column_flange_width_mm">Flange width bf (mm)</string>
+    <string name="column_flange_thickness_mm">Flange thickness hf (mm)</string>
+    <string name="column_web_width_mm">Web width bw (mm)</string>
+    <string name="column_web_depth_mm">Web depth hw (mm)</string>
+    <string name="column_leg_width_mm">Leg width (mm)</string>
+    <string name="column_leg_depth_mm">Leg depth (mm)</string>
+    <string name="column_leg_thickness_mm">Leg thickness (mm)</string>
 </resources>
