@@ -13,7 +13,13 @@ object ColumnBarPlacement {
         val points: List<Pair<Double, Double>>?,
         val reason: String?,
         val perHorizontalFace: Int = 0,
-        val perVerticalFace: Int = 0
+        val perVerticalFace: Int = 0,
+        /**
+         * The boundary the bars sit on, when the section is a polygon: the outline offset inward by the same edge
+         * distance [points] uses, which is where the tie is drawn and what its cut length is measured along. Null for a
+         * placement that was refused, and for the rectangular and circular rules, whose boundary is not a polygon here.
+         */
+        val insetPoints: List<Pair<Double, Double>>? = null
     ) { val placed: Boolean get() = points != null }
 
     fun rectangular(widthMm: Double, depthMm: Double, coverMm: Double, tieDiaMm: Double, barDiaMm: Double, count: Int): Placement {
@@ -61,18 +67,19 @@ object ColumnBarPlacement {
      * hold a bar on every convex corner, or the offset boundary does not fit inside the section, [points] is null and
      * [reason] says which - nothing is guessed and no bar is moved onto a corner the section does not have.
      */
-    fun polygon(
-        outlineMm: List<Pair<Double, Double>>,
-        coverMm: Double,
-        tieDiaMm: Double,
-        barDiaMm: Double,
-        count: Int
-    ): Placement {
-        if (outlineMm.size < 3) return Placement(null, "an outline of ${outlineMm.size} vertices is not a section")
-        val inset = coverMm + tieDiaMm + barDiaMm / 2.0
-        // The offset boundary: each edge moved inward by the edge distance, consecutive edges joined where their offset
-        // lines meet. For a counter-clockwise outline the inward normal of an edge is its left normal.
+    /**
+     * [outlineMm] moved inward by [insetMm]: each edge shifted by the inset along its inward normal, consecutive edges
+     * joined where their offset lines meet.
+     *
+     * This is the boundary a tie and the bars inside it follow, and the two use different insets - the bars sit at cover
+     * plus the tie plus half a bar, the tie's own centreline at cover plus half a tie - so the offset is one function
+     * rather than arithmetic repeated at each caller. [outlineMm] must run counter-clockwise in the section's own axes,
+     * which is the convention [ColumnSectionGeometry] keeps; for such an outline the inward normal of an edge is its
+     * left normal.
+     */
+    fun offsetPolygon(outlineMm: List<Pair<Double, Double>>, insetMm: Double): List<Pair<Double, Double>> {
         val n = outlineMm.size
+        if (n < 3) return outlineMm
         fun edgeNormal(i: Int): Pair<Double, Double> {
             val (x0, y0) = outlineMm[i]
             val (x1, y1) = outlineMm[(i + 1) % n]
@@ -83,9 +90,12 @@ object ColumnBarPlacement {
             val (x0, y0) = outlineMm[i]
             val (x1, y1) = outlineMm[(i + 1) % n]
             val (nx, ny) = edgeNormal(i)
-            return ((x0 + inset * nx) to (y0 + inset * ny)) to ((x1 + inset * nx) to (y1 + inset * ny))
+            return ((x0 + insetMm * nx) to (y0 + insetMm * ny)) to ((x1 + insetMm * nx) to (y1 + insetMm * ny))
         }
-        fun intersection(a: Pair<Pair<Double, Double>, Pair<Double, Double>>, b: Pair<Pair<Double, Double>, Pair<Double, Double>>): Pair<Double, Double>? {
+        fun intersection(
+            a: Pair<Pair<Double, Double>, Pair<Double, Double>>,
+            b: Pair<Pair<Double, Double>, Pair<Double, Double>>
+        ): Pair<Double, Double>? {
             val (p1, p2) = a
             val (p3, p4) = b
             val d1x = p2.first - p1.first; val d1y = p2.second - p1.second
@@ -95,12 +105,44 @@ object ColumnBarPlacement {
             val t = ((p3.first - p1.first) * d2y - (p3.second - p1.second) * d2x) / den
             return (p1.first + t * d1x) to (p1.second + t * d1y)
         }
-        val insetPoints = ArrayList<Pair<Double, Double>>(n)
+        val out = ArrayList<Pair<Double, Double>>(n)
         for (i in 0 until n) {
             val prev = offsetEdge((i - 1 + n) % n)
             val here = offsetEdge(i)
-            insetPoints += intersection(prev, here) ?: here.first
+            out += intersection(prev, here) ?: here.first
         }
+        return out
+    }
+
+    /**
+     * How many convex corners [outlineMm] has: the fewest bars the section can hold, one on each.
+     *
+     * A T has six and an L five, so a T cannot be placed with the four bars a rectangular column's minimum names - and a
+     * count that fails on a T says nothing about the section, only about the count. The design path asks this before it
+     * calls a section unformable.
+     */
+    fun convexCornerCount(outlineMm: List<Pair<Double, Double>>): Int {
+        if (outlineMm.size < 3) return 0
+        val n = outlineMm.size
+        return (0 until n).count { i ->
+            val (x0, y0) = outlineMm[(i - 1 + n) % n]
+            val (x1, y1) = outlineMm[i]
+            val (x2, y2) = outlineMm[(i + 1) % n]
+            (x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1) > 0.0
+        }
+    }
+
+    fun polygon(
+        outlineMm: List<Pair<Double, Double>>,
+        coverMm: Double,
+        tieDiaMm: Double,
+        barDiaMm: Double,
+        count: Int
+    ): Placement {
+        if (outlineMm.size < 3) return Placement(null, "an outline of ${outlineMm.size} vertices is not a section")
+        val inset = coverMm + tieDiaMm + barDiaMm / 2.0
+        val n = outlineMm.size
+        val insetPoints = offsetPolygon(outlineMm, inset)
         // Distance from a point to the outline, and whether it is inside it: the two tests that decide whether the
         // offset boundary is a section at all. A cover that does not fit produces an offset boundary that folds
         // outside the section, which this catches rather than placing bars in the concrete or outside the member.
@@ -223,7 +265,7 @@ object ColumnBarPlacement {
                 return Placement(null, "two bars land ${"%.1f".format(d)} mm apart, under the ${"%.0f".format(minCentre)} mm least centre spacing for ${"%.0f".format(barDiaMm)} mm bars")
             }
         }
-        return Placement(points, null)
+        return Placement(points, null, insetPoints = insetPoints)
     }
 
     fun circular(diameterMm: Double, coverMm: Double, tieDiaMm: Double, barDiaMm: Double, count: Int): Placement {

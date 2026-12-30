@@ -996,6 +996,86 @@ object ElementDxfDrawings {
     }
 
     /**
+     * One dimension line on a polygon section, in the section's own axes before the sheet's offset is applied.
+     *
+     * A T has four numbers and an L has three, and a section sheet that prints two of them is a sheet a reader cannot
+     * check the member against. [atMm] is the line's position: the y of a horizontal dimension, the x of a vertical one.
+     */
+    data class PolygonSectionDimension(
+        val horizontal: Boolean,
+        val fromMm: Double,
+        val toMm: Double,
+        val atMm: Double,
+        val text: String
+    )
+
+    /**
+     * The cross-section of a column whose boundary is a polygon - a T or an L - drawn from the section the design was
+     * formed on, not from a rectangle that would picture a member nobody designed.
+     *
+     * The boundary is [outlineMm] (the section's own vertices, counter-clockwise, x from the left fibre and y from the
+     * bottom one), the tie is [tieOutlineMm] (that boundary offset inward by the edge distance the bars were placed at),
+     * and the bars are [barPointsMm] - the positions the design actually used. Every one of the three comes from the
+     * geometry and the placement, so the sheet cannot draw a section the engine did not form.
+     */
+    fun columnSectionPolygon(
+        title: String,
+        outlineMm: List<Pair<Double, Double>>,
+        tieOutlineMm: List<Pair<Double, Double>>?,
+        barPointsMm: List<Pair<Double, Double>>,
+        mainBarDiaMm: Double,
+        tieDiaMm: Double,
+        tieSpacingMm: Double,
+        /** One entry per number the page entered, so every one of them is dimensioned on the sheet. */
+        dimensions: List<PolygonSectionDimension>,
+        /**
+         * The tie's cutting length, mm, from [Detailing.tieCutPolygon] on the same centreline this draws the tie along.
+         * Null prints no line: a sheet does not invent a length it was not given.
+         */
+        tieCutMm: Double? = null,
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null,
+        statusWord: String? = null,
+        warnings: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        if (outlineMm.size < 3) return@DxfDrawable
+        val minX = outlineMm.minOf { it.first }
+        val minY = outlineMm.minOf { it.second }
+        val widthMm = outlineMm.maxOf { it.first } - minX
+        val heightMm = outlineMm.maxOf { it.second } - minY
+        val ox = sectionLeftBand(widthMm, heightMm)
+        fun place(p: Pair<Double, Double>) = (p.first - minX + ox) to (p.second - minY)
+        ex.addPolyline(outlineMm.map(::place), "COLUMNS", closed = true)
+        tieOutlineMm?.takeIf { it.size >= 3 }?.let { ex.addPolyline(it.map(::place), "COLUMNS", closed = true) }
+        barPointsMm.forEach { p ->
+            val q = place(p)
+            ex.rebar(q.first, q.second, mainBarDiaMm)
+        }
+        // The dimension band is taken from the section's smaller side, the same rule dimensionOutline uses, so a T and
+        // an L are dimensioned at the scale a rectangle is.
+        val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
+        for (d in dimensions) {
+            if (d.horizontal) {
+                ex.addDimensionH(d.fromMm - minX + ox, d.toMm - minX + ox, d.atMm - minY, d.text, offset = dim)
+            } else {
+                ex.addDimensionV(d.fromMm - minY, d.toMm - minY, d.atMm - minX + ox, d.text, offset = dim)
+            }
+        }
+        ex.notes(
+            title,
+            widthMm + ox,
+            heightMm,
+            "TIES \u00d8${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
+            "MAIN ${barPointsMm.size}\u00d8${fmt(mainBarDiaMm)}",
+            summaryLines = sectionFactLines(null, fcuMpa, fyMpa, statusWord) +
+                listOfNotNull(tieCutMm?.let { "TIE CUT ${fmt(it)} mm, closed tie with 2 x 135 hooks" }) +
+                warningLines(warnings),
+            topGap = sectionDimBand(widthMm, heightMm),
+            titleBelowNotes = true
+        )
+    }
+
+    /**
      * Clear band under a section for its horizontal dimension (line at y = -dim, text above it) so the notes and the title block start below the dimension,
      * not on it. Same [dim] as dimensionOutline.
      */
@@ -4446,6 +4526,49 @@ object ElementDxfDrawings {
             val per = Math.PI * (innerDiameterMm - db)
             val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
             return kotlin.math.ceil((per + hook) / 10.0) * 10.0
+        }
+
+        /**
+         * Cutting length of a closed tie whose centreline is the polygon [centrelineMm], for a bar of diameter [db].
+         *
+         * The same physics [stirrupCut] applies to a rectangle, written for any corner angle instead of four right
+         * angles: the centreline path, less what each bend eats (two straight tangents replaced by one arc) and plus the
+         * arc itself, plus the two 135 degree hooks. A tie around a T has six convex corners and two re-entrant ones, and
+         * an L five and one - the bend at a re-entrant corner turns the other way, and this reads the sign of each turn
+         * rather than assuming every corner is square.
+         *
+         * Rounded up to the next 10 mm, as [stirrupCut] is, so the schedule and the cutting list agree.
+         */
+        fun tieCutPolygon(centrelineMm: List<Pair<Double, Double>>, db: Double): Double {
+            val n = centrelineMm.size
+            require(n >= 3) { "a tie needs at least three centreline vertices, not $n" }
+            val rc = stirrupBendDia(db) / 2.0 + db / 2.0
+            var path = 0.0
+            for (i in 0 until n) {
+                val a = centrelineMm[i]
+                val b = centrelineMm[(i + 1) % n]
+                path += kotlin.math.hypot(b.first - a.first, b.second - a.second)
+            }
+            var bends = 0.0
+            for (i in 0 until n) {
+                val prev = centrelineMm[(i - 1 + n) % n]
+                val here = centrelineMm[i]
+                val next = centrelineMm[(i + 1) % n]
+                val inX = here.first - prev.first; val inY = here.second - prev.second
+                val outX = next.first - here.first; val outY = next.second - here.second
+                val inLen = kotlin.math.hypot(inX, inY); val outLen = kotlin.math.hypot(outX, outY)
+                if (inLen <= 0.0 || outLen <= 0.0) continue
+                val cross = (inX * outY - inY * outX) / (inLen * outLen)
+                val dot = (inX * outX + inY * outY) / (inLen * outLen)
+                // The turn, unsigned: a bend of a given angle costs the same whichever way it turns.
+                val turn = kotlin.math.abs(kotlin.math.atan2(cross, dot))
+                require(turn < Math.PI - 1e-6) {
+                    "the tie folds back on itself at vertex $i (turn ${Math.toDegrees(turn)} degrees), which is not a bend"
+                }
+                if (turn > 1e-9) bends += 2.0 * rc * kotlin.math.tan(turn / 2.0) - rc * turn
+            }
+            val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
+            return kotlin.math.ceil((path - bends + hook) / 10.0) * 10.0
         }
 
         fun stirrupCut(w: Double, h: Double, db: Double): Double {

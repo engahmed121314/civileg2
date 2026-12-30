@@ -396,6 +396,15 @@ class CalculatorEngine @Inject constructor(
          * existed.
          */
         val refusalReason: String? = null,
+        /**
+         * The section's own perimeter, mm, when the design was formed on a section that is not the rectangle [width] x
+         * [depth] describes - a T or an L. 0.0 for a rectangle and a circle, where those two numbers already describe
+         * the section.
+         *
+         * The takeoff reads this: formwork is the surface the concrete is poured against, which is the boundary times
+         * the height. A T priced on its bounding rectangle's four faces is a quantity the user carries into a price.
+         */
+        val sectionPerimeterMm: Double = 0.0,
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
         val mx: Double = 0.0, val my: Double = 0.0,
         val reinforcement: ReinforcementBar = ReinforcementBar(), val stirrups: StirrupReinforcement = StirrupReinforcement(),
@@ -2889,11 +2898,18 @@ class CalculatorEngine @Inject constructor(
             shearDesign = shearDesign,
             detailing = detailing,
             columnLap = columnLap,
+            // The section's own name when it is not the rectangle width x depth describes: the sheet's title and its
+            // choice of drawing read this, and a T titled RECTANGULAR is a sheet that pictures a member nobody designed.
             columnType = when {
                 isCircular -> "CIRCULAR"
+                section != null -> section.shapeName.uppercase()
                 hasCap -> "RECTANGULAR_WITH_CAP"
                 else -> "RECTANGULAR"
             },
+            // The perimeter the formwork is priced on. Zero for a rectangle and a circle, where width x depth already
+            // describes the section and the takeoff's own formula is the truth; the section's own length for a T or an
+            // L, whose formwork is its boundary and not four faces of a bounding rectangle.
+            sectionPerimeterMm = section?.perimeterMm ?: 0.0,
             reinforcementArea = res.astProvided,
             minReinforcementArea = minReinforcement,
             maxReinforcementArea = maxReinforcement,
@@ -2979,28 +2995,70 @@ class CalculatorEngine @Inject constructor(
         // designed, the quantities zero, the reason named. It is never designed as its bounding rectangle, which carries
         // about a quarter more moment than the T does at the same steel (855.04 kN.m against 669.76 kN.m at Pu = 2000 kN
         // with 12 x 25 mm bars), so the rectangle would take about a quarter less steel than the section needs. The probe
-        // is the smallest reinforcement a column may have: if the bars cannot be placed on the outline at that count, no
-        // larger count makes the section formable.
-        val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? = if (section != null && !isCircular) {
-            val probe = com.civileg.app.domain.calculations.column.ColumnSectionPm.ecp(
-                section, designCoverMm, 10.0, 20.0,
-                com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false), fcu, fy
-            )
-            if (probe.points.isEmpty()) {
-                // The parts, not a finished string: the refusal is printed in English on the sheet and worded in Arabic
-                // on the card, and both are built from these three facts so neither can drift from the other.
-                ColumnSectionSentenceArabic.ReasonPieces(
-                    shapeName = section.shapeName,
-                    widthMm = width,
-                    depthMm = depth,
-                    notFormed = probe.notFormed
-                        ?: com.civileg.app.domain.calculations.column.ColumnSectionPm.NotFormedKind.NO_OUTLINE,
-                    diagramBasis = probe.basis
+        // is the fewest bars the section can hold - one on every convex corner - because a count that fails on a T says
+        // nothing about the section, only about the count.
+        // ACI's column path has no section of its own: ACIColumn.calculateReinforcement sizes the steel from the entered
+        // width x depth, and ACIColumn.biaxialUtilization lays the bars on the perimeter of that rectangle. An L or a T
+        // would therefore come back with its bounding rectangle's capacity - a different section, so the refusal is
+        // named here with the methods that decide it rather than printed as a verdict the engine did not compute.
+        // The section's own box, not the passed width and depth: those are the page's two-side row, which a T and an L
+        // do not show, and a refusal that printed them would put a stale 300 x 300 in the one message whose job is to be
+        // trusted.
+        val sectionBox = section?.outline?.pointsMm?.let { pts ->
+            (pts.maxOf { it.first } - pts.minOf { it.first }) to (pts.maxOf { it.second } - pts.minOf { it.second })
+        }
+        val aciSectionRefusal: ColumnSectionSentenceArabic.ReadAsRectanglePieces? =
+            if (section != null && domainCode == DesignCode.ACI) {
+                ColumnSectionSentenceArabic.ReadAsRectanglePieces(
+                    section.shapeName, sectionBox?.first ?: width, sectionBox?.second ?: depth,
+                    codeName = "ACI",
+                    steelMethod = "ACIColumn.calculateReinforcement",
+                    contourMethod = "ACIColumn.biaxialUtilization"
+                )
+            } else if (section != null && domainCode == DesignCode.SBC) {
+                // SBC follows ACI 318 on these clauses and its column verdict is formed by the same contour class in its
+                // SBC mode, so it reads an L or a T the same way: steel from the entered width x depth, bars on that
+                // rectangle's perimeter. Refused here for the same reason and in the same words, with SBC's own methods
+                // named, so the page never prints a rectangle's capacity as an L's.
+                ColumnSectionSentenceArabic.ReadAsRectanglePieces(
+                    section.shapeName, sectionBox?.first ?: width, sectionBox?.second ?: depth,
+                    codeName = "SBC",
+                    steelMethod = "SBCColumn.calculateReinforcement",
+                    contourMethod = "ACIColumn.biaxialUtilization"
                 )
             } else null
-        } else null
-        if (sectionRefusal != null) {
-            val refusalSentence = sectionRefusal.english()
+        val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? =
+            if (section != null && !isCircular && aciSectionRefusal == null) {
+                // The fewest bars this section can hold, not the rectangle's minimum: a T has six convex corners and an
+                // L five, and four bars cannot be placed on either, so probing at four would call every T unformable
+                // and report a refusal about the count as a fact about the section.
+                val probeBars = maxOf(
+                    com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false),
+                    com.civileg.app.domain.calculations.column.ColumnBarPlacement.convexCornerCount(
+                        section.outline?.pointsMm ?: emptyList()
+                    )
+                )
+                val probe = com.civileg.app.domain.calculations.column.ColumnSectionPm.ecp(
+                    section, designCoverMm, 10.0, 20.0, probeBars, fcu, fy
+                )
+                if (probe.points.isEmpty()) {
+                    // The parts, not a finished string: the refusal is printed in English on the sheet and worded in
+                    // Arabic on the card, and both are built from these three facts so neither can drift.
+                    ColumnSectionSentenceArabic.ReasonPieces(
+                        shapeName = section.shapeName,
+                        widthMm = width,
+                        depthMm = depth,
+                        notFormed = probe.notFormed
+                            ?: com.civileg.app.domain.calculations.column.ColumnSectionPm.NotFormedKind.NO_OUTLINE,
+                        diagramBasis = probe.basis
+                    )
+                } else null
+            } else null
+        val refusalSentence: String? = aciSectionRefusal?.english() ?: sectionRefusal?.english()
+        if (refusalSentence != null) {
+            val refusalReasonText = aciSectionRefusal?.checkReasonLead()
+                ?: "The section's own P-M diagram could not be formed, so the column is not designed: "
+            val refusalPieces = aciSectionRefusal?.toCheckReasonPieces() ?: sectionRefusal?.toCheckReasonPieces()
             return designed.copy(
                 isSafe = false,
                 refusalReason = refusalSentence,
@@ -3009,12 +3067,14 @@ class CalculatorEngine @Inject constructor(
                         name = "Column section",
                         value = 0.0, limit = 0.0, unit = "",
                         isSafe = false, notAssessed = true,
-                        reason = "The section's own P-M diagram could not be formed, so the column is not designed: " +
-                            refusalSentence,
-                        reasonPieces = sectionRefusal.toCheckReasonPieces()
+                        reason = refusalReasonText + refusalSentence,
+                        reasonPieces = refusalPieces
                     )
                 ),
-                pmCurves = ColumnPmCurves(basis = "No curve: " + sectionRefusal.diagramBasis),
+                // The curve's basis keeps the probe's own sentence when there was a probe: it carries the bar
+                // placement's raw reason, which the refusal sentence deliberately does not, because that reason has no
+                // Arabic and would print English inside an Arabic frame.
+                pmCurves = ColumnPmCurves(basis = "No curve: " + (sectionRefusal?.diagramBasis ?: refusalSentence)),
                 axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
                 astRequiredMm2 = 0.0,
                 concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0

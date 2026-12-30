@@ -4540,4 +4540,13 @@
     <string name="steel_conn_end_note">الوصلات بالمسامير والمركبة غير معروضة هنا: قطر المسمار وعدده وتوزيعه هي التي تحدد المساحة الصافية ومعامل تأخر القص، وهذه الصفحة لا تجمعها.</string>
     <string name="steel_conn_welded_note">ملحومة: التصميم يأخذ المساحة الكلية بمعامل U = 1.0، وهي قيمة الجدول D3.1 للحام العرضي. طول اللحام واتجاهه لا يُقرآن، فلا يُصمَّم اللحام الطولي هنا.</string>
     <string name="steel_pu_demand_kn">Pu = %1$s كيلونيوتن شد</string>
+    <string name="tee_section">قطاع T</string>
+    <string name="ell_section">قطاع L</string>
+    <string name="column_flange_width_mm">عرض الشفة bf (مم)</string>
+    <string name="column_flange_thickness_mm">سمك الشفة hf (مم)</string>
+    <string name="column_web_width_mm">عرض الساق bw (مم)</string>
+    <string name="column_web_depth_mm">عمق الساق hw (مم)</string>
+    <string name="column_leg_width_mm">عرض الضلع (مم)</string>
+    <string name="column_leg_depth_mm">عمق الضلع (مم)</string>
+    <string name="column_leg_thickness_mm">سمك الضلع (مم)</string>
 </resources>

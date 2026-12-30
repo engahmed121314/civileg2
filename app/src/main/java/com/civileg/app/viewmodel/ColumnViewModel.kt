@@ -108,6 +108,17 @@ data class ColumnUiState(
      * has not been moved onto the name yet still reads the shape it always did.
      */
     val columnShape: String? = null,
+    /**
+     * A T's four numbers and an L's three, as text, so a half-typed value does not become a zero. They are only read
+     * when the shape selects them: a rectangle's design never looks at a flange width it did not ask for.
+     */
+    val flangeWidth: String = "700",
+    val flangeThickness: String = "250",
+    val webWidth: String = "350",
+    val webDepth: String = "400",
+    val legWidth: String = "400",
+    val legDepth: String = "600",
+    val legThickness: String = "300",
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
     val designCode: DesignCode = DesignCode.ECP,
@@ -154,7 +165,8 @@ data class ColumnUiState(
     val inputKey: List<Any?> get() = listOf(
         width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
         isSeismic, bracing, endCondition, heOutOfPlane, ecpExposureClass, ecpDurabilityRow,
-        inclinationDeg, leanAgainstH, horizontalKn, isCircular, columnShape, connectedSlab, hasCap,
+        inclinationDeg, leanAgainstH, horizontalKn, isCircular, columnShape,
+        flangeWidth, flangeThickness, webWidth, webDepth, legWidth, legDepth, legThickness, connectedSlab, hasCap,
         designCode, loadCombination, columnPosition
     )
     val solvedHeightM: Double? get() = snapshot?.heightM
@@ -280,6 +292,13 @@ class ColumnViewModel @Inject constructor(
          * working and leaves the name null, which reads back as the boolean's own meaning.
          */
         columnShape: String? = null,
+        flangeWidth: String? = null,
+        flangeThickness: String? = null,
+        webWidth: String? = null,
+        webDepth: String? = null,
+        legWidth: String? = null,
+        legDepth: String? = null,
+        legThickness: String? = null,
         connectedSlab: String? = null,
         hasCap: Boolean? = null,
         preferredDiameter: String? = null,
@@ -292,7 +311,8 @@ class ColumnViewModel @Inject constructor(
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            columnShape != null || connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
+            columnShape != null || flangeWidth != null || flangeThickness != null || webWidth != null ||
+            webDepth != null || legWidth != null || legDepth != null || legThickness != null || connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
             betaDns != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
@@ -315,6 +335,13 @@ class ColumnViewModel @Inject constructor(
                 myL = myL ?: state.myL,
                 isSeismic = isSeismic ?: state.isSeismic,
                 columnShape = columnShape ?: state.columnShape,
+                flangeWidth = flangeWidth ?: state.flangeWidth,
+                flangeThickness = flangeThickness ?: state.flangeThickness,
+                webWidth = webWidth ?: state.webWidth,
+                webDepth = webDepth ?: state.webDepth,
+                legWidth = legWidth ?: state.legWidth,
+                legDepth = legDepth ?: state.legDepth,
+                legThickness = legThickness ?: state.legThickness,
                 isCircular = if (columnShape != null) {
                     com.civileg.app.domain.calculations.column.ColumnShape.of(columnShape, state.isCircular) ==
                         com.civileg.app.domain.calculations.column.ColumnShape.CIRCULAR
@@ -425,10 +452,26 @@ class ColumnViewModel @Inject constructor(
         // positive width/depth/fcu/fy/height, non-negative pu/mx/my. No code range is invented.
         return com.civileg.app.domain.validation.FormValidator.validate(
             listOfNotNull(
-                FieldSpec("width", state.width, FieldKind.POSITIVE),
+                // A T and an L have their own numbers and no two-side row on the page: requiring width and depth for
+                // them would validate fields the page does not show, and the design would carry whatever those fields
+                // last held. The section's own numbers are what is required instead.
+                when (state.shape) {
+                    com.civileg.app.domain.calculations.column.ColumnShape.TEE -> null
+                    com.civileg.app.domain.calculations.column.ColumnShape.ELL -> null
+                    else -> FieldSpec("width", state.width, FieldKind.POSITIVE)
+                },
                 // A circular section has one dimension: the depth field is not on the page, so a blank depth must not
                 // block a design that never reads it.
-                if (state.isCircular) null else FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+                if (state.isCircular || state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE ||
+                    state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL
+                ) null else FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("flangeWidth", state.flangeWidth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("flangeThickness", state.flangeThickness, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("webWidth", state.webWidth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE) FieldSpec("webDepth", state.webDepth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL) FieldSpec("legWidth", state.legWidth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL) FieldSpec("legDepth", state.legDepth, FieldKind.POSITIVE) else null,
+                if (state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL) FieldSpec("legThickness", state.legThickness, FieldKind.POSITIVE) else null,
                 FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
                 FieldSpec("fy", state.fy, FieldKind.POSITIVE),
                 FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
@@ -492,10 +535,25 @@ class ColumnViewModel @Inject constructor(
         if (state.missingSlendernessInputs.isNotEmpty()) {
             _uiState.update { it.copy(missingSlendernessInputs = emptyList()) }
         }
-        val w = checked.value("width")
+        // The width and depth the rest of the page uses are the section's own box: a T's flange width and its total
+        // depth (flange thickness plus web depth), an L's leg width and leg depth. The two-side row is not on the page
+        // for these shapes, so its numbers are stale, and everything downstream - the dead-load check, slenderness, the
+        // takeoff, the bar-fit check - must see the section that is actually being designed rather than the row's last
+        // value. The section itself is handed to the engine separately.
+        val w = when (state.shape) {
+            com.civileg.app.domain.calculations.column.ColumnShape.TEE -> checked.value("flangeWidth")
+            com.civileg.app.domain.calculations.column.ColumnShape.ELL -> checked.value("legWidth")
+            else -> checked.value("width")
+        }
         // A circular column's second side is its diameter. Taking it from the state instead would carry a number the
         // page no longer shows into the snapshot, the drawing and the quantities.
-        val d = if (state.isCircular) w else checked.value("depth")
+        val d = when {
+            state.isCircular -> w
+            state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE ->
+                checked.value("flangeThickness") + checked.value("webDepth")
+            state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL -> checked.value("legDepth")
+            else -> checked.value("depth")
+        }
         val h = checked.value("height")
         val fcuVal = checked.value("fcu")
         val fyVal = checked.value("fy")
@@ -575,6 +633,54 @@ class ColumnViewModel @Inject constructor(
                 } else {
                     null
                 }
+                // The section the chips select, built from the numbers the page holds. A T or an L whose numbers do not
+                // make a section stops here, with the reason: designing it as its width x depth rectangle would print a
+                // capacity nobody computed for this section. A rectangle and a circle pass null, which is what the
+                // engine's width and depth already describe.
+                if (state.shape == null) {
+                    // A record that names a shape this app does not know is not a record that meant a rectangle. It is
+                    // refused rather than designed as one, which is the rule ColumnShape.of already states.
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false, result = null, snapshot = null, validationReport = null,
+                            errors = listOf(
+                                LocaleHelper.text(
+                                    "المشروع يحفظ شكلًا لا يعرفه التطبيق، فلا يُصمَّم العمود بدلًا منه مستطيلًا",
+                                    "The project stores a section name this app does not know, so the column is not designed as a rectangle in its place"
+                                )
+                            )
+                        )
+                    }
+                    return@launch
+                }
+                val columnSection = sectionOf(state)
+                if (columnSection == null && state.shape != null &&
+                    state.shape != com.civileg.app.domain.calculations.column.ColumnShape.RECTANGULAR &&
+                    state.shape != com.civileg.app.domain.calculations.column.ColumnShape.CIRCULAR
+                ) {
+                    // The numbers do not make a section. Designing it as its width x depth rectangle would print a
+                    // capacity nobody computed for this section, so the page stops and says which shape failed.
+                    val isTee = state.shape == com.civileg.app.domain.calculations.column.ColumnShape.TEE
+                    val isEll = state.shape == com.civileg.app.domain.calculations.column.ColumnShape.ELL
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false, result = null, snapshot = null, validationReport = null,
+                            errors = listOf(
+                                if (isTee) LocaleHelper.text(
+                                    "لا يمكن بناء مقطع T من الأرقام المدخلة (عرض الشفة وسمكها، عرض الساق وعمقها)، فلا يُصمَّم العمود",
+                                    "The T section cannot be built from the entered numbers (flange width and thickness, web width and depth), so the column is not designed"
+                                ) else if (isEll) LocaleHelper.text(
+                                    "لا يمكن بناء مقطع L من الأرقام المدخلة (عرض الضلع وعمقه وسمكه)، فلا يُصمَّم العمود",
+                                    "The L section cannot be built from the entered numbers (leg width, leg depth and thickness), so the column is not designed"
+                                ) else LocaleHelper.text(
+                                    "هذا الشكل ليس من الأشكال التي تصممها هذه الصفحة، فلا يُصمَّم العمود",
+                                    "This shape is not one this page designs, so the column is not designed"
+                                )
+                            )
+                        )
+                    }
+                    return@launch
+                }
                 val auto = calculatorEngine.designColumn(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
@@ -584,7 +690,8 @@ class ColumnViewModel @Inject constructor(
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs, columnPosition = steelPosition,
-                    betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0
+                    betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0,
+                    section = columnSection
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
@@ -652,7 +759,8 @@ class ColumnViewModel @Inject constructor(
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs, columnPosition = steelPosition,
-                    betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0
+                    betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0,
+                    section = columnSection
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -703,8 +811,78 @@ class ColumnViewModel @Inject constructor(
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
         val snap = _uiState.value.snapshot ?: return null
+        // A T's or an L's full sheet is not drawn yet: the elevation and the bar-shapes parts are a rectangle's, and a
+        // sheet that pictured this section as one would be a drawing of a member nobody designed. The section part is
+        // drawn from the section itself, and the other parts say on the page that they are not drawn.
         val full = res.columnType == "RECTANGULAR" && res.reinforcement.numBars >= 4 && snap.heightM > 0.0
         return DrawingViews(full, res.columnType.contains("CIRCULAR", ignoreCase = true))
+    }
+
+    /**
+     * The section the page's own numbers describe, or null for a rectangle and a circle, which [widthMm] and [depthMm]
+     * already describe.
+     *
+     * One construction for the design and the sheet: the design hands it to the engine, the sheet draws its outline, its
+     * tie and its bars, so the picture and the capacity are of the same section by construction rather than by two
+     * agreeing copies. Null when the numbers do not make a section - the design path stops with the reason, and the
+     * drawing has nothing honest to draw.
+     */
+    private fun sectionOf(state: ColumnUiState): com.civileg.app.domain.calculations.column.ColumnSectionGeometry? =
+        when (state.shape) {
+            com.civileg.app.domain.calculations.column.ColumnShape.TEE -> runCatching {
+                com.civileg.app.domain.calculations.column.ColumnSectionGeometry.tee(
+                    state.flangeWidth.trim().toDouble(),
+                    state.flangeThickness.trim().toDouble(),
+                    state.webWidth.trim().toDouble(),
+                    state.webDepth.trim().toDouble()
+                )
+            }.getOrNull()
+            com.civileg.app.domain.calculations.column.ColumnShape.ELL -> runCatching {
+                com.civileg.app.domain.calculations.column.ColumnSectionGeometry.ell(
+                    state.legWidth.trim().toDouble(),
+                    state.legDepth.trim().toDouble(),
+                    state.legThickness.trim().toDouble()
+                )
+            }.getOrNull()
+            else -> null
+        }
+
+    /**
+     * One dimension line per number the page entered, in the section's own axes: the T's flange width across the top and
+     * its thickness at the right of the flange, the web width under the web and its depth at the web's left; the L's leg
+     * width under the horizontal leg, its depth at the left edge and the thickness at the vertical leg's outer face.
+     */
+    private fun sectionDimensionsOf(
+        state: ColumnUiState,
+        section: com.civileg.app.domain.calculations.column.ColumnSectionGeometry
+    ): List<com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension> {
+        fun n(text: String): Double = text.trim().toDoubleOrNull() ?: 0.0
+        fun fmt(v: Double): String =
+            if (kotlin.math.abs(v - Math.round(v).toDouble()) < 0.05) Math.round(v).toString()
+            else String.format(java.util.Locale.US, "%.1f", v)
+        return when (state.shape) {
+            com.civileg.app.domain.calculations.column.ColumnShape.TEE -> {
+                val bf = n(state.flangeWidth); val hf = n(state.flangeThickness)
+                val bw = n(state.webWidth); val hw = n(state.webDepth)
+                val total = hf + hw
+                val webLeft = (bf - bw) / 2.0
+                listOf(
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(true, 0.0, bf, total, fmt(bf)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, hw, total, bf, fmt(hf)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(true, webLeft, webLeft + bw, 0.0, fmt(bw)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, 0.0, hw, webLeft, fmt(hw))
+                )
+            }
+            com.civileg.app.domain.calculations.column.ColumnShape.ELL -> {
+                val lw = n(state.legWidth); val ld = n(state.legDepth); val lt = n(state.legThickness)
+                listOf(
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(true, 0.0, lw, 0.0, fmt(lw)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, 0.0, ld, 0.0, fmt(ld)),
+                    com.civileg.app.utils.ElementDxfDrawings.PolygonSectionDimension(false, 0.0, lt, lw, fmt(lt))
+                )
+            }
+            else -> emptyList()
+        }
     }
 
     /**
@@ -738,6 +916,46 @@ class ColumnViewModel @Inject constructor(
         // InclinedColumnElevation and reaches every output through the same scene, so the sheet, the DXF and the PDF cannot
         // disagree with the results card. The section and schedule parts stay with the vertical sheet: a cross-section does
         // not change with the lean, and re-deriving it here would be a second drawing of the same section.
+        // A T or an L is drawn from its own section: the boundary the design formed, the tie inside it and the bars
+        // where the design placed them, with one dimension line per entered number. The elevation and the bar-shapes
+        // parts are a rectangle's, so they are not drawn for these shapes and the page says so rather than drawing a
+        // rectangle - a sheet that pictures a rectangle under a T's results is a picture of a member nobody designed.
+        val drawnSection = sectionOf(_uiState.value)
+        if (drawnSection != null) {
+            if (part == 1 || part == 3) return null
+            val outline = drawnSection.outline ?: return null
+            val placement = com.civileg.app.domain.calculations.column.ColumnBarPlacement.polygon(
+                outline.pointsMm,
+                cover,
+                res.stirrups.diameter.toDouble(),
+                res.reinforcement.diameter.toDouble(),
+                res.reinforcement.numBars
+            )
+            val bars = placement.points ?: return null
+            // The tie is not the boundary the bars sit on: it is inside them, its own centreline at cover + half a tie
+            // from the faces. Drawing it on the bar centres would put the tie through the bars and shorten the cut
+            // length by twice the bar diameter at every side.
+            val tieCentre = com.civileg.app.domain.calculations.column.ColumnBarPlacement.offsetPolygon(
+                outline.pointsMm, cover + res.stirrups.diameter.toDouble() / 2.0
+            )
+            return com.civileg.app.utils.ElementDxfDrawings.columnSectionPolygon(
+                title = "COLUMN ${res.columnType}",
+                outlineMm = outline.pointsMm,
+                tieOutlineMm = tieCentre,
+                tieCutMm = com.civileg.app.utils.ElementDxfDrawings.Detailing.tieCutPolygon(
+                    tieCentre, res.stirrups.diameter.toDouble()
+                ),
+                barPointsMm = bars,
+                mainBarDiaMm = res.reinforcement.diameter.toDouble(),
+                tieDiaMm = res.stirrups.diameter.toDouble(),
+                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                dimensions = sectionDimensionsOf(_uiState.value, drawnSection),
+                fcuMpa = res.fcuMpa,
+                fyMpa = res.fyMpa,
+                statusWord = dxfStatusWord(res),
+                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            )
+        }
         val detailing = res.detailing
         if (res.inclinationDeg > 0.0 && detailing != null && snap != null && snap.heightM > 0.0 && (part == 0 || part == 1)) {
             val theta = Math.toRadians(res.inclinationDeg)
