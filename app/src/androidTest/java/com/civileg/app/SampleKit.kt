@@ -1737,7 +1737,58 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.waitForIdle()
     }
 
+
+    /** Set by [finish]: the case reached its end, so the deadline thread has nothing to report. */
+    @Volatile private var finished = false
+
+    /**
+     * A deadline for the case that runs it, because the harness had none and a case that never returns measures
+     * nothing while it burns the job's whole budget.
+     *
+     * Every wait in this kit is bounded, and the one that is not is Compose's own `waitForIdle()`, which has no
+     * timeout and does not return while the composition still has an animation running: an indeterminate
+     * `CircularProgressIndicator` on a page whose loading flag never clears parks the test thread there for as long
+     * as the flag stays true. wall_opening is that shape: its job has been cancelled at the cap on every run since it
+     * joined the matrix on 28 Dec - 30 minutes on 52372209654, 60 on 52595159342 - and its artifact holds a single
+     * 248-byte census file, because `tools/ci/run-page-artifacts.sh` writes `result.txt` only after gradle returns
+     * and gradle never did. A red page is a finding; a page that eats the cap is a page nobody measured.
+     *
+     * So: at the deadline this writes every thread's stack into the page folder - the test thread's stack names the
+     * line the case is parked on, and the main thread's names what the app was doing - and then ends the process, so
+     * the run finishes in minutes with the evidence in the artifact instead of being cancelled without it. It is not
+     * a special case for one page: it is armed for every case in PageArtifactTest.page(), and a page that stays
+     * inside its budget pays nothing for it.
+     *
+     * The budget is deliberately far above what a page needs: the page jobs that complete take five to ten minutes
+     * from checkout and the instrumentation run inside them two to five, so fifteen minutes of case time cannot be
+     * reached by a case that is merely slow.
+     */
+    fun startCaseDeadline(deadlineMs: Long = CASE_DEADLINE_MS) {
+        val thread = Thread({
+            val startedAt = System.currentTimeMillis()
+            while (!finished && System.currentTimeMillis() - startedAt < deadlineMs) {
+                android.os.SystemClock.sleep(1_000)
+            }
+            if (finished) return@Thread
+            val text = StringBuilder()
+            text.append("# the case on this page was still running ").append(deadlineMs / 60_000)
+                .append(" minutes after it started, so it was ended here and every thread's stack is below.\n")
+            text.append("# The stack of the instrumentation thread is the case: it names the call the case is parked\n")
+            text.append("# in. This file exists so that line is read instead of guessed.\n")
+            for ((t, frames) in Thread.getAllStackTraces()) {
+                text.append("\n== thread ").append(t.name).append(" state=").append(t.state).append("\n")
+                for (f in frames) text.append("    at ").append(f).append("\n")
+            }
+            runCatching { write("14-deadline.txt", text.toString()) }
+            runCatching { java.io.File(out, "14-deadline.txt").writeText(text.toString()) }
+            Runtime.getRuntime().halt(9)
+        }, "page-case-deadline")
+        thread.isDaemon = true
+        thread.start()
+    }
+
     fun finish() {
+        finished = true
         write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (unmeasured.isNotEmpty()) {
             write("13-unmeasured.txt",
@@ -1903,5 +1954,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * report instead of 20 s.
          */
         const val COMPOSE_WAIT_MS = 45_000L
+
+        /** How long one page's case may run before it is ended and its threads dumped; see [startCaseDeadline]. */
+        const val CASE_DEADLINE_MS = 15 * 60_000L
     }
 }

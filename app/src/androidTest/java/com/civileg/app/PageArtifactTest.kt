@@ -80,6 +80,9 @@ class PageArtifactTest {
         // Held on the class so the private helpers below can match a label through the locale map: SampleKit.L is
         // what turns an English label into a matcher that also accepts its Arabic, and it needs the instance.
         k = SampleKit(rule, "page/$page")
+        // Armed for every page, not for one: a case that never returns must end with its stacks in the artifact
+        // rather than with the job cancelled an hour later and nothing to read. See SampleKit.startCaseDeadline.
+        k.startCaseDeadline()
         k.step("page $page") {
             when (page) {
                 "stairs" -> stairs(k)
