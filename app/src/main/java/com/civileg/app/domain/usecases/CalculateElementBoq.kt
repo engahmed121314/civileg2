@@ -344,15 +344,25 @@ class CalculateElementBoq @Inject constructor() {
         val excVolume = (tankLength + 0.5) * (tankWidth + 0.5) * excavationDepth
         items += excavationItem("TNK_EXCAV_001", "Tank pit excavation ${tankLength}×${tankWidth}m", excVolume, prices.excavationPerM3)
 
-        // 2. خرسانة القاعدة
+        // 2. الخرسانة العادية (P.C.) تحت القاعدة
+        val pcThickness = 0.10 // 10cm P.C.
+        val pcVolume = (tankLength + 0.2) * (tankWidth + 0.2) * pcThickness
+        items += BoqItem("TNK_PC_001", "Plain concrete (P.C.) blinding 10cm under the base", BoqCategory.CONCRETE, "m³", pcVolume, null)
+
+        // 3. خرسانة القاعدة
         val baseConc = lMm * wMm * baseThickness / 1e9
         items += concreteItem("TNK_BASE_001", "Tank base ${tankLength}×${tankWidth}m, t=${baseThickness.toInt()}mm", baseConc, prices.concretePerM3, "V = L × B × t_base")
 
-        // 3. خرسانة الجدران (4 جدران تقريباً)
-        val wallConc = 2.0 * (lMm + wMm) * hMm * wallThickness / 1e9
-        items += concreteItem("TNK_WALL_001", "Tank walls, t=${wallThickness.toInt()}mm", wallConc, prices.concretePerM3, "V = Perimeter × H × t_wall")
+        // 4. خرسانة الجدران: الغلاف الخارجي ناقص الفراغ
+        // The wall is the outer envelope minus the void, not the perimeter times the thickness: the perimeter form counts
+        // each of the four corner blocks twice, once in each wall run. On a 4 x 3 m tank with 250 mm walls and 2.5 m high
+        // that is 8.125 m3 built against the 8.75 the perimeter form billed.
+        val innerL = (lMm - 2 * wallThickness).coerceAtLeast(0.0)
+        val innerW = (wMm - 2 * wallThickness).coerceAtLeast(0.0)
+        val wallConc = (lMm * wMm - innerL * innerW) * hMm / 1e9
+        items += concreteItem("TNK_WALL_001", "Tank walls, t=${wallThickness.toInt()}mm", wallConc, prices.concretePerM3, "V = (L × B - (L - 2t) × (B - 2t)) × H")
 
-        // 4. حديد القاعدة
+        // 5. حديد القاعدة
         val baseBarsX = (wMm / baseRebarSpacing).toInt() + 1
         val baseBarsY = (lMm / baseRebarSpacing).toInt() + 1
         val barArea = PI * baseRebarDia * baseRebarDia / 4.0
@@ -360,7 +370,7 @@ class CalculateElementBoq @Inject constructor() {
         val baseWeight = 2.0 * (baseBarsX * lMm + baseBarsY * wMm) * barArea * 7850.0 / 1e12
         items += steelItem("TNK_REINF_BASE_001", "Base rebar 2 layers Ø${baseRebarDia.toInt()}mm @ ${baseRebarSpacing.toInt()}mm", baseWeight, prices.steelPerTon)
 
-        // 5. حديد الجدران (تقريبي — طبقتين: داخلية + خارجية)
+        // 6. حديد الجدران (تقريبي — طبقتين: داخلية + خارجية)
         val wallBarArea = PI * wallRebarDia * wallRebarDia / 4.0
         // عدد السيخ الأفقي لكل جدار
         val hBarsPerWall = (hMm / wallRebarSpacingH).toInt() + 1
@@ -369,11 +379,17 @@ class CalculateElementBoq @Inject constructor() {
         val wallWeight = 2.0 * (hBarsPerWall * totalWallLength + vBarsPerWall * totalWallLength) * wallBarArea * 7850.0 / 1e12
         items += steelItem("TNK_REINF_WALL_001", "Wall rebar 2 layers Ø${wallRebarDia.toInt()}mm", wallWeight, prices.steelPerTon)
 
-        // 6. الشدة
-        val formArea = (2.0 * (lMm + wMm) * hMm + lMm * wMm) / 1e6 // جدران + قاعدة
-        items += formworkItem("TNK_FORM_001", "Tank formwork (walls + base)", formArea, prices.formworkPerM2)
+        // 7. الشدة: وجهي الجدران + حرف القاعدة
+        // A tank wall is cast between two forms, so its formwork is the outer face plus the inner face, each at the height.
+        // The base sits on the P.C. layer billed above, so only its edge is formed - there is no soffit to take off. The
+        // row billed one wall face plus the whole base footprint.
+        val outerWallForm = 2.0 * (lMm + wMm) * hMm
+        val innerWallForm = 2.0 * (innerL + innerW) * hMm
+        val baseEdgeForm = 2.0 * (lMm + wMm) * baseThickness
+        val formArea = (outerWallForm + innerWallForm + baseEdgeForm) / 1e6
+        items += formworkItem("TNK_FORM_001", "Tank formwork (walls both faces + base edges)", formArea, prices.formworkPerM2)
 
-        // 7. Waterproofing (base + walls)
+        // 8. Waterproofing (base + walls)
         val waterproofArea = tankLength * tankWidth + 2.0 * (tankLength + tankWidth) * tankHeight
         items += BoqItem(
             "TNK_WP_001", "Tank waterproofing (base + walls)",
