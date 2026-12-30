@@ -79,13 +79,35 @@ object RaftTakeoff {
         return rows
     }
 
+    /** Why no steel figure is issued, in words the bill can print. Null when a figure is issued.
+     *
+     *  The row used to be dropped when there was no tonnage, and a bill that loses a line reads as a raft with no steel in it
+     *  rather than a raft whose steel could not be taken off - on ACI and SBC that was every raft the page offers, because the
+     *  app held a lap rule for ECP alone and [lapMm] returns null for the other two. The row now stands and says which of the
+     *  four reasons applies, so the gap is visible where the quantity would have been. */
+    internal fun steelWithheld(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result): String? {
+        if (bbs(input, res).isNotEmpty()) return null
+        val dia = res.strips.firstOrNull()?.bottom?.barDiameter ?: 0.0
+        return when {
+            res.stripRefusal != null -> "the strip design is withheld, so there is no bar to schedule"
+            input.stockLengthMm == null -> "no stock length was entered, so no bar is cut and no tonnage follows"
+            dia <= 0.0 -> "the design produced no bars to schedule"
+            lapMm(input, dia) == null -> "this code has no lap rule in the app, so a joint cannot be cut to a stated lap"
+            else -> "the design produced no bars to schedule"
+        }
+    }
+
     fun boq(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result, mark: String = "Raft"): List<BoqRow> {
         val edgeFormwork = 2.0 * (input.raftWidthMm + input.raftLengthMm) * input.thicknessMm / 1e6
-        val steel = bbs(input, res).sumOf { it.totalWeightKg }
+        val schedule = bbs(input, res)
+        val steel = schedule.sumOf { it.totalWeightKg }
+        val withheld = if (steel > 0.0) null else steelWithheld(input, res)
         return listOfNotNull(
             BoqRow("", "Concrete - $mark", "m3", res.concreteVolumeM3),
-            // No stock length, no lap rule, or no strip design means no steel figure: a tonnage is priced off this row.
-            if (steel > 0.0) BoqRow("", "Reinforcement steel - $mark", "kg", steel) else null,
+            // No stock length, no lap rule, or no strip design means no steel figure: a tonnage is priced off this row. The row
+            // is kept and says why, because a bill that drops the line says nothing at all.
+            if (steel > 0.0) BoqRow("", "Reinforcement steel - $mark", "kg", steel)
+            else BoqRow("", "Reinforcement steel - $mark: NOT AVAILABLE ($withheld)", "n/a", 0.0),
             BoqRow("", "Formwork - raft edges", "m2", edgeFormwork)
         ).numberedItems()
     }
