@@ -4560,7 +4560,7 @@
     <string name="chk_heel_flexure">انحناء الكعب</string>
     <string name="chk_toe_flexure">انحناء الإصبع</string>
     <string name="chk_second_order">عزم الرتبة الثانية (6.2.6)</string>
-    <string name="chk_slender_upper">الحد الأعلى للنحافة (جدول 6-8)</string>
+    <string name="chk_slender_upper">الحد الأعلى للنحافة (جدول ‎6-8‎)</string>
     <string name="chk_stem_anchorage">تثبيت الجذع</string>
     <string name="chk_stirrup_spacing">تباعد الكانات</string>
     <string name="chk_strap_bottom_placement">وضع أسياخ كمرة الشد السفلية</string>

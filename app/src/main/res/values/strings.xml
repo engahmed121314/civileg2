@@ -4588,4 +4588,6 @@
     <string name="step_stem_bar_anchorage">Stem bar anchorage into base</string>
     <string name="step_stem_shear">Stem shear</string>
     <string name="step_toe_bottom_steel">Toe bottom steel</string>
+    <string name="chk_flexure_bottom">Flexure - Bottom</string>
+    <string name="chk_flexure_top">Flexure - Top</string>
 </resources>

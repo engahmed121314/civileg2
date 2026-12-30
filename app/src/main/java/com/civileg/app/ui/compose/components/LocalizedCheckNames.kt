@@ -56,6 +56,11 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Slenderness" to R.string.column_slenderness,
     "Circular section" to R.string.chk_circular_section,
     "Flexure" to R.string.chk_flexure,
+    // Listed whole, not only as a term plus a qualifier: a lookup that answers "which resource words this name" has to
+    // answer for the name the engine emits, and one name cannot be two resources. The suffix machinery below still
+    // composes a qualifier the table has no full entry for - the footing numbers - so a new suffix costs one line.
+    "Flexure - Bottom" to R.string.chk_flexure_bottom,
+    "Flexure - Top" to R.string.chk_flexure_top,
     "Heel Flexure" to R.string.chk_heel_flexure,
     "Toe Flexure" to R.string.chk_toe_flexure,
     "Second-order moment (6.2.6)" to R.string.chk_second_order,

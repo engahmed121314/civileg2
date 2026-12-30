@@ -33,9 +33,12 @@ class CheckNameLookupTest {
     }
 
     @Test
-    fun `the composed name splits into a term and a qualifier`() {
-        // "Flexure - Bottom" is the term plus a direction; the table carries both halves rather than a third name.
+    fun `a composed name resolves on its own, not only through its parts`() {
+        // The card asks "which resource words this name" and gets one answer, so a name the engine emits as a term plus
+        // a qualifier has its own entry. The parts stay listed too: the suffix machinery still composes a qualifier the
+        // table has no full entry for, and "Flexure" alone is the term a future "Flexure - Side" would hang on.
         assertNotNull(checkNameResourceFor("Flexure"))
         assertNotNull(checkNameResourceFor("Flexure - Bottom"))
+        assertNotNull(checkNameResourceFor("Flexure - Top"))
     }
 }
