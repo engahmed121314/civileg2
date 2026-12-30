@@ -201,11 +201,13 @@ class ECPRetainingWall : RetainingWallDesign {
         val AsMin = EcpMinSteel.minimumArea(As, b, d, d, fcu, fy)
         val AsReq = max(As, AsMin)
 
-        // ECP 203 6-3-1-2-6-4 item (a): 200 mm flat, the ceiling a mat's main bars are held to (the same number the
-        // one-way slab clause 6-2-1-2-6 item 4 prints). The stem is a wall strip, not a mat, and this patch holds it to
-        // the same flat number rather than leaving the selector free: whether the wall clause prints 200 or another
-        // value is an open question, and until it is read the stricter printed number is the one to use.
-        val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq, FootingBarSpacingCeiling.ECP_FLAT_MM)
+        // ECP 203-2025 6-5-2-5-1, «التسليح الرأسي»: the spacing between a wall's vertical bars shall not
+        // exceed 250 mm. The clause also floors the diameter at 10 mm and the ratio at 0.50% of A_c,req. It is the
+        // wall's own clause. The 200 mm the stem used to be held to is 6-3-1-2-6-4 item (a), the slab's main-bar
+        // spacing, which was applied here only because the wall clause had not been read; 250 mm is the wall's number
+        // and a stem whose computed spacing lands between the two now prints the real value instead of 200.
+        val stemCeiling = FootingBarSpacingCeiling.ofWall(DesignCode.ECP)
+        val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq, stemCeiling.limitMm)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
 
         // ECP 203 6-5-2-6: the reinforcement of a wall is two meshes, one on each face, with the vertical and
@@ -223,7 +225,7 @@ class ECPRetainingWall : RetainingWallDesign {
         }
         val innerFaceMin = vertMinPctPerFace / 100.0 * b * tStemMm
         val innerAs = max(innerFaceMin, 0.004 * b * tStemMm - AsProvided)
-        val innerSel = RetainingWallDesign.selectBars(innerAs, FootingBarSpacingCeiling.ECP_FLAT_MM)
+        val innerSel = RetainingWallDesign.selectBars(innerAs, stemCeiling.limitMm)
         val stemInnerMesh = RetainingWallDesign.formatRebar(innerSel.first, innerSel.second)
 
         // 6-5-2-6-2: the horizontal mesh is 0.30% of the actual section at fy = 240 and 0.25% at fy >= 350, on each
@@ -275,8 +277,11 @@ class ECPRetainingWall : RetainingWallDesign {
         // At a 200 mm ceiling the count floor is the same five bars, so today it changes no number - it is here so the
         // clause is implemented rather than implied, and so a ceiling that is ever read differently does not silently
         // drop below the count the code states.
+        // The toe and heel strips are a mat, not a wall: they keep ECP 6-3-1-2-6-4 item (a) at 200 mm, the clause
+        // the footing's own bars are read from, which is what they already applied.
+        val baseCeiling = FootingBarSpacingCeiling.of(DesignCode.ECP, tFooting * 1000.0)
         val toeBars = RetainingWallDesign.selectBars(
-            toeAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM, countFloor = 5
+            toeAsFinal, baseCeiling.limitMm, countFloor = 5
         )
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
@@ -296,7 +301,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelAsFinal = max(heelAs, EcpMinSteel.minimumArea(heelAs, b, heelD, heelD, fcu, fy))
         // The heel is a footing mat: the same 200 mm ceiling.
         val heelBars = RetainingWallDesign.selectBars(
-            heelAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM, countFloor = 5
+            heelAsFinal, baseCeiling.limitMm, countFloor = 5
         )
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
@@ -318,7 +323,20 @@ class ECPRetainingWall : RetainingWallDesign {
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Shear", !needStirrups, qu, qcu,
-                "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2")
+                "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2"),
+            // The ceiling each member's bars were spaced under, printed as the constraint it is. Not a check: there is
+            // no demand to compare against a ceiling the design already satisfies, so these two rows carry no verdict
+            // and stay out of every pass count. The stem is a wall and takes the wall's clause; the strips are a mat
+            // and take the slab's, which is the number they already applied.
+            WallSafetyCheck("Max Bar Spacing", true, stemCeiling.limitMm, stemCeiling.limitMm,
+                "Stem vertical bars: spacing capped at ${"%.0f".format(stemCeiling.limitMm)} mm, " +
+                    "${stemCeiling.clause}, the wall's own clause. The 200 mm this strip used to be held to was " +
+                    "6-3-1-2-6-4 item (a), the slab's main-bar spacing.",
+                informational = true),
+            WallSafetyCheck("Max Bar Spacing (base)", true, baseCeiling.limitMm, baseCeiling.limitMm,
+                "Toe and heel strips: spacing capped at ${"%.0f".format(baseCeiling.limitMm)} mm, " +
+                    "${baseCeiling.clause} item (a), a mat's main bars; the clause carries no thickness term.",
+                informational = true)
         )
 
         val isSafe = checks.all { it.isSafe }

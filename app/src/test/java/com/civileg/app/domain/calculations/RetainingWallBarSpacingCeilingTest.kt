@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIRetainingWall
+import com.civileg.app.domain.calculations.ecp.ECPRetainingWall
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.sbc.SBCRetainingWall
@@ -21,8 +22,7 @@ import org.junit.Test
  *
  *  - the wall clause the stem's bars are held to, in each code, and the footing strip still on its own clause;
  *  - the spacing every strip actually gets, for four walls, so a call site that goes back to no ceiling fails here;
- *  - and ECP left at CEILING_NOT_READ, because its wall clause has not been read and a slab number with a wall's name
- *    on it is the defect this row exists to stop.
+ *  - and ECP held to its own wall clause, 6-5-2-5-1 at 250 mm, with the strips still on the slab clause at 200 mm.
  */
 class RetainingWallBarSpacingCeilingTest {
 
@@ -60,8 +60,33 @@ class RetainingWallBarSpacingCeilingTest {
     }
 
     @Test
-    fun `ECP is left unread rather than given the slab's number with a wall's name on it`() {
-        assertEquals(FootingBarSpacingCeiling.CEILING_NOT_READ, FootingBarSpacingCeiling.ofWall(DesignCode.ECP, 300.0).limitMm, 1e-9)
+    fun `ECP's stem takes the wall clause at 250 mm and its strips keep the slab clause at 200 mm`() {
+        // ECP 203 6-5-2-5-1: the spacing between a wall's vertical bars shall not exceed 250 mm.
+        val wall = FootingBarSpacingCeiling.ofWall(DesignCode.ECP, 300.0)
+        assertEquals(250.0, wall.limitMm, 1e-9)
+        assertEquals("ECP 203 6-5-2-5-1", wall.clause)
+        // The mat keeps 6-3-1-2-6-4 item (a) at 200 mm: a different clause, and the number it already applied.
+        val mat = FootingBarSpacingCeiling.of(DesignCode.ECP, 400.0)
+        assertEquals(200.0, mat.limitMm, 1e-9)
+        assertEquals("ECP 203 6-3-1-2-6-4", mat.clause)
+    }
+
+    @Test
+    fun `the ECP wall prints both ceilings and no stem strip is wider than the wall clause allows`() {
+        for ((label, input) in walls) {
+            val r = ECPRetainingWall().designRetainingWall(input)
+            val stem = r.safetyChecks.single { it.name == "Max Bar Spacing" }
+            assertEquals("$label stem row", 250.0, stem.limit, 1e-9)
+            assertTrue("$label stem row is informational", stem.informational)
+            assertTrue("$label stem row cites the wall clause", stem.description.contains("ECP 203 6-5-2-5-1"))
+            val base = r.safetyChecks.single { it.name == "Max Bar Spacing (base)" }
+            assertEquals("$label base row", 200.0, base.limit, 1e-9)
+            for ((what, rebar) in listOf("stem" to r.stemMainRebar, "distribution" to r.stemDistributionRebar,
+                                         "toe" to r.toeRebar, "heel" to r.heelRebar)) {
+                assertTrue("$label $what: $rebar is ${spacingMm(rebar)} mm apart",
+                    spacingMm(rebar) <= 250.0 + 1e-9)
+            }
+        }
     }
 
     @Test
