@@ -3819,7 +3819,13 @@ class PageArtifactTest {
             // the case means is not composed until the case opens the tab that holds it. Asking for it without this is
             // how steel's report step has been failing with "no node on the page matches this control".
             if (id == "steel") {
+                // The connections tab's report control is composed only after a connection is designed: the bolt
+                // export button sits inside `boltResult != null` (SteelDesignScreen.kt:2236). Opening the tab and
+                // waiting for the control was waiting for something the page does not draw until its own Design
+                // Connection button is pressed, so the wait expired and the press found nothing. The page was never
+                // at fault; the case was reading a tab it had not designed on.
                 k.tap(k.R_("steel_connections_tab"))
+                k.tap(k.R_("steel_design_connection"))
                 runCatching { k.waitVisible(hasTestTag("steel_export_pdf_connection_bolt"), 30000) }
             }
             pdfStep(
