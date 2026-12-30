@@ -71,6 +71,9 @@ fun StripFoundationScreen(
     var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
     var kSub by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // ECP 6-7-1 item 2's floor for a strip footing: five 12 mm bars per metre, or the eight 10 mm arrangement. The
+    // alternative is the heavier floor, so this control can only add steel; it is the user's choice, never the engine's.
+    var minSteelArrangement by remember { mutableStateOf(StripFootingEngine.MinSteelArrangement.FIVE_12) }
     val columns = remember {
         mutableStateListOf(
             StripColumnRow("500", "400", "400", "1200", "800"),
@@ -81,7 +84,7 @@ fun StripFoundationScreen(
     fun currentForm() = StripFormParser.Form(
         stripL, stripB, thickness, soil, fcu, fy, cover, selectedCode, wallT, wallPu, wallPs,
         columns.map { StripFormParser.ColumnText(it.x, it.w, it.d, it.pu, it.ps) },
-        esoil, kSub
+        esoil, kSub, minSteelArrangement
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = StripFormParser.signature(currentForm())
@@ -128,6 +131,30 @@ fun StripFoundationScreen(
                 }
             }
             item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
+            item {
+                AppText(
+                    stringResource(R.string.strip_min_steel_label),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppButton(
+                        label = stringResource(R.string.strip_min_steel_12),
+                        onClick = { minSteelArrangement = StripFootingEngine.MinSteelArrangement.FIVE_12 },
+                        modifier = Modifier.weight(1f),
+                        style = if (minSteelArrangement == StripFootingEngine.MinSteelArrangement.FIVE_12) AppButtonStyle.Primary else AppButtonStyle.Outline,
+                        testTag = "strip_min_steel_12"
+                    )
+                    AppButton(
+                        label = stringResource(R.string.strip_min_steel_10),
+                        onClick = { minSteelArrangement = StripFootingEngine.MinSteelArrangement.EIGHT_10 },
+                        modifier = Modifier.weight(1f),
+                        style = if (minSteelArrangement == StripFootingEngine.MinSteelArrangement.EIGHT_10) AppButtonStyle.Primary else AppButtonStyle.Outline,
+                        testTag = "strip_min_steel_10"
+                    )
+                }
+            }
             item { AppText(stringResource(R.string.strip_wall_hint), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
