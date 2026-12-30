@@ -9,13 +9,13 @@ import org.junit.Test
 /** The bar schedule and the BOQ steel follow the stock length the user entered: a bar that fits is cut as one piece, a longer
  *  bar is cut into pieces with a lap at each joint, and with no stock length there is no schedule and no steel quantity at all. */
 class RaftTakeoffTest {
-    private fun input(stock: Double?) = RaftFoundationEngine.Input(
+    private fun input(stock: Double?, code: DesignCode = DesignCode.ECP) = RaftFoundationEngine.Input(
         6000.0, 3000.0, 600.0,
         listOf(
             RaftFoundationEngine.Column(1000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0),
             RaftFoundationEngine.Column(5000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0)
         ),
-        150.0, 25.0, 360.0, DesignCode.ECP, 50.0,
+        150.0, 25.0, 360.0, code, 50.0,
         // 6-7-3-2 selects the method before there is a strip design to take off, so the soil modulus is entered:
         // 5 MPa gives Kr 1.467 / 0.733, RIGID by condition (a) (RaftFoundationEngineTest records the hand check).
         esoilMpa = 5.0,
@@ -23,15 +23,37 @@ class RaftTakeoffTest {
     )
 
     @Test fun aBillWhoseSteelRowIsNotIssuedHasNoGapInItsNumbers() {
-        // No stock length means no bar schedule and no steel figure, so the steel row is not issued at all.
+        // No stock length means no bar schedule and no steel figure. The row is not dropped any more: it stands and says why,
+        // because a bill that loses a line reads as a raft with no steel rather than a raft whose steel was not taken off.
         val i = input(null)
         val res = RaftFoundationEngine.design(i)
         val boq = RaftTakeoff.boq(i, res)
-        // Two rows numbered 1 and 2. A bill that read 1 then 3 would tell a reader a line is missing and say
-        // nothing about which, which is what the raft's own report did before this.
-        assertEquals(2, boq.size)
-        assertEquals(listOf("1", "2"), boq.map { it.item })
-        assertEquals("Formwork - raft edges", boq[1].description)
+        // Three rows numbered 1, 2, 3: concrete, the withheld steel row, and the formwork. A bill that read 1 then 3 would
+        // tell a reader a line is missing and say nothing about which, which is what the raft's own report did before this.
+        assertEquals(3, boq.size)
+        assertEquals(listOf("1", "2", "3"), boq.map { it.item })
+        assertTrue(boq[1].description.contains("NOT AVAILABLE"))
+        assertTrue(boq[1].description.contains("no stock length was entered"))
+        assertEquals("n/a", boq[1].unit)
+        assertEquals(0.0, boq[1].quantity, 0.0)
+        assertEquals("Formwork - raft edges", boq[2].description)
+    }
+
+    @Test fun aCodeWithNoLapRuleSaysSoOnTheBillInsteadOfDroppingTheRow() {
+        // The app holds a lap rule for ECP only, so on the other two codes a bar cannot be cut to a stated lap and the schedule
+        // is empty. Before this the steel row was dropped and the bill said nothing: a reader saw a raft with no steel in it.
+        val i = input(12000.0, DesignCode.ACI)
+        val res = RaftFoundationEngine.design(i)
+        assertNull(res.stripRefusal)
+        assertTrue(RaftTakeoff.bbs(i, res).isEmpty())
+        val boq = RaftTakeoff.boq(i, res)
+        assertEquals(3, boq.size)
+        assertTrue(boq[1].description.contains("no lap rule"))
+        assertEquals("n/a", boq[1].unit)
+        assertEquals(0.0, boq[1].quantity, 0.0)
+        // The concrete and the formwork are still issued: the raft exists, only its steel could not be taken off.
+        assertTrue(boq[0].quantity > 0.0)
+        assertTrue(boq[2].quantity > 0.0)
     }
 
     @Test fun aBarThatFitsTheStockIsOnePieceAndTheScheduleMatchesTheEngineSteel() {
