@@ -33,11 +33,28 @@ class ECPColumnVerdictReasonTest {
             assertEquals("one English string per warning", res.warnings.size, res.warningsEn.orEmpty().size)
             // The check that produced the fail is the axial ratio, not the steel or the bar arrangement.
             assertTrue("$label reports a utilisation above 1.0", res.utilizationRatio > 1.0)
-            assertTrue("$label keeps its steel inside the 4% limit", res.astProvided < 0.04 * d * d)
+            // 6-4-7's ceiling is of the concrete section, and a circle's concrete section is pi d squared / 4: on
+            // D = 400 the clause's 4 per cent is 5 026.5 mm2 where the square's was 6 400. Both designs in this test
+            // need more than 5 026.5 - 5 136 mm2 and 5 427 mm2 from Eq 4-12-a on the circle - so both are over the
+            // clause's ceiling, and the engine says so twice: the note prints the required area it could not place
+            // inside the maximum, and a warning names the provided steel against the limit. The assertion used to read
+            // "astProvided < 5 026.5", which was true only on the square basis this re-cut corrects: it pinned a
+            // property these designs never had. What it pins now is the property that matters - the steel is over the
+            // ceiling and the verdict carries that fact rather than hiding it.
+            val ceiling = 0.04 * kotlin.math.PI * d * d / 4.0
+            assertTrue("$label is over the 4% limit of the concrete section: ${res.astProvided} against $ceiling",
+                res.astProvided > ceiling)
+            assertTrue("$label names the ceiling it exceeds: ${res.warnings}",
+                res.warnings.any { it.contains("exceeds the") && it.contains("limit") })
             val axial = res.warnings.filter { it.contains("Axial demand") }
             assertEquals("$label must name the axial check once, not just warn: ${res.warnings}", 1, axial.size)
             assertTrue("the reason carries the demand: ${axial.single()}", axial.single().contains("Pu=%.0f".format(pu)))
-            assertTrue("the reason carries the ratio: ${axial.single()}", axial.single().contains("utilisation 1.0"))
+            // The form, not the content: the reason prints the ratio at three decimals, and what the assertion owes is
+            // that the number in the sentence is the number the verdict used, not a spelling of "1.0".
+            val printed = Regex("utilisation ([0-9.]+)").find(axial.single())?.groupValues?.get(1)?.toDoubleOrNull()
+            assertNotNull("the reason carries a utilisation: ${axial.single()}", printed)
+            assertEquals("the reason carries the verdict's own ratio: ${axial.single()}",
+                res.utilizationRatio, printed!!, 5e-4)
         }
     }
 
