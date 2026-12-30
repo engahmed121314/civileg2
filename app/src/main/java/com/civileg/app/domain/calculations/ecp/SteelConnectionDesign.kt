@@ -118,6 +118,9 @@ class SteelConnectionDesign {
         /** ECP 205 8.5.2: phi_v = 0.6, stated beside Eq 8.2 and 8.3. */
         private const val PHI_SHEAR_BOLT_ECP = 0.6
 
+        /** ECP 205 8.5.3 (printed page 8-9): phi_br = 0.70, stated with Eq 8.4. */
+        private const val PHI_BEARING_ECP = 0.70
+
         /** One tonne-force per cm2 in MPa: ECP 205 Table 8.1 prints Fub in t/cm2. */
         private const val T_PER_CM2_TO_MPA = 98.0665
         // معامل المقاومة للوصلة الانزلاقية عند أحمال الخدمة - AISC 360-J3.8
@@ -477,12 +480,33 @@ class SteelConnectionDesign {
         fuPlate: Double,
         edgeDistance: Double,
         spacing: Double,
-        holeDiameter: Double = boltDiameter + 2.0
+        holeDiameter: Double = boltDiameter + 2.0,
+        /**
+         * True where the card is the ECP one. ECP 205 8.5.3 is a different rule from AISC J3-6a, not a different
+         * factor on the same one: Eq 8.4 is phi_br d (min sum t)(alpha Fu) with alpha from the end distance, where the
+         * AISC form is the lesser of 1.2 Lc t Fu and 2.4 d t Fu. The flag reaches here from designBoltedConnection,
+         * which already carries it for the shear.
+         */
+        ecpBasis: Boolean = false
     ): Double {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.positive("boltDiameter", boltDiameter)
         InputGuard.positive("plateThickness", plateThickness)
         InputGuard.positive("fuPlate", fuPlate)
+
+        if (ecpBasis) {
+            // ECP 205 8.5.3 a-, Eq 8.4: phi_br R_br = phi_br d (min sum t)(alpha Fu), phi_br = 0.70.
+            //
+            // The printed units are cm and t/cm2; in mm and MPa the same expression gives the same number, because one
+            // tonne per cm2 is 98.0665 MPa and a centimetre is 10 mm: (d/10)(t/10)(Fu/98.0665) tonnes, times 9.80665
+            // kN per tonne, is d t Fu / 1000 kN. The conversion is written out here rather than left as a constant so
+            // a reader can check it against the page.
+            //
+            // min sum t is the smallest sum of plate thicknesses on the same line of force. The page enters one plate
+            // thickness, so that is the sum it has.
+            val alpha = ecpBearingAlpha(edgeDistance, boltDiameter, spacing)
+            return PHI_BEARING_ECP * boltDiameter * plateThickness * alpha * fuPlate / 1000.0
+        }
 
         // حساب المسافة الصافية Lc عند الحافة
         // Lc = المسافة من الحافة لمركز المسمار - نصف قطر الثقب
@@ -508,6 +532,38 @@ class SteelConnectionDesign {
 
         // التحويل من N إلى kN
         return controllingRn / 1000.0
+    }
+
+    /**
+     * The alpha of ECP 205 8.5.3, from the end distance and the bolt spacing.
+     *
+     * 8.5.3 a- states alpha = 0.8 e1 / d, not more than 2.40, as Eq 8.4's general coefficient.
+     *
+     * 8.5.3 b- states that for standard holes and short-slotted holes normal to the direction of force, with the end
+     * distance not less than 1.5d, the spacing not less than 3d and two or more bolts in the line of force, the alpha
+     * of Eq 8.4 is the value in Table 8.2. The table steps against the end distance alone: 2.4 at 3d, 2.0 at 2.5d,
+     * 1.6 at 2.0d, 1.2 at 1.5d. Those are 0.8 e1/d at the step, so the table is the equation quantised down to the
+     * bottom of each band, and it is read here that way - the band's own value, never more than the equation gives.
+     *
+     * 8.5.3 c- reduces the Table 8.2 values by 20 per cent for long-slotted holes perpendicular to the load transfer,
+     * on the same three detailing conditions. The page does not ask for the hole type, so it cannot say that case was
+     * taken, and the reduction is not applied - the card states that instead of assuming standard holes silently.
+     *
+     * The number of bolts in the line of force is not an input either. The table's conditions are therefore applied
+     * whenever the end distance and the spacing allow them, which is the lower of the two coefficients, and the card
+     * says so.
+     */
+    fun ecpBearingAlpha(edgeDistanceMm: Double, boltDiameterMm: Double, spacingMm: Double): Double {
+        val ratio = edgeDistanceMm / boltDiameterMm
+        val equation = minOf(0.8 * ratio, 2.40)
+        if (ratio < 1.5 || spacingMm < 3.0 * boltDiameterMm) return equation
+        val table = when {
+            ratio >= 3.0 -> 2.40
+            ratio >= 2.5 -> 2.00
+            ratio >= 2.0 -> 1.60
+            else -> 1.20
+        }
+        return minOf(table, equation)
     }
 
     /**
@@ -811,10 +867,21 @@ class SteelConnectionDesign {
             plateThickness = plateThickness,
             fuPlate = fuPlate,
             edgeDistance = finalEdgeDistance,
-            spacing = finalSpacing
+            spacing = finalSpacing,
+            ecpBasis = ecpBasis
         )
-        codeNotes.add("📌 AISC 360-J3.10: مقاومة التحمل = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
-        codeNotesEn.add("📌 AISC 360-J3.10: bearing capacity = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
+        if (ecpBasis) {
+            // The ECP card states the ECP rule and the alpha it took, and says what the page cannot tell it: the hole
+            // type (8.5.3 c- reduces Table 8.2 by 20 per cent for long-slotted holes perpendicular to the force) and
+            // the number of bolts in the line of force. Neither is silently assumed.
+            val alpha = ecpBearingAlpha(finalEdgeDistance, boltDiameter, finalSpacing)
+            codeNotes.add("📌 ECP 205 8.5.3 Eq 8.4: مقاومة التحمل = φ_br × d × (min Σt) × (α Fu) = 0.70 × ${"%.0f".format(boltDiameter)} × ${"%.0f".format(plateThickness)} × (${"%.2f".format(alpha)} × ${"%.0f".format(fuPlate)}) = ${(bearingCapacity * 1000).toInt()} N")
+            codeNotesEn.add("📌 ECP 205 8.5.3 Eq 8.4: bearing capacity = φ_br × d × (min Σt) × (α Fu) = 0.70 × ${"%.0f".format(boltDiameter)} × ${"%.0f".format(plateThickness)} × (${"%.2f".format(alpha)} × ${"%.0f".format(fuPlate)}) = ${(bearingCapacity * 1000).toInt()} N")
+            codeNotesEn.add("ECP 205 8.5.3: α = ${"%.2f".format(alpha)} from e1/d = ${"%.2f".format(finalEdgeDistance / boltDiameter)} and spacing ${"%.0f".format(finalSpacing)} mm. 8.5.3 c-'s 20 per cent reduction applies to long-slotted holes perpendicular to the force and is not applied here: this page does not ask for the hole type. The number of bolts in the line of force is not an input either, so Table 8.2's conditions are applied whenever the end distance and the spacing allow them, which is the lower of the two coefficients.")
+        } else {
+            codeNotes.add("📌 AISC 360-J3.10: مقاومة التحمل = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
+            codeNotesEn.add("📌 AISC 360-J3.10: bearing capacity = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
+        }
 
         // ===================== حساب مقاومة الشد =====================
 
