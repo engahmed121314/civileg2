@@ -190,18 +190,47 @@ class DxfExporter {
         val h = textHeightMm
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE
         var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
+        // The obstacles a fit can know about: the lines already drawn and the boxes already placed. The flush also
+        // avoids the other dimension lines, which do not exist until it writes them, so on a crowded sheet it can put a
+        // string one candidate further out than this does. That is the one difference left between the two placements,
+        // and it is stated rather than hidden: a fit cannot reserve room for lines that are not there yet.
+        val textEdges = placedTextBoxes.flatMap { b ->
+            listOf(
+                doubleArrayOf(b[0], b[1], b[2], b[1]),
+                doubleArrayOf(b[0], b[3], b[2], b[3]),
+                doubleArrayOf(b[0], b[1], b[0], b[3]),
+                doubleArrayOf(b[2], b[1], b[2], b[3])
+            )
+        }
+        val avoidSegments = annotationSegments + textEdges
         // Measured as they will be WRITTEN: a row that a stack step moves up is not at the base the builder passed, and a
         // fit that measured the unstepped rows would leave the paper short by the step it does not know about.
         spreadDimensionRows(pendingDims, textHeightMm).forEach { d ->
-            // A string is centred on its dimension line, clear of the extension lines by its own height, and its width
-            // is the writer's 0.62 x height advance for the characters it carries.
+            // The width a string takes across its dimension line, and the run it takes along it, both from the writer's
+            // 0.62 x height advance for the characters it carries.
             val w = d.text.length.coerceAtLeast(1) * 0.62 * h + 2.0 * h
+            // Where the string will actually be, asked of the function the writer asks. A vertical dimension's text is
+            // rotated, so it occupies [anchor, anchor + run] in y and one text height in x; measuring it as a horizontal
+            // text centred on the span is what left the notes band 114 mm above the ink it was meant to clear, and it is
+            // the whole reason this call exists.
+            // A dimension queued with no text prints its own measurement, and its length is not known here: measured as
+            // a zero-length string it would reserve no room at all, which is a fit that comes up short exactly where the
+            // sheet is busiest. Five vertical sites queue an empty string (the pile, the strap footing and the two
+            // section details), so those keep the centred box this function used for every string before - the
+            // conservative reading of a string that will be there.
+            val anchor = if (d.text.isEmpty()) null
+                         else placeDimensionString(d, h, 0.0, avoidSegments, placedTextBoxes).first
             if (d.vertical) {
-                val cy = (d.y1 + d.y2) / 2.0
                 if (d.base - w / 2.0 < x0) x0 = d.base - w / 2.0
                 if (d.base + w / 2.0 > x1) x1 = d.base + w / 2.0
-                if (cy - h < y0) y0 = cy - h
-                if (cy + h > y1) y1 = cy + h
+                if (anchor == null) {
+                    val cy = (d.y1 + d.y2) / 2.0
+                    if (cy - h < y0) y0 = cy - h
+                    if (cy + h > y1) y1 = cy + h
+                } else {
+                    if (anchor < y0) y0 = anchor
+                    if (anchor + d.text.length * h * 0.62 > y1) y1 = anchor + d.text.length * h * 0.62
+                }
             } else {
                 val cx = (d.x1 + d.x2) / 2.0
                 if (cx - w / 2.0 < x0) x0 = cx - w / 2.0
@@ -628,57 +657,14 @@ class DxfExporter {
         // string a leader runs through is unreadable. So the string is placed where no line already drawn crosses it:
         // along the span first, then just outside the extension lines, which is where a short dimension's text belongs.
         val textRun = d.text.length * t * 0.62
-        val spanMin = if (d.vertical) minOf(d.y1, d.y2) else minOf(d.x1, d.x2)
-        val spanMax = if (d.vertical) maxOf(d.y1, d.y2) else maxOf(d.x1, d.x2)
         // A vertical dimension's string goes on the side of its line AWAY from the element it measures. It used to go
         // always to the left, which is the away side only when the line is left of the element: on the raft the thickness
         // line sits at x 6189.5 with the section to its left ending at x 6000, so a string placed to the left of the line
         // landed at x 5955.7 - inside the section, labelling the thickness from within the concrete it measures.
         val stringSide = if (d.vertical) (if (dir > 0) 1.0 else -1.0) else 1.0
-        // On the +x side the insertion point is one text height further out, so the ink starts at the line's offset
-        // instead of straddling the line it measures. On the -x side the ink already runs from textX - t to textX, so
-        // the insertion is the offset itself and nothing there changes.
-        fun boxOf(anchor: Double, push: Double): DoubleArray {
-            val sx = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
-            val bx0 = if (d.vertical) (if (stringSide > 0) sx else sx - t) else anchor
-            val by0 = if (d.vertical) anchor else d.base + textOffset + push
-            val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
-            val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
-            return doubleArrayOf(bx0, by0, bx1, by1)
-        }
-        fun clears(anchor: Double, push: Double): Boolean {
-            val b = boxOf(anchor, push)
-            if (avoidBoxes.any { o -> b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] }) return false
-            return avoid.none { segmentCrossesBox(it, b[0], b[1], b[2], b[3]) }
-        }
-        // Along the dimension first, then the same positions pushed one text height clear of the dimension line, which
-        // is what lifts a string off an extension line running through it. The mid-span position is the one drafting
-        // uses, so it is tried first and kept whenever it is already clear.
-        val midAnchor = mid - d.text.length * t * 0.3
-        val placements = listOf(
-            midAnchor to 0.0,
-            midAnchor to t * 0.6,
-            (spanMin + (spanMax - spanMin) * 0.15) to 0.0,
-            (spanMin + (spanMax - spanMin) * 0.7) to 0.0,
-            (spanMin + (spanMax - spanMin) * 0.15) to t * 0.6,
-            (spanMin + (spanMax - spanMin) * 0.7) to t * 0.6,
-            (spanMax + t * 0.3) to 0.0,
-            (spanMin - t * 0.3 - textRun) to 0.0
-        )
-        // If none of the drafting positions clears, push the string off the line in further steps rather than falling
-        // back to a position that was just found to collide. A fallback nobody checks is how a push becomes a duplicate.
-        val extraPushes = (1..6).map { k -> midAnchor to t * 0.6 * k } +
-            (1..6).map { k -> (spanMin + (spanMax - spanMin) * 0.5) to t * 0.6 * k }
-        // Sixteen candidates is not many on a crowded sheet, and the fallback used to be `midAnchor to 0.0` - the first
-        // candidate, returned after it had just been found to collide. That is a deliberate placement into a known
-        // overlap, and on a sheet with nine overlapping pairs it is the likeliest place they come from. When nothing
-        // clears, the string now goes to the position that overlaps LEAST: the shared area is measured against every
-        // box already on the sheet and the smallest wins, ties going to the earlier candidate so the drafting position
-        // is kept where the areas are equal. What is left after that is the overlap check's to report, not a silent
-        // collision nobody chose.
-        val candidates = placements + extraPushes
-        val placement = candidates.firstOrNull { clears(it.first, it.second) }
-            ?: candidates.minByOrNull { sharedAreaWithPlacedBoxes(boxOf(it.first, it.second)) }!!
+        // Where the string goes comes from one function, shared with pendingDimensionExtent: the fit and the writer
+        // disagreeing about that box is how the notes band came to hang 114 mm above the ink it was meant to clear.
+        val placement = placeDimensionString(d, t, textOffset, avoid, avoidBoxes)
         val anchor = placement.first
         val push = placement.second
         if (d.vertical) {
@@ -1336,6 +1322,81 @@ class DxfExporter {
         pendingDims.add(DimRequest(elementX, y1, elementX, y2, x, text, layer, vertical = true))
         updateBounds(minOf(x, elementX), minOf(y1, y2))
         updateBounds(maxOf(x, elementX), maxOf(y1, y2))
+    }
+
+    /**
+     * The box a dimension's string occupies, in model coordinates, from its insertion point and its push off the line.
+     *
+     * The string runs ALONG its dimension. A vertical dimension's text is written at rotation 90, so its extent in y is
+     * the run of its characters and its extent in x is one text height - the opposite of a horizontal string. Measured
+     * the other way round, a vertical string whose span is shorter than its own text reports a box near the middle of the
+     * span while its ink is below it.
+     */
+    private fun dimensionStringBox(
+        d: DimRequest, t: Double, textOffset: Double, anchor: Double, push: Double
+    ): DoubleArray {
+        val dir = if (d.vertical) (if (d.base >= d.x1) 1.0 else -1.0) else (if (d.base >= d.y1) 1.0 else -1.0)
+        val stringSide = if (d.vertical) (if (dir > 0) 1.0 else -1.0) else 1.0
+        val textRun = d.text.length * t * 0.62
+        val sx = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
+        val bx0 = if (d.vertical) (if (stringSide > 0) sx else sx - t) else anchor
+        val by0 = if (d.vertical) anchor else d.base + textOffset + push
+        val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
+        val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
+        return doubleArrayOf(bx0, by0, bx1, by1)
+    }
+
+    /**
+     * Where a dimension's string goes: the insertion point along the dimension, and the push off its line.
+     *
+     * One rule, two callers. [writeDimension] writes the string here and [pendingDimensionExtent] reports the room it
+     * will take from here, so the two cannot drift apart - a copy of this in each was the state that let the fit model a
+     * vertical string as a horizontal text and reserve room at the wrong end of the sheet.
+     *
+     * Along the dimension first, then the same positions pushed one text height clear of the dimension line, which is
+     * what lifts a string off an extension line running through it. The mid-span position is the one drafting uses, so
+     * it is tried first and kept whenever it is already clear. If none of the drafting positions clears, the string is
+     * pushed off the line in further steps rather than falling back to a position that was just found to collide, and
+     * when nothing clears at all it goes to the position that overlaps LEAST: a deliberate near miss, reported by the
+     * overlap check, rather than a silent collision nobody chose.
+     *
+     * [textOffset] is the style's gap off the dimension line. The fit passes 0.0 because no style exists before the
+     * denominator is chosen, and it measures x from the line with a whole text height either side of it, which covers
+     * that gap.
+     */
+    private fun placeDimensionString(
+        d: DimRequest,
+        t: Double,
+        textOffset: Double,
+        avoid: List<DoubleArray>,
+        boxes: List<DoubleArray>
+    ): Pair<Double, Double> {
+        val mid = if (d.vertical) (d.y1 + d.y2) / 2.0 else (d.x1 + d.x2) / 2.0
+        val textRun = d.text.length * t * 0.62
+        val spanMin = if (d.vertical) minOf(d.y1, d.y2) else minOf(d.x1, d.x2)
+        val spanMax = if (d.vertical) maxOf(d.y1, d.y2) else maxOf(d.x1, d.x2)
+        fun boxOf(anchor: Double, push: Double) = dimensionStringBox(d, t, textOffset, anchor, push)
+        fun clears(anchor: Double, push: Double): Boolean {
+            val b = boxOf(anchor, push)
+            if (boxes.any { o -> b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] }) return false
+            return avoid.none { segmentCrossesBox(it, b[0], b[1], b[2], b[3]) }
+        }
+        val midAnchor = mid - d.text.length * t * 0.3
+        val placements = listOf(
+            midAnchor to 0.0,
+            midAnchor to t * 0.6,
+            (spanMin + (spanMax - spanMin) * 0.15) to 0.0,
+            (spanMin + (spanMax - spanMin) * 0.7) to 0.0,
+            (spanMin + (spanMax - spanMin) * 0.15) to t * 0.6,
+            (spanMin + (spanMax - spanMin) * 0.7) to t * 0.6,
+            (spanMax + t * 0.3) to 0.0,
+            (spanMin - t * 0.3 - textRun) to 0.0
+        )
+        val extraPushes = (1..6).map { k -> midAnchor to t * 0.6 * k } +
+            (1..6).map { k -> (spanMin + (spanMax - spanMin) * 0.5) to t * 0.6 * k }
+        val candidates = placements + extraPushes
+        return candidates.firstOrNull { clears(it.first, it.second) }
+            ?: candidates.minByOrNull { sharedAreaWithPlacedBoxes(boxOf(it.first, it.second)) }!!
     }
 
     /**
