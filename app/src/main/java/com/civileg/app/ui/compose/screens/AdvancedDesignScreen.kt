@@ -1232,7 +1232,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     // hidden behind it. This is the shape he rejected a plain collapsed section for.
     val advancedSummary = listOfNotNull(
         "${form.colTop.displayName}/${form.colBottom.displayName}",
-        if (form.colCode == DesignCode.ECP) (if (form.colBracing) "braced" else "unbraced") else null,
+        if (form.colCode == DesignCode.ECP) (if (form.colBracing == true) "braced" else "unbraced") else null,
         form.colSlab.displayName,
         form.colPosition?.let { columnPositionLabel(it) }
     ).joinToString(" \u00b7 ")
@@ -1257,8 +1257,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             label = { it.displayName },
             onSelected = { form.colBottom = it }
         )
-    }
-    item {
         CodeChips(
             options = ConnectedSlabType.entries.toList(),
             selected = form.colSlab,
