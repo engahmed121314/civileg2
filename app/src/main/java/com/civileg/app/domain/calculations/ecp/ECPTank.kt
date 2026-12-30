@@ -792,7 +792,16 @@ barNotes = barNotes,
      */
     internal fun tankCover(fcu: Double): Double = max(coverSection3(fcu), WATER_CONTACT_COVER)
 
-    /** ECP 203-2025 clause 4-3-2-7 item 1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
+    /**
+     * ECP 203-2025 clause 4-3-2-7 item هـ-1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per
+     * direction.
+     *
+     * Provenance, so the number is not "verified" by a comment that never saw the page: the supplied scan is missing the
+     * page that carries this clause's heading - a page of Tables 4-14/4-15, footed 4-84, sits in its place - so the
+     * number rests on two readings of the item itself, both of which record it as 4-3-2-7 with items هـ-1 and هـ-2. The
+     * structure agrees: the crack-control clause before it already spends its item هـ, so a different clause starts on
+     * the missing page. The number stands until a copy carrying that page settles it, and only the number would change.
+     */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
         t >= 600.0 -> 0.0030
