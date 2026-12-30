@@ -2154,7 +2154,18 @@ private fun DisciplineQcTab(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                discipline.fields.forEach { field ->
+                // The boolean fields below are recorded evidence: the inspector's answers are kept with
+                // the record and no engine reads them, so nothing in the verdict depends on them. The
+                // caption has to say that, or a switch beside a pass/fail report reads as a weighed check.
+                val firstRecordedIndex = discipline.fields.indexOfFirst { it.type == QcFieldType.BOOL }
+                discipline.fields.forEachIndexed { index, field ->
+                    if (index == firstRecordedIndex) {
+                        AppText(
+                            stringResource(R.string.qc_recorded_evidence_caption),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     when (field.type) {
                         QcFieldType.NUMBER -> OutlinedTextField(
                             value = values[field.key] ?: "",
