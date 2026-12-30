@@ -129,6 +129,21 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Not assessed" to stringResource(R.string.stp_not_assessed_lc),
         "NOT ASSESSED" to stringResource(R.string.stp_not_assessed),
         "at water depth" to stringResource(R.string.stp_at_depth),
+        // The twelve titles the list did not carry, so an Arabic card printed the engine's English beside Arabic rows.
+        // "Step ${steps.size + 1}: $title" and "Strap Design ${i + 1}" are templates built in code, not labels, and are
+        // left to fall through.
+        "Cover" to stringResource(R.string.step_cover),
+        "Geometry" to stringResource(R.string.step_geometry),
+        "Group Efficiency" to stringResource(R.string.step_group_efficiency),
+        "Heel Top Steel" to stringResource(R.string.step_heel_top_steel),
+        "Lateral Capacity (per pile)" to stringResource(R.string.step_lateral_per_pile),
+        "Pile Reinforcement" to stringResource(R.string.step_pile_reinforcement),
+        "Reinforcement" to stringResource(R.string.step_reinforcement),
+        "Service Load and Plan Area" to stringResource(R.string.step_service_load_area),
+        "Single Pile Capacity" to stringResource(R.string.step_single_pile_capacity),
+        "Stem Bar Anchorage Into Base" to stringResource(R.string.step_stem_bar_anchorage),
+        "Stem Shear" to stringResource(R.string.step_stem_shear),
+        "Toe Bottom Steel" to stringResource(R.string.step_toe_bottom_steel),
         "checks passed" to stringResource(R.string.stp_checks_passed),
         "mm²/m; provided" to stringResource(R.string.stp_provided),
         // A step whose rule is the app's own says so in the reader's language instead of printing English on an Arabic card.

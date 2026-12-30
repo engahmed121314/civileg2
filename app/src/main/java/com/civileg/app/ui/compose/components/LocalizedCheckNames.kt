@@ -41,6 +41,33 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Floor Support Confirmation" to R.string.chk_tank_floor_support,
     "Circular Tank Method" to R.string.chk_tank_circular,
     "Uplift Safety Factor (informational)" to R.string.chk_tank_uplift_info,
+    // The column, strap-beam and second-order rows: the engine's own names for them were printed in English on an
+    // Arabic card. Where the app already printed Arabic for the concept the entry points at that string; the three
+    // composed names ("Circular section", the strap-beam placements) get one string each rather than a second
+    // vocabulary invented here.
+    "Axial Capacity" to R.string.column_axial_capacity,
+    "Biaxial Moment" to R.string.column_check_biaxial,
+    "Column section" to R.string.footing_view_column,
+    "Crack width" to R.string.rebar_tab_crack,
+    "Deflection Check" to R.string.waffle_slab_deflection_check,
+    // The engine writes this one with a lower-case w, so the entry above it never matched.
+    "One-way Shear" to R.string.check_one_way_shear,
+    "Reinforcement Ratio" to R.string.column_reinforcement_ratio,
+    "Slenderness" to R.string.column_slenderness,
+    "Circular section" to R.string.chk_circular_section,
+    "Flexure" to R.string.chk_flexure,
+    "Heel Flexure" to R.string.chk_heel_flexure,
+    "Toe Flexure" to R.string.chk_toe_flexure,
+    "Second-order moment (6.2.6)" to R.string.chk_second_order,
+    // A row name that was really an explanation. The card prints the limit and the ratio beside it; the sentence behind
+    // the name (6-4-5-b relaxation, e/t, the tabulated ratio) is the engine's reasoning, not a row label, and printing
+    // it whole made the row name a paragraph.
+    "Slender upper limit (Table 6-8); 6-4-5-b relaxation to Table 6-9-a not applied (primary moments from external loads, e/t not above 0.05, ultimate load within the tabulated ratio)" to R.string.chk_slender_upper,
+    "Stem Anchorage" to R.string.chk_stem_anchorage,
+    "Stirrup spacing" to R.string.chk_stirrup_spacing,
+    "Strap Beam Bottom Bar Placement" to R.string.chk_strap_bottom_placement,
+    "Strap Beam Top Bar Placement" to R.string.chk_strap_top_placement,
+    "Strap Beam Flexure (As)" to R.string.chk_strap_flexure,
     "Crack Width" to R.string.check_crack_width,
     "Crack Control (fs)" to R.string.check_crack_control,
     "Waist Thickness" to R.string.chk_st_waist,
@@ -116,7 +143,10 @@ private const val MINIMUM_GOVERNS = "minimum governs ("
 
 private val suffixResources: Map<String, Int> = mapOf(
     "Footing 1" to R.string.chk_suffix_footing_1,
-    "Footing 2" to R.string.chk_suffix_footing_2
+    "Footing 2" to R.string.chk_suffix_footing_2,
+    // "Flexure - Bottom" and "Flexure - Top": the direction is a qualifier on the term, not a second name.
+    "Bottom" to R.string.chk_suffix_bottom,
+    "Top" to R.string.chk_suffix_top
 )
 
 /** The arm descriptions the footing engines put inside a "minimum governs (...)" suffix, after the clause. */

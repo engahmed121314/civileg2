@@ -1490,7 +1490,9 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
                         else stringResource(R.string.column_check_biaxial_ecp)
                     "Reinforcement Ratio" -> stringResource(R.string.column_check_reinf_ratio)
                     "Slenderness" -> stringResource(R.string.column_slenderness)
-                    else -> check.name
+                    // Everything else goes through the shared table, which is where the app's Arabic for an engine's
+                    // check name lives. A name it does not know prints as the engine wrote it.
+                    else -> com.civileg.app.ui.compose.components.localizedCheckName(check.name)
                 },
                 fontSize = AppFontSize.Body, fontWeight = FontWeight.Medium
             )
