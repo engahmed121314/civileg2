@@ -700,7 +700,7 @@ fun StairScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        res.flexureRatio?.let { "${(it * 100).toInt()}%" } ?: "n/a",
+                                        res.flexureRatio?.let { "${com.civileg.app.utils.DesignNumberFormat.percent(it)}" } ?: "n/a",
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.bodySmall
                                     )
