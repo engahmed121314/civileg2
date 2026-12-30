@@ -52,7 +52,7 @@ object SeismicBasisLine {
             // ASCE 7-16 and SBC 301 results carry no spectrum type and no zone scope: the line names the code that ran
             // and prints "-" where it has nothing, rather than another code's type, scope or country.
             DesignCode.ACI ->
-                "ASCE 7-16 design spectrum; type and zone scope: $NOT_HELD; Ct = $ct" + detailing
+                "ASCE 7 design spectrum; type and zone scope: $NOT_HELD; Ct = $ct" + detailing
             DesignCode.SBC ->
                 "SBC 301 design spectrum; type and zone scope: $NOT_HELD; Ct = $ct" + detailing
         }

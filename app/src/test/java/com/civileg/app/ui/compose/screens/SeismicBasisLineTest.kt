@@ -42,7 +42,7 @@ class SeismicBasisLineTest {
             detailingConfirmed = false
         )
         assertFalse("the ASCE line must not name the ECP spectrum at all: $line", line.contains("ECP 201"))
-        assertTrue("it names the code that ran: $line", line.contains("ASCE 7-16"))
+        assertTrue("it names the code that ran: $line", line.contains("ASCE 7"))
         assertFalse("no ECP type leaks into it: $line", line.contains(SeismicSpectrumType.TYPE_1.displayName))
         assertFalse("no ECP zone scope leaks into it: $line", line.contains(SeismicSpectrumType.TYPE_1.appliesTo))
         assertTrue("and it says so where it holds nothing: $line", line.contains(SeismicBasisLine.NOT_HELD))
