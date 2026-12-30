@@ -1299,6 +1299,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 onSelected = { form.colBracing = it }
             )
         }
+    // The ECP cover inputs are the COLUMN's: they write form.colExposureClass and
+    // form.colDurabilityRow, which the column design requires. They were rendered inside the slab tab,
+    // so an ECP column refused for a missing exposure class whose only control was on another tab.
+    if (form.colCode == DesignCode.ECP) {
+        // ECP cover: the class of the tension surface (Table 4-11) and the environment row of Tables 2-21 to 2-23.
+        // Both are chips of the print's own rows, and neither is preselected: a class nobody chose is a fabricated
+        // input, and on a cover it stays silent because 40 mm looks plausible. The engine refuses until both are
+        // chosen, and the sheet prints the table and the row the cover came from.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppText(
+                AdvancedLocale.loc("\u2066Cover: exposure class of the tension surface (Table 4-11) / \u2067الغطاء: قسم تعرض سطح الشد (جدول 4-11)\u2069\u2069"),
+                style = MaterialTheme.typography.bodySmall
+            )
+            CodeChips(
+                options = EcpExposureClass.entries.toList(),
+                selected = form.colExposureClass,
+                label = { "\u2066${it.number} - ${it.labelEn} / \u2067${it.labelAr}\u2069\u2069" },
+                onSelected = { form.colExposureClass = it }
+            )
+            EcpDurabilityTable.entries.forEach { table ->
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    AdvancedLocale.loc("\u2066Cover: Table ${table.number}, ${table.titleEn} / \u2067الغطاء: جدول ${table.number}، ${table.titleAr}\u2069\u2069"),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                CodeChips(
+                    options = EcpDurabilityRow.entries.filter { it.table == table },
+                    selected = form.colDurabilityRow,
+                    label = { "\u2066${it.labelEn} - ${it.coverMm.toInt()} mm / \u2067${it.labelAr}\u2069\u2069" },
+                    onSelected = { form.colDurabilityRow = it }
+                )
+            }
+        }
+    }
         // ACI and SBC have no bracing chip here because their engines take no such input: the second-order moment
         // they form is the nonsway one. Said rather than left to the absence of a control, because a reader who designs
         // a sway column on this page would otherwise read these numbers as a sway design's.
@@ -2230,37 +2264,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 label = { it.name },
                 onSelected = { form.slEdge = it }
             )
-        }
-    }
-    if (form.colCode == DesignCode.ECP) item {
-        // ECP cover: the class of the tension surface (Table 4-11) and the environment row of Tables 2-21 to 2-23.
-        // Both are chips of the print's own rows, and neither is preselected: a class nobody chose is a fabricated
-        // input, and on a cover it stays silent because 40 mm looks plausible. The engine refuses until both are
-        // chosen, and the sheet prints the table and the row the cover came from.
-        Column(modifier = Modifier.fillMaxWidth()) {
-            AppText(
-                AdvancedLocale.loc("\u2066Cover: exposure class of the tension surface (Table 4-11) / \u2067الغطاء: قسم تعرض سطح الشد (جدول 4-11)\u2069\u2069"),
-                style = MaterialTheme.typography.bodySmall
-            )
-            CodeChips(
-                options = EcpExposureClass.entries.toList(),
-                selected = form.colExposureClass,
-                label = { "\u2066${it.number} - ${it.labelEn} / \u2067${it.labelAr}\u2069\u2069" },
-                onSelected = { form.colExposureClass = it }
-            )
-            EcpDurabilityTable.entries.forEach { table ->
-                Spacer(Modifier.height(6.dp))
-                AppText(
-                    AdvancedLocale.loc("\u2066Cover: Table ${table.number}, ${table.titleEn} / \u2067الغطاء: جدول ${table.number}، ${table.titleAr}\u2069\u2069"),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                CodeChips(
-                    options = EcpDurabilityRow.entries.filter { it.table == table },
-                    selected = form.colDurabilityRow,
-                    label = { "\u2066${it.labelEn} - ${it.coverMm.toInt()} mm / \u2067${it.labelAr}\u2069\u2069" },
-                    onSelected = { form.colDurabilityRow = it }
-                )
-            }
         }
     }
     item {
