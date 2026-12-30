@@ -790,7 +790,11 @@ class ColumnViewModel @Inject constructor(
                 lapMm = res.columnLap?.takeIf { it.assessed }?.lengthMm ?: 0.0,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
+                    // The line for the code this column was designed under, with the lap from the engine's own
+                    // clause: one fixed sentence named SBC's tables and ECP's detailing on an ACI column too.
+                    com.civileg.app.domain.calculations.column.ColumnSheetBasis.line(
+                        res.code, res.columnLap?.takeIf { it.assessed }?.clause
+                    ),
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 ),
                 // Warnings change how a reader uses the sheet; the code notes stay in the report.
@@ -821,7 +825,11 @@ class ColumnViewModel @Inject constructor(
                 lapMm = res.columnLap?.takeIf { it.assessed }?.lengthMm ?: 0.0,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
+                    // The line for the code this column was designed under, with the lap from the engine's own
+                    // clause: one fixed sentence named SBC's tables and ECP's detailing on an ACI column too.
+                    com.civileg.app.domain.calculations.column.ColumnSheetBasis.line(
+                        res.code, res.columnLap?.takeIf { it.assessed }?.clause
+                    ),
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 ),
                 warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
