@@ -27,15 +27,23 @@ on:
         type: string
 
 concurrency:
-  # Master queues, and nothing on master is cancelled. A merge sprint opened six master runs inside two
-  # minutes on 2026-12-23, and six Gradle builds resolved the same dependency set from Maven Central at
-  # once; one of them was answered 429 on hilt-android and the whole Compile job died before the compiler
-  # ran. One run at a time removes that burst and keeps every master commit's run as its own evidence,
-  # which is why the group is the ref and not the commit: a commit-keyed group let the runs pile up, and
-  # a cancelled run is not evidence that its commit was green. A pull request keeps one group per ref and
-  # still cancels the superseded run on a new push.
+  # One at a time per ref, and every run waits its turn instead of being replaced.
+  #
+  # The group is the ref, so every master push shares one group. GitHub's default queue is single: at most
+  # one run can be pending in a group, and a new run cancels the pending one rather than waiting behind it.
+  # cancel-in-progress: false only ever protected a run that was already running, so in a merge sprint each
+  # commit's run was replaced before a runner picked it up - 19 of the last 20 Android CI/CD master runs and
+  # 20 of the last 21 diagnostic runs were cancelled with zero jobs, each about fourteen seconds after it was
+  # created, at the moment the next merge landed. queue: max lets up to 100 runs wait in the group, which is
+  # what this block always meant: one at a time, and every commit keeps a run of its own.
+  #
+  # cancel-in-progress is false for every event, not just push, because queue: max cannot be combined with a
+  # cancel-in-progress that is ever true - GitHub rejects the workflow. The cost is that a second push to a
+  # pull request queues behind the first instead of cancelling it. That is the cheaper loss: a superseded PR
+  # run costs queue slots, and a merge losing its run costs the evidence that its commit compiles.
   group: android-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || 'master' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
+  queue: max
 
 env:
   JAVA_VERSION: '17'
