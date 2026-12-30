@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.utils.DesignNumberFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -218,7 +219,7 @@ fun ProfessionalSlabDrawing(
             size = Size(w, 36f), cornerRadius = CornerRadius(0f)
         )
         val statusLabel = if (!isSafe) "✗ $L_unsafe" else if (incomplete) "! $L_incomplete" else "✓ $L_safe"
-        val headerText = "$L_detail — ${slabType.uppercase()}  •  $statusLabel  •  U=${(utilizationRatio * 100).toInt()}%"
+        val headerText = "$L_detail — ${slabType.uppercase()}  •  $statusLabel  •  U=${DesignNumberFormat.percent(utilizationRatio)}"
         dt(headerText, w / 2f, 24f, textColor, 11f, bold = true)
 
         // ── Section separators & zone labels ───────────────────────
