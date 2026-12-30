@@ -3,7 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.calculations.base.FootingCover
 import com.civileg.app.domain.calculations.base.FootingDevelopmentNote
 import com.civileg.app.domain.calculations.base.TankBondLengths
-
+import com.civileg.app.domain.calculations.column.ColumnSectionSentenceArabic
 import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
@@ -2025,6 +2025,16 @@ class CalculatorEngine @Inject constructor(
          */
         columnPosition: com.civileg.app.domain.calculations.ecp.EcpColumnRules.Position? = null,
         /**
+         * The section the member actually has, when it is not the rectangle [width] x [depth] describes - a T or an L.
+         *
+         * Null keeps every caller that predates this parameter on the rectangle. When it is given, the steel is sized
+         * from the section's own P-M diagram about each axis (ColumnSectionPm), and the gross area, the minimum and
+         * maximum steel and the quantities are the section's own. A section the engine cannot form is REFUSED below in
+         * the same shape as the circular refusal: nothing designed, quantities zero, the reason named. It is never
+         * designed as its bounding rectangle, which carries about a quarter more moment than a T at the same steel.
+         */
+        section: com.civileg.app.domain.calculations.column.ColumnSectionGeometry? = null,
+        /**
          * beta_dns, ACI 318 / SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum
          * factored axial load for the same combination, for the second-order magnifier on this path. An input with the
          * same 1.0 default the advanced column pages carry - the conservative end, a larger beta_dns giving a smaller
@@ -2287,7 +2297,8 @@ class CalculatorEngine @Inject constructor(
                     // per cent above it (Eq 6-49). The governing ratio goes in only when the slenderness was formed AND
                     // the column is above the short limit, so a short column keeps 0.80 per cent and an unformed
                     // slenderness does not invent a lambda.
-                    slenderLambdaB = if (isSlender && slendernessFormed) slenderness else null
+                    slenderLambdaB = if (isSlender && slendernessFormed) slenderness else null,
+                    section = section
                 )
             ?: engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,
@@ -2964,6 +2975,52 @@ class CalculatorEngine @Inject constructor(
         // circular column returned a capacity and a pass under SBC and ACI on the very equal-area-square path this
         // block calls unsafe - a refusal that depended on which code the user picked is a hole in the app, not a
         // limitation of the engine. The sentence below cites no clause, because the limitation is the engine's.
+        // A T or an L the engine cannot form is refused here, in the same shape as the circular refusal below: nothing
+        // designed, the quantities zero, the reason named. It is never designed as its bounding rectangle, which carries
+        // about a quarter more moment than the T does at the same steel (855.04 kN.m against 669.76 kN.m at Pu = 2000 kN
+        // with 12 x 25 mm bars), so the rectangle would take about a quarter less steel than the section needs. The probe
+        // is the smallest reinforcement a column may have: if the bars cannot be placed on the outline at that count, no
+        // larger count makes the section formable.
+        val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? = if (section != null && !isCircular) {
+            val probe = com.civileg.app.domain.calculations.column.ColumnSectionPm.ecp(
+                section, designCoverMm, 10.0, 20.0,
+                com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false), fcu, fy
+            )
+            if (probe.points.isEmpty()) {
+                // The parts, not a finished string: the refusal is printed in English on the sheet and worded in Arabic
+                // on the card, and both are built from these three facts so neither can drift from the other.
+                ColumnSectionSentenceArabic.ReasonPieces(
+                    shapeName = section.shapeName,
+                    widthMm = width,
+                    depthMm = depth,
+                    notFormed = probe.notFormed
+                        ?: com.civileg.app.domain.calculations.column.ColumnSectionPm.NotFormedKind.NO_OUTLINE,
+                    diagramBasis = probe.basis
+                )
+            } else null
+        } else null
+        if (sectionRefusal != null) {
+            val refusalSentence = sectionRefusal.english()
+            return designed.copy(
+                isSafe = false,
+                refusalReason = refusalSentence,
+                safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
+                    DesignSafetyCheck(
+                        name = "Column section",
+                        value = 0.0, limit = 0.0, unit = "",
+                        isSafe = false, notAssessed = true,
+                        reason = "The section's own P-M diagram could not be formed, so the column is not designed: " +
+                            refusalSentence,
+                        reasonPieces = sectionRefusal.toCheckReasonPieces()
+                    )
+                ),
+                pmCurves = ColumnPmCurves(basis = "No curve: " + sectionRefusal.diagramBasis),
+                axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
+                astRequiredMm2 = 0.0,
+                concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
+            )
+        }
+
         return if (isCircular) designed.copy(
             isSafe = false,
             // The takeoff reads this, so the refusal travels with the result and not only in a safety row a card may
