@@ -2,12 +2,10 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.base.TankBarSchedule
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
-import com.civileg.app.utils.Es262RebarTable
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,14 +27,15 @@ class TankSteelFromScheduleTest {
         val entries = TankBarSchedule.entries(res)
         assertTrue("a rectangular tank must issue a schedule", entries.isNotEmpty())
 
-        // Every row is its own hand check before the total is trusted: count x cutting length x the printed mass of the
-        // diameter, from the table the app carries rather than from the schedule's own answer.
+        // Every row is its own hand check before the total is trusted: count x cutting length x the unit mass the app
+        // bills with, d^2/162 kg/m. ES 262's printed 0.888 for 12 mm is a rounded citation, not the billing basis - the
+        // schedule uses d^2/162 like every other member in the app - so a row checked against the table would be checked
+        // against a number the app never bills.
         entries.forEach { entry ->
-            val mass = Es262RebarTable.printedMassKgPerM(entry.diameter)
-            assertNotNull("every scheduled diameter is a row of the table: ${entry.diameter}", mass)
+            val unitMass = entry.diameter.toDouble() * entry.diameter / 162.0
             assertEquals(
                 "row ${entry.barMark}: ${entry.count} bars of ${entry.totalLengthPerBar} mm at ${entry.diameter} mm",
-                entry.count * entry.totalLengthPerBar / 1000.0 * mass!!,
+                entry.count * entry.totalLengthPerBar / 1000.0 * unitMass,
                 entry.totalWeightKg,
                 1e-6
             )

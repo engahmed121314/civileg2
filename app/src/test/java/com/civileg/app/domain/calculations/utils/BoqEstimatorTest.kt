@@ -32,7 +32,7 @@ class BoqEstimatorTest {
         val result = TankResult(
             type = TankType.UNDERGROUND,
             length = 4.0, width = 3.0, height = 2.5,
-            wallThickness = 0.25, baseThickness = 0.3,
+            wallThickness = 250.0, baseThickness = 300.0, // mm, the unit TankResult carries
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true, concreteVolume = 12.0, steelWeight = 600.0,
             cost = 0.0, code = DesignCode.ECP
@@ -55,7 +55,7 @@ class BoqEstimatorTest {
         val result = TankResult(
             type = TankType.CIRCULAR_UNDERGROUND,
             length = 6.0, width = 6.0, height = 3.0,
-            wallThickness = 0.275, baseThickness = 0.6,
+            wallThickness = 275.0, baseThickness = 600.0, // mm, the unit TankResult carries
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true, concreteVolume = 33.3, steelWeight = 0.0,
             cost = 0.0, code = DesignCode.ECP
@@ -63,10 +63,11 @@ class BoqEstimatorTest {
 
         val rows = BoqEstimator.tankRows(result, "T1")
 
-        // pi * 6 * 0.6 = 11.310 m2 of edge, against the 28.274 m2 of base soffit the old row billed.
-        assertEquals(11.309734513278, rows[3].quantity, 1e-9)
-        // Both faces: pi * 6 * 3 = 56.549 outer, pi * 5.45 * 3 = 51.365 inner, 107.914 m2 of form in all.
-        assertEquals(107.913707650809, rows[2].quantity, 1e-9)
+        // The edge is the circumference at the base thickness: pi * 6 * 0.6 = 11.310 m2, not the 28.274 m2 of base
+        // soffit the old row billed. Written as the geometry so the number cannot drift with the row.
+        assertEquals(Math.PI * 6.0 * 0.6, rows[3].quantity, 1e-9)
+        // Both faces: pi * 6 * 3 = 56.549 outer, pi * (6 - 2 * 0.275) * 3 = 51.365 inner, 107.914 m2 of form in all.
+        assertEquals(Math.PI * 6.0 * 3.0 + Math.PI * (6.0 - 2 * 0.275) * 3.0, rows[2].quantity, 1e-9)
     }
 
     @Test
@@ -74,7 +75,7 @@ class BoqEstimatorTest {
         val result = TankResult(
             type = TankType.UNDERGROUND,
             length = 4.0, width = 3.0, height = 2.5,
-            wallThickness = 0.25, baseThickness = 0.0,
+            wallThickness = 250.0, baseThickness = 0.0, // mm, the unit TankResult carries
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true, concreteVolume = 11.0, steelWeight = 0.0,
             cost = 0.0, code = DesignCode.ECP
