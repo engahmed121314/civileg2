@@ -124,6 +124,17 @@
     },
     {
       "file": "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt",
+      "fragment": "ACI 318M-14",
+      "count": 1,
+      "document": {
+        "title": "Building Code Requirements for Structural Concrete (ACI 318) and Commentary (ACI 318RM-14)",
+        "edition": "ACI 318M-14",
+        "pages": 524,
+        "sha256": "d2b49f8827a32fa5979a566ee3d5428d607966cb32c22b264972f152916d037d"
+      }
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt",
       "fragment": "AISC 360-16",
       "count": 1,
       "document": {
@@ -131,6 +142,17 @@
         "edition": "AISC 360-16",
         "pages": 676,
         "sha256": "846820d501fa904535ed4656f429cd1c55c6818f42af92307d73bc720dbd5ef8"
+      }
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": {
+        "title": "ECP 203, Egyptian Code for Design and Construction of Concrete Structures",
+        "edition": "ECP 203-2025",
+        "pages": 445,
+        "sha256": "322001330e316b4caf0adf09b9f7bf982b8e13e37f5956961f548957b4a8ec84"
       }
     },
     {

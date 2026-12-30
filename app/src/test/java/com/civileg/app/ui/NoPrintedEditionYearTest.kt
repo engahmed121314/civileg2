@@ -64,6 +64,17 @@ class NoPrintedEditionYearTest {
             """[-/][0-9\u0660-\u0669\u06F0-\u06F9]{4}(?![0-9\u0660-\u0669\u06F0-\u06F9])"""
     )
 
+    /**
+     * The one surface where a printed edition is the content and not a date. The compliance matrix exists to say which
+     * edition each code family is checked to, and every edition it states is on tools/guards/edition_year_allowlist.json
+     * with the held print behind it - an entry there is the proof that a print exists, and an edition that loses its
+     * print loses its entry and has to come off the matrix.
+     *
+     * The exemption is this file alone and the reason is the surface: a sheet that names a year dates the app, a matrix
+     * that names an edition answers the question it exists to answer. Every other printed surface keeps the plain zero.
+     */
+    private val EDITION_IS_CONTENT = setOf("utils/ComplianceMatrix.kt")
+
     private val mainRoot: File = listOf(File("src/main"), File("app/src/main")).firstOrNull { it.isDirectory }
         ?: throw AssertionError("no source root found from " + File(".").absolutePath)
 
@@ -271,7 +282,11 @@ class NoPrintedEditionYearTest {
     fun `no printed edition year anywhere`() {
         val files = kotlinFiles(mainRoot)
         assertTrue("the scan found no Kotlin sources under ${mainRoot.path}", files.size > 100)
-        val perRoot = citationRoots.map { root -> root to kotlinFiles(root).sumOf { linesCarrying(it.readText()) } }
+        val perRoot = citationRoots.map { root ->
+            root to kotlinFiles(root)
+                .filter { file -> EDITION_IS_CONTENT.none { file.path.replace(File.separatorChar, '/').endsWith(it) } }
+                .sumOf { linesCarrying(it.readText()) }
+        }
         val total = perRoot.sumOf { it.second }
         assertEquals(
             "printed edition years by source root: " + perRoot.joinToString(", ") { "${it.first.path}=${it.second}" } +

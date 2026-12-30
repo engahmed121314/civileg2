@@ -113,6 +113,13 @@ fun QualityComplianceScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+                standard?.note?.takeIf { it.isNotBlank() }?.let { qualification ->
+                    AppText(
+                        qualification,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
