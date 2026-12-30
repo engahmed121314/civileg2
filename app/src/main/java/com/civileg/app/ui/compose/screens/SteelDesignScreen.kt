@@ -848,6 +848,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     var shear by rememberSaveable { mutableStateOf("50") }
     var length by rememberSaveable { mutableStateOf("3") }
     var selectedMemberType by rememberSaveable { mutableStateOf(SteelMemberType.COLUMN) }
+    // The connection at the member end, as this page offers it. NOT KNOWN is the first choice and the page opens on it,
+    // so the refusal a tensile member already gets is the state the page starts in: nothing is assumed for the user.
+    var connectionChoice by rememberSaveable { mutableIntStateOf(STEEL_CONNECTION_NOT_KNOWN) }
+    var expandedConnection by remember { mutableStateOf(false) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
 
     val searchResults by viewModel.searchResults.observeAsState(emptyList())
@@ -1137,6 +1141,48 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             )
                         }
                     }
+
+                    AppText(stringResource(R.string.steel_conn_end_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                    ExposedDropdownMenuBox(
+                        expanded = expandedConnection,
+                        onExpandedChange = { expandedConnection = !expandedConnection }
+                    ) {
+                        OutlinedTextField(
+                            value = stringResource(steelConnectionChoiceLabel(connectionChoice)),
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedConnection) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expandedConnection,
+                            onDismissRequest = { expandedConnection = false }
+                        ) {
+                            STEEL_CONNECTION_CHOICES.forEach { (choice, label) ->
+                                DropdownMenuItem(
+                                    text = { AppText(stringResource(label)) },
+                                    onClick = { connectionChoice = choice; expandedConnection = false }
+                                )
+                            }
+                        }
+                    }
+                    // What the list does not offer, said on the page rather than left to a reader to wonder about.
+                    AppText(
+                        stringResource(R.string.steel_conn_end_note),
+                        fontSize = AppFontSize.Tiny,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // The welded branch reads no weld geometry and takes Ae = Ag with U = 1.0, so the one case in this
+                    // patch that could read as more than it is says what it assumed, on the page.
+                    if (connectionChoice == STEEL_CONNECTION_WELDED) {
+                        AppText(
+                            stringResource(R.string.steel_conn_welded_note),
+                            fontSize = AppFontSize.Tiny,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -1173,7 +1219,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                         length = lb * 1000.0,
                                         grade = effectiveGrade
                                     ),
-                                    code = selectedCode
+                                    code = selectedCode,
+                                    connection = steelSectionConnection(connectionChoice)
                                 )
                             }
                         },
@@ -1248,6 +1295,23 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                     fontWeight = FontWeight.Bold,
                                     fontSize = AppFontSize.Medium,
                                     color = urColor
+                                )
+                            }
+                        }
+                        // The demand in kN was printed nowhere on this page: the checks are named and the force is the
+                        // reader's own input, so the card says it instead of leaving it to be remembered. Tension is
+                        // entered as a negative axial force and the design uses its magnitude, so the echo prints the
+                        // magnitude and names the sense.
+                        axialLoad.trim().toDoubleOrNull()?.let { pu ->
+                            if (pu < 0.0) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AppText(
+                                    stringResource(
+                                        R.string.steel_pu_demand_kn,
+                                        String.format(java.util.Locale.US, "%.1f", -pu)
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = AppFontSize.Small
                                 )
                             }
                         }
@@ -3906,4 +3970,53 @@ private fun DrawScope.drawText(
         }
     }
     drawContext.canvas.nativeCanvas.drawText(text, offset.x, offset.y, paint)
+}
+
+/**
+ * The connection choices the steel section page offers, in the order it shows them.
+ *
+ * NOT KNOWN is first and it is the page's opening state. Bolted and hybrid connections are deliberately absent: the
+ * bolt diameter, the number of bolts and the pattern decide the net area and the shear-lag factor, this page collects
+ * none of them, and a choice that supplied them from anywhere but the user would be designing the member on a
+ * connection nobody stated. Those two families stay refused until the page has their numbers.
+ */
+const val STEEL_CONNECTION_NOT_KNOWN = 0
+const val STEEL_CONNECTION_WELDED = 1
+const val STEEL_CONNECTION_PRESSED = 2
+
+val STEEL_CONNECTION_CHOICES: List<Pair<Int, Int>> = listOf(
+    STEEL_CONNECTION_NOT_KNOWN to R.string.steel_conn_not_known,
+    STEEL_CONNECTION_WELDED to R.string.steel_conn_welded,
+    STEEL_CONNECTION_PRESSED to R.string.steel_conn_pressed
+)
+
+/** The label for a choice, falling back to NOT KNOWN so an unknown index can never read as a connection. */
+fun steelConnectionChoiceLabel(choice: Int): Int =
+    STEEL_CONNECTION_CHOICES.firstOrNull { it.first == choice }?.second ?: R.string.steel_conn_not_known
+
+/**
+ * The connection the page hands the tension design for a choice, or null for NOT KNOWN.
+ *
+ * The welded and pressed branches of the tension design read no geometry at all: calculateNetArea returns An = Ag with
+ * U = 1.0 and calculateBlockShear returns +infinity for both, so no field below reaches a number. They are written as
+ * zero and "not recorded" rather than as a plausible 6 mm fillet, so that nothing in this object can be mistaken for a
+ * weld or a press the user chose. What the design rests on is printed on the page, next to the choice.
+ */
+fun steelSectionConnection(choice: Int): SteelMemberConnection? = when (choice) {
+    STEEL_CONNECTION_WELDED -> SteelMemberConnection(
+        type = ConnectionType.Welded(
+            weldType = WeldType.FILLET,
+            weldSize = 0.0,
+            weldLength = 0.0,
+            electrodeType = ElectrodeType.E70XX
+        )
+    )
+    STEEL_CONNECTION_PRESSED -> SteelMemberConnection(
+        type = ConnectionType.Pressed(
+            pressForce = 0.0,
+            contactArea = 0.0,
+            surfaceTreatment = "not recorded"
+        )
+    )
+    else -> null
 }

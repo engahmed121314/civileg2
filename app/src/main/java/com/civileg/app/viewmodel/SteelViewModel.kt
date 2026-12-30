@@ -88,7 +88,14 @@ class SteelViewModel @Inject constructor(
         val section: SteelSectionType,
         val memberType: SteelMemberType,
         val inputs: SteelInputs,
-        val code: DesignCode
+        val code: DesignCode,
+        /**
+         * The connection the design was run on, when one was stated. Null is a design that had no connection - either a
+         * compressive member, which ignores it, or a tensile one, which was refused and never reached the sheet. The
+         * sheet prints this only when it is not null and only for a tensile member, so a design saved before the field
+         * existed prints exactly what it printed then: no new line, no claim.
+         */
+        val connection: SteelMemberConnection? = null
     )
 
     private val _isLoading = MutableLiveData(false)
@@ -130,11 +137,20 @@ class SteelViewModel @Inject constructor(
         section: SteelSectionType,
         memberType: SteelMemberType,
         inputs: SteelInputs,
-        code: DesignCode
+        code: DesignCode,
+        /**
+         * The connection at the member end the tension design is asked for, or null when the page has not been told.
+         *
+         * Null is not a default connection and must not become one: a tensile member is then refused, because the net
+         * area, the shear-lag factor and the block-shear plane are all formed from the connection, and a design on the
+         * gross area alone would be a verdict on the limit that does not govern. A compressive member ignores it, and
+         * the omitted argument can only ever produce a refusal - never a design.
+         */
+        connection: SteelMemberConnection? = null
     ) {
 
         // Store actual inputs for PDF export
-        lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code)
+        lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code, connection)
 
         viewModelScope.launch {
             _isLoading.value = true
@@ -145,7 +161,7 @@ class SteelViewModel @Inject constructor(
                 InputGuard.notNull("inputs", inputs)
                 InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
                 InputGuard.positive("inputs.length", inputs.length)
-                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code) }
+                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code, connection) }
                 
                 // Validate Steel Member
                 val report = CalculationValidator.validate(res)
@@ -280,10 +296,13 @@ class SteelViewModel @Inject constructor(
         return com.civileg.app.utils.ElementDxfDrawings.steelSheet(
             title = "${stored.section.sectionName} - $memberTypeLabel",
             section = stored.section,
-            summaryLines = listOf(
-                "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
-                "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
-                "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
+            summaryLines = listOfNotNull(
+                steelDemandLine(stored.inputs.axialLoad, res.axialCapacity),
+                // What the capacity rests on, when a connection was stated: a welded capacity is the gross area with
+                // U = 1.0, and a sheet that prints the number without that says nothing about the assumption.
+                steelConnectionSummaryLine(stored.connection, stored.inputs.axialLoad),
+                steelMomentLine(stored.inputs.moment, res.flexuralCapacity),
+                steelShearLine(stored.inputs.shear, res.shearCapacity),
                 "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${DesignVerdict.steel(assessed = true, isSafe = res.isSafe)}"
             ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
@@ -391,9 +410,9 @@ class SteelViewModel @Inject constructor(
                     "Shear Force" to "${stored.inputs.shear} kN"
                 )
                 val resultsMap = buildMap {
-                    put("Axial Capacity", "${String.format("%.2f", res.axialCapacity)} kN")
-                    put("Moment Capacity", "${String.format("%.2f", res.flexuralCapacity)} kN.m")
-                    put("Shear Capacity", "${String.format("%.2f", res.shearCapacity)} kN")
+                    put("Axial Capacity", "${sheetNumber2(res.axialCapacity)} kN")
+                    put("Moment Capacity", "${sheetNumber2(res.flexuralCapacity)} kN.m")
+                    put("Shear Capacity", "${sheetNumber2(res.shearCapacity)} kN")
                     put("Utilization", "${(res.utilizationRatio * 100).toInt()}%")
                     put("Status", steelMemberPdfStatus(res))
                     // The end connection the engine designed, with its own numbers, so a connection that fails does not
@@ -598,7 +617,7 @@ class SteelViewModel @Inject constructor(
                 )
                 // A refused weld has no capacity to report: the refusal carries the size that is required instead.
                 val resultsMap = buildMap<String, String> {
-                    capacity?.let { put("Total Capacity", "${String.format("%.1f", it)} kN") }
+                    capacity?.let { put("Total Capacity", "${sheetNumber(it)} kN") }
                     put("Status", withheldReason ?: ConnectionExportStatus.statusText(utilizationRatio, designIsSafe))
                 }
                 val safetyChecks = capacity
@@ -646,7 +665,7 @@ class SteelViewModel @Inject constructor(
                     "Design Basis" to basis
                 )
                 val resultsMap = mapOf(
-                    "Total Capacity" to "${String.format("%.1f", capacity)} kN",
+                    "Total Capacity" to "${sheetNumber(capacity)} kN",
                     "Status" to ConnectionExportStatus.statusText(utilizationRatio, designIsSafe)
                 )
                 val safetyChecks = ConnectionExportStatus.checks("Bolt Capacity", capacity, utilizationRatio, designIsSafe)
@@ -712,11 +731,11 @@ class SteelViewModel @Inject constructor(
                     "Anchor Fabrication" to result.anchorBolts.anchorFabrication.displayNameEn
                 )
                 val resultsMap = mapOf(
-                    "Plate Width" to "${String.format("%.1f", result.plateWidth)} mm",
-                    "Plate Length" to "${String.format("%.1f", result.plateLength)} mm",
-                    "Plate Thickness" to "${String.format("%.1f", result.plateThickness)} mm",
-                    "Bearing phi" to String.format("%.2f", result.bearingPhi),
-                    "A2/A1" to String.format("%.2f", result.a2OverA1),
+                    "Plate Width" to "${sheetNumber(result.plateWidth)} mm",
+                    "Plate Length" to "${sheetNumber(result.plateLength)} mm",
+                    "Plate Thickness" to "${sheetNumber(result.plateThickness)} mm",
+                    "Bearing phi" to sheetNumber2(result.bearingPhi),
+                    "A2/A1" to sheetNumber2(result.a2OverA1),
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
                     "Anchor Hole Dia" to "Ø${result.anchorBolts.holeDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
@@ -751,3 +770,58 @@ class SteelViewModel @Inject constructor(
         }
     }
 }
+/**
+ * The one line the sheet prints for the connection a tension design rested on, or null when there is nothing to say.
+ *
+ * Null in three cases, all of them deliberate: no connection was stated (an older design, or one that never ran the
+ * tension path), the member is not in tension (compression ignores the connection, and a line about it would claim it
+ * did something), or the design was refused (no sheet is produced at all). The sheet is EN-only, so these are literals.
+ */
+fun steelConnectionSummaryLine(connection: SteelMemberConnection?, axialLoadKn: Double): String? {
+    if (connection == null || axialLoadKn >= 0.0) return null
+    return when (val type = connection.type) {
+        is ConnectionType.Welded ->
+            "Connection: welded - Ae = Ag with U = 1.0 (AISC D3.1, transverse weld); weld length and direction not read"
+        is ConnectionType.Pressed ->
+            "Connection: pressed fitting - Ae = Ag with U = 1.0; no bolt holes, so J4.3 does not apply"
+        is ConnectionType.Bolted ->
+            "Connection: bolted - d ${type.boltDiameter} mm, ${type.numberOfBolts} bolts, ${type.boltPattern.displayName}"
+        is ConnectionType.Hybrid ->
+            "Connection: hybrid - the bolted portion governs: d ${type.bolted.boltDiameter} mm, ${type.bolted.numberOfBolts} bolts, ${type.bolted.boltPattern.displayName}"
+    }
+}
+
+/**
+ * The demand as the sheet states it: the magnitude, with the sense named when the force is tensile.
+ *
+ * The engine is fed a negative axial force for tension and takes its magnitude, but that is how the engine is fed, not
+ * how a member is described. The sheet used to print the signed number - "Pu = -500.0 kN / 1120.6 kN" - which asks the
+ * reader to decode a sign, and it now prints the magnitude and says which sense it is. A compressive member prints
+ * exactly what it printed before. Locale.US because the sheet is EN-only: an Arabic device must not put Arabic-Indic
+ * digits on an English sheet.
+ */
+fun steelDemandLine(axialLoadKn: Double, capacityKn: Double): String {
+    val magnitude = if (axialLoadKn < 0.0) -axialLoadKn else axialLoadKn
+    val sense = if (axialLoadKn < 0.0) " in tension" else ""
+    return "Pu = ${sheetNumber(magnitude)} kN$sense / ${sheetNumber(capacityKn)} kN"
+}
+
+/**
+ * Every number the sheet prints goes through here.
+ *
+ * The sheet is EN-only (ADR-005/009), so its digits are ASCII whatever the device locale is. Default-locale formatting
+ * does not guarantee that: on an Arabic-locale device String.format("%.1f", 1120.6) can produce Arabic-Indic digits, and
+ * this is a sheet an engineer hands over, not a screen. Locale.US is the sheet's own convention, not an American one.
+ */
+fun sheetNumber(value: Double): String = String.format(java.util.Locale.US, "%.1f", value)
+
+/** Two decimals, on the same digits: the capacity lines and the base-plate geometry print to 2 dp. */
+fun sheetNumber2(value: Double): String = String.format(java.util.Locale.US, "%.2f", value)
+
+/** The moment line, on the sheet's digits. */
+fun steelMomentLine(momentKnM: Double, capacityKnM: Double): String =
+    "Mu = ${sheetNumber(momentKnM)} kN.m / ${sheetNumber(capacityKnM)} kN.m"
+
+/** The shear line, on the sheet's digits. */
+fun steelShearLine(shearKn: Double, capacityKn: Double): String =
+    "Vu = ${sheetNumber(shearKn)} kN / ${sheetNumber(capacityKn)} kN"
