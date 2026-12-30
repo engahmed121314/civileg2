@@ -293,9 +293,12 @@ fun ProfessionalStrapFootingDrawing(
             drawRect(color = concreteStroke, topLeft = Offset(strapLeft, strapTop), size = Size(strapRight - strapLeft, drawStrapW), style = Stroke(width = 2f))
 
             // Bar marks
+            // The plan calls out one row per member, and each mark is the one its row carries in the table: pad 1's
+            // long row is mark 1, pad 2's long row is mark 3 (mark 2 is pad 1's transverse row), the strap bottom is
+            // mark 6 (mark 5 is the strap top). The transverse pad rows appear in the table only, as on the sheet.
             drawTextAnnotated("\u2460", f1Right + 10f, f1Bottom + 10f, bar1Color, cfg.dimTextSize, bold = true)
-            drawTextAnnotated("\u2461", f2Right + 10f, f2Bottom + 10f, bar2Color, cfg.dimTextSize, bold = true)
-            drawTextAnnotated("\u2462", (strapLeft + strapRight) / 2f, strapBottom + 12f, barStrapColor, cfg.dimTextSize, center = true, bold = true)
+            drawTextAnnotated("\u2462", f2Right + 10f, f2Bottom + 10f, bar2Color, cfg.dimTextSize, bold = true)
+            drawTextAnnotated("\u2465", (strapLeft + strapRight) / 2f, strapBottom + 12f, barStrapColor, cfg.dimTextSize, center = true, bold = true)
 
             // Dimensions
             // footing 1 is narrow, so a centred label ran over the A line and the footing edge. Line only; the value is
@@ -424,9 +427,9 @@ fun ProfessionalStrapFootingDrawing(
                 for (i in 0 until topCountDraw) {
                     drawRebarCircle(strapLeft + 4f + i * stepTop, strapTopY + 4f, strapTopDia.toFloat(), secScale / 2f, barStrapColor)
                 }
-                drawTextAnnotated("\u2463", (strapLeft + strapRight) / 2f, strapTopY - 4f, barStrapColor, cfg.valueLabelTextSize, center = true, bold = true)
+                drawTextAnnotated("\u2464", (strapLeft + strapRight) / 2f, strapTopY - 4f, barStrapColor, cfg.valueLabelTextSize, center = true, bold = true)
             }
-            drawTextAnnotated("\u2462", (strapLeft + strapRight) / 2f, strapBottomY + 10f, barStrapColor, cfg.valueLabelTextSize, center = true, bold = true)
+            drawTextAnnotated("\u2465", (strapLeft + strapRight) / 2f, strapBottomY + 10f, barStrapColor, cfg.valueLabelTextSize, center = true, bold = true)
 
             // Stirrup indicators in strap
             val stirStep = distPx / 6f
@@ -488,7 +491,7 @@ fun ProfessionalStrapFootingDrawing(
                     val bx = beamLeft + i * barStepX
                     drawRebarCircle(bx, beamTopY + beamH - 5f, strapDia.toFloat(), 0.8f, barStrapColor)
                 }
-                drawTextAnnotated("\u2462", beamLeft - cfg.dimTextSize * 1.4f, beamTopY + beamH - 5f, barStrapColor, cfg.dimTextSize, bold = true)
+                drawTextAnnotated("\u2465", beamLeft - cfg.dimTextSize * 1.4f, beamTopY + beamH - 5f, barStrapColor, cfg.dimTextSize, bold = true)
 
                 // Top bars (same diameter, 2 bars)
                 if (strapTopCount > 0) {
@@ -496,7 +499,7 @@ fun ProfessionalStrapFootingDrawing(
                     for (i in 1..strapTopCount) {
                         drawRebarCircle(beamLeft + i * topStepX, beamTopY + 5f, strapTopDia.toFloat(), 0.8f, barStrapColor)
                     }
-                    drawTextAnnotated("\u2463", beamLeft - cfg.dimTextSize * 1.4f, beamTopY + 5f, barStrapColor, cfg.dimTextSize, bold = true)
+                    drawTextAnnotated("\u2464", beamLeft - cfg.dimTextSize * 1.4f, beamTopY + 5f, barStrapColor, cfg.dimTextSize, bold = true)
                 } else {
                     for (i in listOf(beamW * 0.33f, beamW * 0.67f)) {
                         drawRebarCircle(beamLeft + i, beamTopY + 5f, strapDia.toFloat(), 0.8f, barStrapColor)
@@ -554,10 +557,13 @@ fun ProfessionalStrapFootingDrawing(
                 listOf("\u2461", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1CountAcross.toString(), f1WMm.toInt().toString(), "Trans. dir."),
                 listOf("\u2462", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. dir."),
                 listOf("\u2463", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2CountAcross.toString(), f2WMm.toInt().toString(), "Trans. dir."),
-                if (strapTopCount > 0) listOf("\u2464", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom bars")
-                else if (strapTopRefused) listOf("\u2464", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Top mat refused")
-                else listOf("\u2464", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bot + 2 top")
-            ) + (if (strapTopCount > 0) listOf(listOf("\u2465", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
+            ) + (if (strapTopCount > 0) listOf(listOf("\u2464", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList()) + listOf(
+                // Mark 6 is the strap's bottom row on the DXF sheet too: the two surfaces print one schedule, so a mark
+                // cannot mean top on one and bottom on the other. When the top mat is refused there is no mark 5, and
+                // the refusal rides on this row, exactly as the sheet leaves the gap.
+                listOf("\u2465", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(),
+                    if (strapTopRefused) "Top mat refused" else if (strapTopCount > 0) "Bottom bars" else "Bot + 2 top")
+            )
 
             // sizes follow the text size (text is density-scaled, cfg row heights are not)
             val tblText = cfg.tableTextSize * 0.8f
