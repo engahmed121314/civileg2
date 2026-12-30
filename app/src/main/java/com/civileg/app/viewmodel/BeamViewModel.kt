@@ -292,11 +292,14 @@ class BeamViewModel @Inject constructor(
             res.coverMm?.let {
                 "Cover ${String.format(java.util.Locale.US, "%.0f", it)} mm is the design's own cover, not a verified exposure class"
             } ?: "Cover is not recorded on this design, so the report issues no cut length from it",
+            // The bar-values line names the code the beam was designed under: the two-way branch here sent an ACI 318
+            // beam to three SBC tables and never named the American code. The sentence is SlabBarDetailing's, which
+            // already writes it for all three codes.
             *(if (res.code == DesignCode.ECP) arrayOf(
-            "Bar values: hooks and bends SBC 304 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203 4-2-5-4-1 (1.3 x lb from cube fcu)",
+            com.civileg.app.domain.calculations.beam.BeamSheetBasis.barValuesLine(res.code),
             "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
             ) else arrayOf(
-            "Bar values: SBC 304 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
+            com.civileg.app.domain.calculations.beam.BeamSheetBasis.barValuesLine(res.code),
             "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)"
             )),
             *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
