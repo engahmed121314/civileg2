@@ -161,7 +161,10 @@ class ECPColumn(
         // not D x D, so both uses of that equation in this method take their area from here: the capacity it gives, and
         // the steel it demands. The 6-4-7 minimum and maximum keep Ag above, which is the basis the code gives them and
         // a separate question from this one.
-        val axialAreaMm2 = ColumnSectionArea.grossAreaMm2(width, depth, circular)
+        // The section's own area when one is passed: a T's gross area is not width x depth, and Eq 4-12-a's capacity
+        // is not the capacity of the box drawn around the section. ColumnSectionArea is the circle's conversion for a
+        // caller holding only (width, depth, circular), which is every caller that passes no section.
+        val axialAreaMm2 = if (circular) ColumnSectionArea.grossAreaMm2(width, depth, true) else Ag
         // The depth that makes width x depth that area, for calculateAxialCapacity, which is written for a rectangle.
         val axialDepthMm = if (circular) width * PI / 4.0 else depth
         // Pu: الحمل المحوري التصميمي (N) - نستخدمه مباشرة بدون قسمة
