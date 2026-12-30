@@ -136,6 +136,23 @@ class ECPStaircase : StaircaseDesign {
         codeNotes.add("2R+G = ${String.format("%.0f", 2 * riserMm + goingMm)} mm")
         codeNotes.add("Slope angle θ = ${String.format("%.1f", slopeAngle)}°")
 
+        // The basis, printed where the reader meets the result: the book has no stair provisions, so what this
+        // page designs is a one-way slab and a slab panel. The last clause is the one that matters, because a
+        // landing restrained at its outer edge is the case the engine decides silently by designing bottom steel.
+        codeNotes.add(
+            "Basis: ECP 203 prints no stair or landing provisions - the structural-elements chapter covers slabs, " +
+                "beams, columns, walls and foundations and carries no stair heading - so the flight is designed as a " +
+                "one-way slab under 6-2-1-2 and the landing as a slab panel with bottom steel only. A landing " +
+                "restrained at its outer edge, or cantilevering past the last riser, is outside what the book covers " +
+                "and is the designer's call, not this page's."
+        )
+        codeNotes.add(
+            "الأساس: لا يضع الكود المصري 203 أحكاماً للسلالم أو للبسطات - فباب العناصر الإنشائية يغطي البلاطات " +
+                "والكمرات والأعمدة والحوائط والأساسات ولا يحمل بنداً للسلالم - ولذلك تُصمم القلبة كبلاطة ذات اتجاه " +
+                "واحد طبقاً للبند ٦-٢-١-٢، وتُصمم البسطة كبلاطة بسليح سفلي فقط. أما بسطة مقيدة عند حافتها الخارجية " +
+                "أو كابولية بعد آخر قائمة فهي خارج ما يغطيه الكود، وتقديرها للمصمم لا لهذه الصفحة."
+        )
+
         // ── بنود الكود الحاكمة للسلم (بلاطة مائلة أحادية الاتجاه) ──
         codeNotes.add(CodeReference.ECP.STAIRCASE_FLEXURE)
         codeNotes.add(CodeReference.ECP.STAIRCASE_SHEAR)
