@@ -3324,12 +3324,35 @@ class PageArtifactTest {
             scheduleNoneWhy = "the page draws the cap in plan with the pile grid, the pile in elevation with its main bars and ties, and the dimensions; its bars are drawn on the elevation and the sheet prints no bar schedule table",
             resultTag = "pile_export_pdf",
             labels = listOf(
-                "Pile Diameter (mm)" to "1000", "Number of Piles" to "1",
+                "Pile Diameter (mm)" to "1000", "Number of Piles" to "4",
                 "Spacing (x Dia)" to "3", "Axial Load (kN)" to "300"
             ),
-            initialPicks = listOf("2x2" to "1x1"),
+            // The page's own 2x2 pattern with a DRIVEN pile, which is the fixture this case has to use. The 1x1
+            // fixture it used before moved nothing that reaches a verdict: at one pile the cap size, the capacity and
+            // the group efficiency do not depend on the spacing, so the input-change pair was satisfied by the spacing
+            // echo alone - the formality changeRowsNoneWhy exists to flag. DRIVEN is the other half: the group
+            // efficiency table only leaves 1.0 for a driven pile in soft clay, and at BORED it is 1.0 at both spacings.
+            //
+            // Both picks are named by the value their field is showing, not by the caption above it, because the
+            // caption is a separate label and a pick by label taps the caption and opens nothing. "Bored Pile" is the
+            // page's default, so the first pick is also the assertion that the default has not moved.
+            initialPicks = listOf("Bored Pile" to "Driven Pile", "2x2" to "2x2"),
             changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
-            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The rows that must move, on the engine's own numbers at 6d564e357, 3.0D -> 4.5D:
+            //   cap size      5200 x 5200 x 1000 -> 6700 x 6700 x 1500
+            //   cap bars      52 T14 @ 101      -> 61 T18 @ 111
+            //   efficiency    0.7000            -> 0.8500
+            //   group cap     1979.203 kN       -> 2403.318 kN
+            // Two more things move and this pair cannot say so yet: the punching and beam-shear rows APPEAR, because
+            // the cap is only checked at spacings above 3D, and the two strut-and-tie notes disappear with them. The
+            // pair's vocabulary is moved / unchanged / absent, so an appearing row reads as absent and fails; naming
+            // one would redden the page for doing the right thing. That is its own row of work.
+            changeMustMove = listOf(
+                com.civileg.app.R.string.pile_cap_size,
+                com.civileg.app.R.string.pile_flexural,
+                com.civileg.app.R.string.rebar_excess_mod,
+                com.civileg.app.R.string.pile_group_cap
+            ),
             drawingAnchorRes = "pile_detail_drawing",
             // This fixture enters no allowable settlement and no soil modulus, so the settlement check cannot run
             // and the page prints the two prompts naming what it needs. Without them the page prints a capacity and
