@@ -23,8 +23,13 @@ class EcpAdvancedColumnBracingTest {
     private val engine = ECPAdvancedColumn()
 
     /**
-     * 300 x 600, fixed ends. At 5.0 m lambda_t / lambda_b is 10.83, between the unbraced 10 and the braced 15; at
-     * 7.0 m it is 18.7, above the braced 15 and inside the braced 30, which is the case that needs the ceiling note.
+     * 300 x 600, fixed ends, so alpha = 1 at both ends and Ho is the unsupported length.
+     *
+     * The two bracing conditions form He by two different equations, and this fixture now shows it: braced takes
+     * Eq 6-33a, He = Ho (0.7 + 0.05 x 2) = 0.80 Ho, and unbraced takes Eq 6-34a, He = Ho (1.0 + 0.15 x 2) = 1.30 Ho, with
+     * the 6-34 floor at Ho leaving the 1.30 standing. At 5.0 m that is lambda_b 13.33 braced against the limit of 15, and
+     * lambda_b 21.67 unbraced against 10 - slender only when unbraced. At 7.0 m braced gives 18.67, above 15 and inside
+     * the braced 30, which is the case that needs the ceiling note.
      */
     private fun design(braced: Boolean, lengthM: Double = 5.0) = engine.designAdvancedColumn(
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
@@ -40,9 +45,13 @@ class EcpAdvancedColumnBracingTest {
     fun `the same column is slender unbraced and short braced, and nothing but the bracing condition differs`() {
         val braced = design(braced = true)
         val unbraced = design(braced = false)
-        assertEquals("the geometry and the demand are the same in both", braced.slendernessRatio, unbraced.slendernessRatio, 1e-9)
-        assertFalse("lambda 10.83 is below the braced limit of 15", braced.isSlender)
-        assertTrue("lambda 10.83 is above the unbraced limit of 10", unbraced.isSlender)
+        // The two are NOT the same number, and that is the code, not a defect: 6-33a gives 0.80 Ho braced and 6-34a
+        // gives 1.30 Ho unbraced for the same fixed ends, so 5000 x 0.80 / 300 = 13.33 and 5000 x 1.30 / 300 = 21.67.
+        // This assertion used to require equality, which held only while both conditions shared one factor.
+        assertEquals("braced: Eq 6-33a at alpha 1, 1", 13.333333, braced.slendernessRatio, 1e-6)
+        assertEquals("unbraced: Eq 6-34a at alpha 1, 1", 21.666667, unbraced.slendernessRatio, 1e-6)
+        assertFalse("lambda 13.33 is below the braced limit of 15", braced.isSlender)
+        assertTrue("lambda 21.67 is above the unbraced limit of 10", unbraced.isSlender)
     }
 
     @Test
@@ -75,7 +84,7 @@ class EcpAdvancedColumnBracingTest {
             unbraced.contains("takes no braced/unbraced input"))
 
         val braced = design(braced = true, lengthM = 7.0).codeNotes.joinToString("\n")
-        assertTrue("lambda 18.7 is above the braced 15, so the ceiling note belongs here: $braced",
+        assertTrue("lambda 18.67 is above the braced 15, so the ceiling note belongs here: $braced",
             braced.contains("Table 6-9: 35 at a ratio of 0.50"))
         assertFalse("the unbraced 25 must not be printed on a braced column: $braced", braced.contains("Table 6-9: 25"))
         assertTrue("Table 6-8's braced ceiling for a rectangular section is 30: $braced",
@@ -119,7 +128,7 @@ class EcpAdvancedColumnBracingTest {
     fun `the braced column takes the braced limit and reports no second-order moment`() {
         val braced = design(braced = true)
         val notes = braced.codeNotes.joinToString("\n")
-        assertFalse("lambda 10.83 is inside the braced 15, so no slenderness note belongs here: $notes", notes.contains("> 15.0"))
+        assertFalse("lambda 13.33 is inside the braced 15, so no slenderness note belongs here: $notes", notes.contains("> 15.0"))
         assertFalse("a short column has no second-order moment to report", notes.contains("Madd"))
     }
 }

@@ -38,10 +38,12 @@ class SlendernessBothAxesTest {
 
     @Test
     fun bracedInPlaneNothingDeclaredOutOfPlane_verdictChanges() {
-        // The case the page could not express. In plane the frame is braced, so Eq 6-33 shortens He: He = Ho x 0.7 at
-        // alphas of 1, so 4200 mm on a 600 mm depth gives 7.0 and the column reads SHORT. Out of plane nothing is
-        // declared, so He is the member's own 6000 mm on a 300 mm width: 20.0, SLENDER. One ratio on the in-plane
-        // direction alone reports the column short; the pair reports it slender about Y and names Y.
+        // The case the page could not express. In plane the frame is braced, so Eq 6-33a shortens He: at alphas of 1
+        // the factor is 0.7 + 0.05 x (1 + 1) = 0.80, so 6000 mm of clear height becomes 4800 mm - and this case passes
+        // 4200 mm directly, a little shorter still, which changes nothing about the verdicts below. On a 600 mm depth
+        // that is 7.0 and the column reads SHORT. Out of plane nothing is declared, so He is the member's own 6000 mm on
+        // a 300 mm width: 20.0, SLENDER. One ratio on the in-plane direction alone reports the column short; the pair
+        // reports it slender about Y and names Y.
         val r = SlendernessClassifier.classifyBothAxes(
             hoMm = 6000.0, heInPlaneMm = 4200.0, heOutOfPlaneMm = 6000.0,
             depthMm = 600.0, widthMm = 300.0, braced = true

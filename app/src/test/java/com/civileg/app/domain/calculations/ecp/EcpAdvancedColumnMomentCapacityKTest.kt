@@ -34,10 +34,16 @@ class EcpAdvancedColumnMomentCapacityKTest {
     /**
      * One column, and the bracing condition is an argument rather than a default.
      *
-     * These cases are about Eq 4-4 and Table 4-1 - the K limit and the lever arm - and the bracing condition cannot move
-     * either of them on this section: H0 for a fixed-fixed member of 4.0 m is 0.7 x 4000 = 2800 mm (6-33a), and lambda
-     * about the smaller side is 2800 / 300 = 9.33, which is below the UNBRACED limit of 10 as well as the braced one of
-     * 15. So the column is short under either condition and carries no second-order moment either way.
+     * These cases are about Eq 4-4 and Table 4-1 - the K limit and the lever arm - and the bracing condition must not
+     * move either of them, which means the fixture has to stay short under BOTH equations. At 2.2 m with alpha = 1 at
+     * each end: braced takes Eq 6-33a, He = 0.80 x 2200 = 1760 mm, lambda = 1760 / 300 = 5.87 against the braced 15;
+     * unbraced takes Eq 6-34a, He = 1.30 x 2200 = 2860 mm, lambda = 9.53 against the unbraced 10. Short either way, so
+     * no second-order moment exists and the capacities below are the first-order ones.
+     *
+     * The length was 4.0 m, where the two conditions no longer agree: 6-33a gives 3200 mm and lambda 10.67, inside the
+     * braced 15 but ABOVE the unbraced 10, and 6-34a gives 5200 mm and 17.33. The column was then slender unbraced and
+     * short braced, the two designs parted company, and this file's premise went with them - so the fixture moved
+     * rather than the assertion.
      *
      * The argument is passed as `braced = false` at every call site, which is the stricter of the two conditions and the
      * one that would fail first if a future change made this section slender. `theBracingConditionCannotMoveTheseCases`
@@ -48,7 +54,7 @@ class EcpAdvancedColumnMomentCapacityKTest {
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
         columnType = ColumnType.Rectangular(b, h),
         fcu = fcu, fy = fy, axialLoad = pu, momentX = mx, momentY = 0.0,
-        unsupportedLength = 4.0,
+        unsupportedLength = 2.2,
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
@@ -106,9 +112,9 @@ class EcpAdvancedColumnMomentCapacityKTest {
 
     @Test
     fun `theBracingConditionCannotMoveTheseCases`() {
-        // 2800 / 300 = 9.33 is below the unbraced limit of 10, so this column is short either way and no second-order
-        // moment exists under either condition. If a future change made it slender, the two results would part company
-        // here - and the unbraced run, which is the stricter limit, is the one every other case in this file uses.
+        // 6-33a braced gives 1760 / 300 = 5.87 and 6-34a unbraced gives 2860 / 300 = 9.53, both under their own limits,
+        // so this column is short either way and no second-order moment exists under either condition. If a future
+        // change made either slender, the two results would part company here - which is what this test is for.
         val unbraced = design(pu = 1200.0, mx = 230.0, braced = false)
         val braced = design(pu = 1200.0, mx = 230.0, braced = true)
         // designMomentX is null on a column that is not slender - the row only exists when a second-order moment does -
