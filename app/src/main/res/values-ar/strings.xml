@@ -4537,7 +4537,9 @@
     <string name="steel_conn_end_type">الوصلة عند طرف العضو</string>
     <string name="steel_conn_not_known">غير معروفة</string>
     <string name="steel_conn_pressed">وصلة كبس</string>
-    <string name="steel_conn_end_note">الوصلات بالمسامير والمركبة غير معروضة هنا: قطر المسمار وعدده وتوزيعه هي التي تحدد المساحة الصافية ومعامل تأخر القص، وهذه الصفحة لا تجمعها.</string>
+    <string name="steel_conn_end_note">الوصلات المركبة غير معروضة هنا: هي لحام وتخطيط مسامير معاً، ولا يوجد في التطبيق ما يسجل النصفين لعضو واحد.</string>
     <string name="steel_conn_welded_note">ملحومة: التصميم يأخذ المساحة الكلية بمعامل U = 1.0، وهي قيمة الجدول D3.1 للحام العرضي. طول اللحام واتجاهه لا يُقرآن، فلا يُصمَّم اللحام الطولي هنا.</string>
     <string name="steel_pu_demand_kn">Pu = %1$s كيلونيوتن شد</string>
+    <string name="steel_conn_bolted">مسمارية</string>
+    <string name="steel_conn_bolted_note">مسمارية: المساحة الصافية ومعامل U ومستوى J4.3 تُكوَّن من تخطيط وصلة تبويب الوصلات - قطر %1$s مم، %2$s مسمار، %3$s. عدّلها هناك.</string>
 </resources>

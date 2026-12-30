@@ -1,9 +1,13 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
+import com.civileg.app.domain.entities.BoltGrade
+import com.civileg.app.domain.entities.BoltPattern
 import com.civileg.app.domain.entities.ConnectionType
 import com.civileg.app.domain.entities.SteelGrade
 import com.civileg.app.domain.entities.SteelSectionType
+import com.civileg.app.domain.entities.area
+import com.civileg.app.viewmodel.steelBoltedConnection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -58,5 +62,34 @@ class SteelSectionConnectionTest {
     fun aPressedChoiceAlsoReachesTheDesign() {
         val connection = steelSectionConnection(STEEL_CONNECTION_PRESSED)!!
         assertTrue(connection.type is ConnectionType.Pressed)
+    }
+
+    @Test
+    fun aBoltedLayoutReachesTheDesignWithItsHoles() {
+        val section = ipe300()
+        val connection = steelBoltedConnection("20", "4", BoltPattern.DOUBLE_ROW, BoltGrade.GRADE_8_8)!!
+        assertTrue(connection.type is ConnectionType.Bolted)
+
+        val design = AISCSteelDesignEngine().designTensionMember(section, section.grade, 500.0, connection.type)
+
+        // The difference from the welded branch, measured rather than argued: J4.3 is a bolted limit state, so it is a
+        // number here and infinity there, and the rupture limit is formed on an area with the holes taken out of it.
+        assertTrue("a bolted member has a block-shear plane", design.blockShear.isFinite())
+        assertTrue(
+            "rupture must be on the net area, not the gross: ${design.netRupture}",
+            design.netRupture < 0.75 * section.grade.fu * section.area / 1000.0
+        )
+        assertEquals(minOf(design.grossYielding, design.netRupture, design.blockShear), design.designCapacity, 1e-9)
+    }
+
+    @Test
+    fun aBoltedLayoutThatIsNotRecordedIsNoConnection() {
+        // Every one of these is a layout that does not describe a connection, and the member is refused rather than
+        // designed on a number nobody typed.
+        assertNull(steelBoltedConnection("", "4", BoltPattern.DOUBLE_ROW, BoltGrade.GRADE_8_8))
+        assertNull(steelBoltedConnection("20", "", BoltPattern.DOUBLE_ROW, BoltGrade.GRADE_8_8))
+        assertNull(steelBoltedConnection("20", "4", null, BoltGrade.GRADE_8_8))
+        assertNull(steelBoltedConnection("0", "4", BoltPattern.DOUBLE_ROW, BoltGrade.GRADE_8_8))
+        assertNull(steelBoltedConnection("abc", "4", BoltPattern.DOUBLE_ROW, BoltGrade.GRADE_8_8))
     }
 }
