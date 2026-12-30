@@ -544,9 +544,11 @@ private fun DrawScope.drawFoundationPlanKern(
         1f, pathEffect = dashCL)
 
     // ── Kern (Diamond Middle Third Zone) ──────────────────────────────────
-    // Kern diamond vertices: (±L/6, 0) and (0, ±W/6)
-    val kernLx = (drawL / 6f)
-    val kernWy = (drawW / 6f)
+    // The horizontal half-width is the engine's L/6 in mm, scaled with the plan: the boundary this drawing shows is
+    // the one the check uses, so a footing drawn at the layout size cannot show a kern the design does not have.
+    // The vertical half-width is W/6 and no check reads it, so it is formed from the design's width for the shape.
+    val kernLx = (kernLimitMm * scale).toFloat()
+    val kernWy = (designWidthMm / 6.0 * scale).toFloat()
 
     val kernPath = Path().apply {
         moveTo(centerX, centerY - kernWy) // Top
@@ -559,7 +561,7 @@ private fun DrawScope.drawFoundationPlanKern(
     drawPath(kernPath, color = kernColor, style = Stroke(1.8f,
         pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 3f), 0f)))
 
-    drawTextAnnotated("Kern Zone (e ≤ L/6)", centerX, centerY - kernWy - 8f,
+    drawTextAnnotated("Kern Zone (e ≤ L/6 = ${kernLimitMm.toInt()} mm)", centerX, centerY - kernWy - 8f,
         kernColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Column Outline ────────────────────────────────────────────────────
@@ -588,6 +590,10 @@ private fun DrawScope.drawFoundationPlanKern(
     val ptColor = if (fullContact) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
     drawCircle(color = ptColor, radius = 6f, center = Offset(pressurePtX, pressurePtY))
     drawCircle(color = Color.White, radius = 2f, center = Offset(pressurePtX, pressurePtY))
+
+    // The kern limit dimensioned on the drawing, so e can be read against it on the sheet rather than in the list.
+    drawHorizontalDimension(centerX, centerX + kernLx, centerY + drawColD / 2f + 26f,
+        "L/6 = ${kernLimitMm.toInt()} mm", kernColor, cfg.dimTextSize * 0.8f, 12f, cfg)
 
     // Status label: the engine's own verdict, in the report's words. The drawing used to phrase a conclusion here
     // ("100% Bearing Area in Compression (Safe)"), which could read Safe over a design the report called unsafe.
