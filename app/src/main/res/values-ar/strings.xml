@@ -4581,4 +4581,13 @@
     <string name="step_toe_bottom_steel">حديد الإصبع السفلي</string>
     <string name="chk_flexure_bottom">الانحناء - الأسفل</string>
     <string name="chk_flexure_top">الانحناء - الأعلى</string>
+    <string name="tee_section">قطاع T</string>
+    <string name="ell_section">قطاع L</string>
+    <string name="column_flange_width_mm">عرض الشفة bf (مم)</string>
+    <string name="column_flange_thickness_mm">سمك الشفة hf (مم)</string>
+    <string name="column_web_width_mm">عرض الساق bw (مم)</string>
+    <string name="column_web_depth_mm">عمق الساق hw (مم)</string>
+    <string name="column_leg_width_mm">عرض الضلع (مم)</string>
+    <string name="column_leg_depth_mm">عمق الضلع (مم)</string>
+    <string name="column_leg_thickness_mm">سمك الضلع (مم)</string>
 </resources>

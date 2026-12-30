@@ -45,7 +45,9 @@ enum class CheckReasonKind {
     /** The clause could not be read for this geometry, so no verified section covers it. */
     NO_VERIFIED_SECTION,
     /** The section the user entered could not be formed by the engine, so it carries no capacity. */
-    COLUMN_SECTION_NOT_FORMED
+    COLUMN_SECTION_NOT_FORMED,
+    /** The code path reads the entered section as a different shape, so its verdict is about a section nobody chose. */
+    SECTION_READ_AS_ANOTHER_SHAPE
 }
 
 /** The Arabic wording of a reason's parts, and the sentence the card prints when the reason is not worded yet. */
@@ -68,6 +70,10 @@ object CheckReasonArabic {
                 "هذه الحالة غير مطبقة في المحرك: ${pieces.subject}"
             CheckReasonKind.NO_VERIFIED_SECTION ->
                 "لا يوجد مقطع تحقق يغطي هذه الحالة: ${pieces.subject}"
+            CheckReasonKind.SECTION_READ_AS_ANOTHER_SHAPE ->
+                "لا يحسب مسار هذا الكود مقطع العمود ${pieces.subject} بأبعاد " +
+                    pieces.values.joinToString(" × ") { dimension(it) } +
+                    " مم على حقيقته، ${pieces.detail}"
             CheckReasonKind.COLUMN_SECTION_NOT_FORMED ->
                 "لا يمكن تشكيل مقطع العمود ${pieces.subject} بأبعاد " +
                     pieces.values.joinToString(" × ") { dimension(it) } +

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.utils.CheckReasonKind
 import com.civileg.app.domain.calculations.utils.CheckReasonPieces
+import com.civileg.app.utils.ArabicClauseRefs
 import java.util.Locale
 
 /**
@@ -72,6 +73,56 @@ object ColumnSectionSentenceArabic {
             ColumnSectionPm.NotFormedKind.BARS_NOT_PLACED ->
                 "فلا يتسع المحيط لهذا العدد من الأسياخ"
         }
+    }
+
+    /**
+     * The sentence an L or a T gets on a code path that has no section of its own: ACI and SBC both size the steel
+     * from the entered width and depth and lay the bars on that rectangle's perimeter.
+     *
+     * ACI's column path sizes the steel from the entered width x depth and lays the bars on the perimeter of that
+     * rectangle, so an L or a T would come back with a capacity that belongs to its bounding rectangle - a different
+     * section, with a different moment at the same steel. The refusal names the methods that do it, because the reader
+     * has to be able to find the code that decides this, and it says what the path does cover rather than calling the
+     * shape unsupported.
+     */
+    data class ReadAsRectanglePieces(
+        val shapeName: String,
+        val widthMm: Double,
+        val depthMm: Double,
+        /** The code whose column path is refused, in the words its sheet prints: ACI or SBC. */
+        val codeName: String,
+        /** The method that sizes the steel from the entered width and depth. */
+        val steelMethod: String,
+        /** The method that lays the bars on the perimeter of that rectangle. */
+        val contourMethod: String
+    ) {
+
+        /** The lead the safety row prints before the sentence. */
+        fun checkReasonLead(): String =
+            "The $codeName column path reads an L or a T as its bounding rectangle, so the column is not designed: "
+
+        fun english(): String =
+            "$steelMethod sizes the steel from the entered " + mm(widthMm) + " x " + mm(depthMm) + " mm, and " +
+                contourMethod + " lays the bars on the perimeter of that rectangle. Read that way, " + shapeName +
+                " is its bounding rectangle, a different section that carries a different moment at the same steel, so " +
+                "no capacity is reported for it here. The $codeName column path covers a rectangular section; a circle " +
+                "is refused before this point."
+
+        /**
+         * The shape as the Arabic sentence names it: the letter the sheet prints, not the English words around it.
+         * The subject is the one part of the sentence that must not arrive in English inside an Arabic frame.
+         */
+        private fun shapeLetter(): String = if (shapeName.trim().uppercase().startsWith("L")) "L" else "T"
+
+        fun toCheckReasonPieces(): CheckReasonPieces = CheckReasonPieces(
+            kind = CheckReasonKind.SECTION_READ_AS_ANOTHER_SHAPE,
+            subject = shapeLetter(),
+            values = listOf(widthMm, depthMm),
+            detail = ArabicClauseRefs.isolate(
+                "فإن $steelMethod يقدّر الحديد من العرض والعمق المدخلين، و$contourMethod يضع الأسياخ على محيط هذا " +
+                    "المستطيل، فيُقرأ المقطع على أنه مستطيله المحيط"
+            )
+        )
     }
 
     /** A dimension as the sentence prints it: whole millimetres without a decimal tail, otherwise one decimal. */
