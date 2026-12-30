@@ -221,13 +221,19 @@ object FrameResultViews {
                     )
                 }
             } else {
-                rows += FrameUtilisationRow(
-                    cr.memberId,
-                    maxOf(cr.momentUtilization, cr.shearUtilization),
-                    cr.isSafe,
-                    "flexure ${cr.momentUtilization} / shear ${cr.shearUtilization}",
-                    cr.forcesFromEnvelope
-                )
+                val momentReason = cr.momentNotAssessedReason
+                rows += if (momentReason != null) {
+                    // The same third state the column branch above uses: no number, the reason, and no verdict.
+                    FrameUtilisationRow(cr.memberId, Double.NaN, false, "no verdict: $momentReason", cr.forcesFromEnvelope)
+                } else {
+                    FrameUtilisationRow(
+                        cr.memberId,
+                        maxOf(cr.momentUtilization, cr.shearUtilization),
+                        cr.isSafe,
+                        "flexure ${cr.momentUtilization} / shear ${cr.shearUtilization}",
+                        cr.forcesFromEnvelope
+                    )
+                }
             }
         }
         for (sr in result.steelDesignResults) {

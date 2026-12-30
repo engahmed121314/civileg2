@@ -458,7 +458,19 @@ data class ConcreteMemberDesignResult(
     val codeNotes: List<String> = emptyList(),
     // Present when the member was designed by the column route; the beam fields above (top/bottom bars, rho_min on b*d)
     // then carry the column's own numbers and the card and exports print the column rows instead.
-    val column: FrameColumnDesign? = null
+    val column: FrameColumnDesign? = null,
+    /**
+     * Non-null when the moment check could not be formed at all, in the words the card prints instead of a ratio.
+     *
+     * Two cases reach it and both are the same failure: no reinforcement layout was issued for the member, so there is
+     * no steel to form a capacity with; or the section needs compression steel for this moment, so demand over the
+     * singly-reinforced capacity is not a number. The old line turned the second into the ratio 999.0, which the card
+     * printed as 99900% - an invented measurement over a section the page had just said it could not design.
+     *
+     * Last in the list on purpose: several tests build this result positionally, and a field inserted in the middle
+     * would rebind their arguments one place to the left without a compile error.
+     */
+    val momentNotAssessedReason: String? = null
 ) : Parcelable
 
 /**

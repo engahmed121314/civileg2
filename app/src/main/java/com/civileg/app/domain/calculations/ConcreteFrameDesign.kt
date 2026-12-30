@@ -281,7 +281,21 @@ object ConcreteFrameDesign {
 
         // === CHECKS ===
         val muCapacity = CodeProvisions.momentCapacity(code, b, d, asBot, fcu, fy)
-        val momentUtil = if (muCapacity > 0) maxM / muCapacity else 999.0
+        // A moment capacity of zero is not a capacity, and 999.0 standing in for it printed as 99900% - a ratio over a
+        // section the page had already said it could not design. The check is not a failed check and not a ratio: it
+        // could not be formed, so it travels as a sentence and the verdict stops reading safe by arithmetic.
+        val momentNotAssessed = when {
+            asBot <= 0.0 ->
+                "لم يُشكَّل فحص انحناء لهذا العضو: لم يصدر ترتيب تسليح، فلا حديد تُشكَّل به سعة — " +
+                    "no moment check is formed for this member: no reinforcement layout was issued, so there is no " +
+                    "steel to form a capacity with"
+            muCapacity <= 0.0 ->
+                "لم تُشكَّل نسبة انحناء لهذا المقطع: العزم يحتاج تسليح ضغط (معادلة من درجتين)، فسعة المقطع أحادي " +
+                    "التسليح مستنفدة — no moment ratio is formed: the section needs compression steel for this moment, " +
+                    "so the singly-reinforced capacity is exhausted and demand over capacity is not a number to print"
+            else -> null
+        }
+        val momentUtil = if (momentNotAssessed == null && muCapacity > 0) maxM / muCapacity else Double.NaN
         // A member whose analysis shear is zero has no shear check to run: demand 0 over no capacity is not a failed
         // check and not a ratio. designShear returns capacity 0.0 for Vu <= 0, so the old line printed 99900%. The
         // reason travels with the result and the card prints it in place of the row.
@@ -312,13 +326,17 @@ object ConcreteFrameDesign {
             vuCapacity = vuCap,
             basis = "${code.version}; flexure and shear only, deflection and crack width not checked",
             momentUtilization = momentUtil,
+            momentNotAssessedReason = momentNotAssessed,
             shearUtilization = shearUtil,
             shearNotAssessedReason = shearNotAssessed,
             governingMomentCombination = envelope?.governingMomentCombination ?: "",
             governingShearCombination = envelope?.governingShearCombination ?: "",
             governingAxialCombination = envelope?.governingAxialCombination ?: "",
             forcesFromEnvelope = envelope != null,
-            isSafe = momentUtil <= 1.0 && shearUtil <= 1.0,
+            // A check that could not be formed is not a pass: NaN compares false either way, and naming the reason
+            // keeps the verdict out of SAFE on purpose rather than by the accident of a NaN comparison.
+            isSafe = momentNotAssessed == null && shearNotAssessed == null &&
+                momentUtil <= 1.0 && shearUtil <= 1.0,
             warnings = warnings,
             codeNotes = codeNotes
         )

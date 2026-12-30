@@ -625,7 +625,17 @@ object FrameAnalysisPdfExporter {
                         document.add(styledEnglishParagraph(
                             FrameSheetCallouts.transverse(cr.stirrupDia, cr.stirrupSpacing), arabicFont, 9f))
                     }
-                    document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${DesignVerdict.text(cr.isSafe, cr.basis)}", arabicFont, 9f))
+                    // Only the moment figure changes: the rest of the row, including the verdict expression, is the
+                    // row it has always been, so a member with nothing to report reads identically to before. The
+                    // sheet's own shape assertion looks for that expression on this line, and it is right to - the
+                    // row's behaviour is "reads the verdict object", and substituting the moment cell does not touch it.
+                    val momentCell = cr.momentNotAssessedReason?.let { "not formed (" + it.substringAfterLast(" — ") + ")" }
+                        ?: (String.format("%.0f", cr.momentUtilization * 100) + "%")
+                    document.add(styledEnglishParagraph(
+                        "Utilization - Moment: " + momentCell + " | Shear: " +
+                            String.format("%.0f", cr.shearUtilization * 100) + "% | ${DesignVerdict.text(cr.isSafe, cr.basis)}",
+                        arabicFont, 9f
+                    ))
                 }
             }
 
