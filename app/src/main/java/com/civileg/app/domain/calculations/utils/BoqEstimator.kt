@@ -183,7 +183,8 @@ object BoqEstimator {
 
     fun tankRows(result: TankResult, mark: String = "Tank"): List<BoqRow> =
         tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
-            isCircular = result.type.name.contains("CIRCULAR"))
+            isCircular = result.type.name.contains("CIRCULAR"),
+            baseThicknessM = result.baseThickness / 1000.0)
 
     /**
      * The wall's steel figure: the bar schedule total for the whole wall when one was built, otherwise the per-metre
@@ -328,17 +329,32 @@ object BoqEstimator {
         excavationDepthM: Double = 0.0,
         blindingThicknessM: Double = 0.0,
         waterproofingAreaM2: Double = 0.0,
-        isCircular: Boolean = false
+        isCircular: Boolean = false,
+        baseThicknessM: Double = 0.0
     ): List<BoqRow> {
         // Circular tank: lengthM is the diameter.
         val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
-        val baseArea = if (isCircular) Math.PI * lengthM * lengthM / 4.0 else lengthM * widthM
+        // The base is cast on blinding - the page bills the blinding as its own row - so its underside is not formed and
+        // there is no soffit to take off. What is formed is the edge, the perimeter at the base thickness. The row used
+        // to bill the whole footprint as "Formwork - base", which on a 4 x 3 m tank with a 250 mm base was 12.0 m2
+        // against the 3.5 m2 of edge that is actually built.
+        //
+        // An elevated tank's floor is a suspended slab with a soffit; this page offers no elevated type today, so that
+        // case is not branched here rather than being branched untested.
+        val baseEdgeForm = if (baseThicknessM > 0.0) {
+            if (isCircular) Math.PI * lengthM * baseThicknessM else 2 * (lengthM + widthM) * baseThicknessM
+        } else 0.0
         val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
             item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE})", "kg", steelWeightKg),
             item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
-            item(4, "Formwork - $mark (base)", "m2", baseArea)
+            if (baseThicknessM > 0.0) {
+                item(4, "Formwork - $mark (base edges)", "m2", baseEdgeForm)
+            } else {
+                item(4, "Formwork - $mark (base edges): NOT AVAILABLE (the base thickness is not recorded, so no edge " +
+                    "area can be taken off)", "n/a", 0.0)
+            }
         )
         if (blindingThicknessM > 0.0) {
             rows.add(item(rows.size + 1, "Blinding concrete - $mark", "m3", pitArea * blindingThicknessM))
