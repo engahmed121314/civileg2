@@ -1293,6 +1293,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 onSelected = { form.colBracing = it }
             )
         }
+        // ACI and SBC have no bracing chip here because their engines take no such input: the second-order moment
+        // they form is the nonsway one. Said rather than left to the absence of a control, because a reader who designs
+        // a sway column on this page would otherwise read these numbers as a sway design's.
+        if (form.colCode != DesignCode.ECP) {
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                stringResource(R.string.advanced_column_designed_as_nonsway),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
         // The two parameters both engines accept and this page never offered. Shown only for the codes that take them,
         // beside the ECP bracing choice that is shown the same way. Blank leaves the engine's own default, which the
         // label names so the reader is not left guessing what a blank field means.
