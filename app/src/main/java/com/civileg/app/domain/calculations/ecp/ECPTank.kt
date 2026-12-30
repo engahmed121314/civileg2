@@ -38,12 +38,12 @@ class ECPTank : TankDesign {
          * thickness; its top face takes item 1. One rule for both base shapes.
          */
         internal const val BASE_BOTTOM_RHO_MIN = 0.0015
-        private const val MIN_WALL_THICKNESS = 250.0 // the tank design notes: tw not less than 250 mm (rectangular)
+        private const val MIN_WALL_THICKNESS = 250.0 // app value, no printed basis in the references held
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
         // Rectangular tanks: ECP 203-2025 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
         // (the tank design notes use 1.5; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
-        private const val MAX_CANTILEVER_WALL_H = 3.0 // m, the tank design notes
+        private const val MAX_CANTILEVER_WALL_H = 3.0 // m, app value, no printed basis in the references held
         // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
         // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
         private val CRACK_STRESS_HG = arrayOf(
@@ -129,12 +129,14 @@ class ECPTank : TankDesign {
         // thickness was measured against instead of naming a rule the page does not show.
         val wallMinMm = if (isCircular) max(H / 12.0 * 1000, 200.0) else max(H / 10.0 * 1000, MIN_WALL_THICKNESS)
         if (isCircular) {
-            // circular: unchanged app rule (the design reference cover rectangular tanks only)
+            // circular: app rule, no printed basis. The circular-tank chapter in the references held prints coefficient
+            // tables for the ring tension, the wall moment and the base slab, and no thickness rule of any kind.
             wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
             baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         } else {
-            // the tank design notes, printed: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
-            // printed: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
+            // app values, no printed basis in the references held: cantilever wall tw = H/10, not less than 250 mm
+            // (h <= 3.0 m); floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span). The circular-tank chapter
+            // sizes the wall at the base from the fixing moment through a coefficient table indexed on H²/Dt, not by a ratio of H.
             wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
             baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         }
