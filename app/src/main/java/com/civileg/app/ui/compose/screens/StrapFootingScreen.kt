@@ -251,11 +251,14 @@ fun StrapFootingScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                listOf("All", "Plan", "Section", "Detail").forEachIndexed { idx, label ->
+                                listOf(
+                                    R.string.strap_view_all, R.string.strap_view_plan,
+                                    R.string.strap_view_section, R.string.strap_view_detail
+                                ).forEachIndexed { idx, labelRes ->
                                     FilterChip(
                                         selected = selectedViewMode == idx,
                                         onClick = { selectedViewMode = idx },
-                                        label = { AppText(label, style = MaterialTheme.typography.labelSmall) }
+                                        label = { AppText(stringResource(labelRes), style = MaterialTheme.typography.labelSmall) }
                                     )
                                 }
                             }

@@ -1282,11 +1282,14 @@ fun SeismicScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                listOf("All", "Elevation", "Spectrum", "Forces").forEachIndexed { idx, label ->
+                                listOf(
+                                    R.string.seismic_view_all, R.string.seismic_view_elevation,
+                                    R.string.seismic_view_spectrum, R.string.seismic_view_forces
+                                ).forEachIndexed { idx, labelRes ->
                                     FilterChip(
                                         selected = selectedViewMode == idx,
                                         onClick = { selectedViewMode = idx },
-                                        label = { AppText(label, style = MaterialTheme.typography.labelSmall) }
+                                        label = { AppText(stringResource(labelRes), style = MaterialTheme.typography.labelSmall) }
                                     )
                                 }
                             }

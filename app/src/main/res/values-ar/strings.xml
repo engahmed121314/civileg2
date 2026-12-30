@@ -4665,4 +4665,12 @@
     <string name="steel_purlins_not_designed">المدادات: غير مصممة (لم يُدخل قطاع)</string>
     <string name="steel_bom_unavailable">جدول الكميات غير متاح: شغّل تحليل المستودع أولاً.</string>
     <string name="qc_checks_ratio">الفحوص: %1$d / %2$d</string>
+    <string name="strap_view_all">الكل</string>
+    <string name="strap_view_plan">المسقط الأفقي</string>
+    <string name="strap_view_section">القطاع</string>
+    <string name="strap_view_detail">التفصيل</string>
+    <string name="seismic_view_all">الكل</string>
+    <string name="seismic_view_elevation">المسقط الرأسي</string>
+    <string name="seismic_view_spectrum">الطيف</string>
+    <string name="seismic_view_forces">القوى</string>
 </resources>
