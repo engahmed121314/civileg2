@@ -852,6 +852,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     // so the refusal a tensile member already gets is the state the page starts in: nothing is assumed for the user.
     var connectionChoice by rememberSaveable { mutableIntStateOf(STEEL_CONNECTION_NOT_KNOWN) }
     var expandedConnection by remember { mutableStateOf(false) }
+    // The bolt layout the Bolted choice uses, read from the one place it is entered - the Connections tab.
+    val boltDiameterMm by viewModel.boltDiameterMm.observeAsState("20")
+    val boltCountValue by viewModel.boltCount.observeAsState("4")
+    val boltPatternValue by viewModel.boltPattern.observeAsState(BoltPattern.DOUBLE_ROW)
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
 
     val searchResults by viewModel.searchResults.observeAsState(emptyList())
@@ -1183,6 +1187,20 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    // The bolted design rests on numbers entered on another tab, so the page says which ones it used
+                    // rather than leaving the reader to guess what the net area was formed from.
+                    if (connectionChoice == STEEL_CONNECTION_BOLTED) {
+                        AppText(
+                            stringResource(
+                                R.string.steel_conn_bolted_note,
+                                boltDiameterMm,
+                                boltCountValue,
+                                boltPatternValue.displayName
+                            ),
+                            fontSize = AppFontSize.Tiny,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -1220,7 +1238,11 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                         grade = effectiveGrade
                                     ),
                                     code = selectedCode,
-                                    connection = steelSectionConnection(connectionChoice)
+                                    connection = if (connectionChoice == STEEL_CONNECTION_BOLTED) {
+                                        viewModel.boltedConnection()
+                                    } else {
+                                        steelSectionConnection(connectionChoice)
+                                    }
                                 )
                             }
                         },
@@ -1754,16 +1776,16 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
     var connectionType by remember { mutableIntStateOf(0) }
     val connTypes = listOf(stringResource(R.string.steel_conn_bolted_shear), stringResource(R.string.steel_conn_bolted_moment), stringResource(R.string.steel_conn_welded), stringResource(R.string.steel_conn_combined), stringResource(R.string.steel_conn_slip_critical))
 
-    var boltDiameter by remember { mutableStateOf("20") }
-    var numBolts by remember { mutableStateOf("4") }
+    val boltDiameter by viewModel.boltDiameterMm.observeAsState("20")
+    val numBolts by viewModel.boltCount.observeAsState("4")
     var boltSpacing by remember { mutableStateOf("75") }
     var edgeDistance by remember { mutableStateOf("40") }
     var appliedShear by remember { mutableStateOf("100") }
     var appliedTension by remember { mutableStateOf("0") }
     var expandedBoltGrade by remember { mutableStateOf(false) }
-    var selectedBoltGrade by remember { mutableStateOf(BoltGrade.GRADE_8_8) }
+    val selectedBoltGrade by viewModel.boltGrade.observeAsState(BoltGrade.GRADE_8_8)
     var expandedPattern by remember { mutableStateOf(false) }
-    var selectedPattern by remember { mutableStateOf(BoltPattern.DOUBLE_ROW) }
+    val selectedPattern by viewModel.boltPattern.observeAsState(BoltPattern.DOUBLE_ROW)
 
     var weldSize by remember { mutableStateOf("6") }
     var weldLength by remember { mutableStateOf("200") }
@@ -1833,8 +1855,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_bolt_data), fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SteelInputField(boltDiameter, stringResource(R.string.steel_bolt_dia_hint), { boltDiameter = it }, Modifier.weight(1f))
-                            SteelInputField(numBolts, stringResource(R.string.steel_bolt_count_hint), { numBolts = it }, Modifier.weight(1f))
+                            SteelInputField(boltDiameter, stringResource(R.string.steel_bolt_dia_hint), { viewModel.setBoltDiameterMm(it) }, Modifier.weight(1f))
+                            SteelInputField(numBolts, stringResource(R.string.steel_bolt_count_hint), { viewModel.setBoltCount(it) }, Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SteelInputField(boltSpacing, stringResource(R.string.steel_bolt_spacing_hint), { boltSpacing = it }, Modifier.weight(1f))
@@ -1914,7 +1936,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                 for (grade in BoltGrade.entries) {
                                     DropdownMenuItem(
                                         text = { AppText(grade.displayName) },
-                                        onClick = { selectedBoltGrade = grade; expandedBoltGrade = false }
+                                        onClick = { viewModel.setBoltGrade(grade); expandedBoltGrade = false }
                                     )
                                 }
                             }
@@ -1941,7 +1963,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                 for (pattern in BoltPattern.entries) {
                                     DropdownMenuItem(
                                         text = { AppText(pattern.displayName) },
-                                        onClick = { selectedPattern = pattern; expandedPattern = false }
+                                        onClick = { viewModel.setBoltPattern(pattern); expandedPattern = false }
                                     )
                                 }
                             }
@@ -3975,18 +3997,20 @@ private fun DrawScope.drawText(
 /**
  * The connection choices the steel section page offers, in the order it shows them.
  *
- * NOT KNOWN is first and it is the page's opening state. Bolted and hybrid connections are deliberately absent: the
- * bolt diameter, the number of bolts and the pattern decide the net area and the shear-lag factor, this page collects
- * none of them, and a choice that supplied them from anywhere but the user would be designing the member on a
- * connection nobody stated. Those two families stay refused until the page has their numbers.
+ * NOT KNOWN is first and it is the page's opening state. Bolted is offered because the three numbers its design reads -
+ * the bolt diameter, the number of bolts and the pattern - are entered on the Connections tab and now live in the
+ * ViewModel, so this page reads the one layout rather than collecting a second copy of it. Hybrid stays absent: it is a
+ * weld and a bolt layout together, and nothing in this app records both halves for one member yet.
  */
 const val STEEL_CONNECTION_NOT_KNOWN = 0
 const val STEEL_CONNECTION_WELDED = 1
 const val STEEL_CONNECTION_PRESSED = 2
+const val STEEL_CONNECTION_BOLTED = 3
 
 val STEEL_CONNECTION_CHOICES: List<Pair<Int, Int>> = listOf(
     STEEL_CONNECTION_NOT_KNOWN to R.string.steel_conn_not_known,
     STEEL_CONNECTION_WELDED to R.string.steel_conn_welded,
+    STEEL_CONNECTION_BOLTED to R.string.steel_conn_bolted,
     STEEL_CONNECTION_PRESSED to R.string.steel_conn_pressed
 )
 

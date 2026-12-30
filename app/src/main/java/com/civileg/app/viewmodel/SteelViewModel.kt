@@ -102,6 +102,38 @@ class SteelViewModel @Inject constructor(
     val isLoading: LiveData<Boolean> = _isLoading
 
     private val _isExporting = MutableLiveData(false)
+
+    // ── The bolt layout, hoisted out of the Connections tab ──
+    // The tension design forms the net area, the shear-lag factor and the J4.3 plane from three of these numbers, and
+    // two places to enter a connection is how the two drift apart and how a member gets designed on numbers nobody
+    // typed on that page. So there is one layout, it lives here, and both the Connections tab and the design page read
+    // it. The starting values are the ones the Connections tab has always shown - moved, not invented: the user sees
+    // them and edits them there, and the design page echoes what it used.
+    private val _boltDiameterMm = MutableLiveData("20")
+    val boltDiameterMm: LiveData<String> = _boltDiameterMm
+    private val _boltCount = MutableLiveData("4")
+    val boltCount: LiveData<String> = _boltCount
+    private val _boltPattern = MutableLiveData(BoltPattern.DOUBLE_ROW)
+    val boltPattern: LiveData<BoltPattern> = _boltPattern
+    private val _boltGrade = MutableLiveData(BoltGrade.GRADE_8_8)
+    val boltGrade: LiveData<BoltGrade> = _boltGrade
+
+    fun setBoltDiameterMm(value: String) { _boltDiameterMm.value = value }
+    fun setBoltCount(value: String) { _boltCount.value = value }
+    fun setBoltPattern(value: BoltPattern) { _boltPattern.value = value }
+    fun setBoltGrade(value: BoltGrade) { _boltGrade.value = value }
+
+    /**
+     * The bolted connection the design page hands the tension design, from the same numbers the Connections tab shows.
+     * Null when those numbers do not describe a connection, and the member is then refused rather than designed on a
+     * number nobody typed.
+     */
+    fun boltedConnection(): SteelMemberConnection? = steelBoltedConnection(
+        diameterMm = _boltDiameterMm.value ?: "",
+        count = _boltCount.value ?: "",
+        pattern = _boltPattern.value,
+        grade = _boltGrade.value ?: BoltGrade.GRADE_8_8
+    )
     val isExporting: LiveData<Boolean> = _isExporting
 
     /** Bitmap captured from Compose drawing for PDF export. Set by Screen before calling exportToPdf. */
@@ -825,3 +857,32 @@ fun steelMomentLine(momentKnM: Double, capacityKnM: Double): String =
 /** The shear line, on the sheet's digits. */
 fun steelShearLine(shearKn: Double, capacityKn: Double): String =
     "Vu = ${sheetNumber(shearKn)} kN / ${sheetNumber(capacityKn)} kN"
+
+/**
+ * The bolted connection for the numbers the Connections tab holds, or null when they do not describe one.
+ *
+ * The tension design reads exactly three of them - the diameter, the count and the pattern - and forms the net area,
+ * the shear-lag factor and the J4.3 plane from them, so a blank, a zero or a non-number is not a connection: null is
+ * returned and the member is refused rather than designed on a number nobody typed. The grade is carried because the
+ * connection object has one; the tension path does not read it. The bolt connection type is BEARING for the same
+ * reason - it reaches no number in D2/D3/J4.3 - and nothing prints it.
+ */
+fun steelBoltedConnection(
+    diameterMm: String,
+    count: String,
+    pattern: BoltPattern?,
+    grade: BoltGrade
+): SteelMemberConnection? {
+    val d = diameterMm.trim().replace(',', '.').toDoubleOrNull() ?: return null
+    val n = count.trim().toIntOrNull() ?: return null
+    if (d <= 0.0 || n <= 0 || pattern == null) return null
+    return SteelMemberConnection(
+        ConnectionType.Bolted(
+            boltDiameter = d,
+            boltGrade = grade,
+            numberOfBolts = n,
+            boltPattern = pattern,
+            connectionType = BoltConnectionType.BEARING
+        )
+    )
+}
