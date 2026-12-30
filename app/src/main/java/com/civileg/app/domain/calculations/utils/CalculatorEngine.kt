@@ -396,6 +396,15 @@ class CalculatorEngine @Inject constructor(
          * existed.
          */
         val refusalReason: String? = null,
+        /**
+         * The section's own perimeter, mm, when the design was formed on a section that is not the rectangle [width] x
+         * [depth] describes - a T or an L. 0.0 for a rectangle and a circle, where those two numbers already describe
+         * the section.
+         *
+         * The takeoff reads this: formwork is the surface the concrete is poured against, which is the boundary times
+         * the height. A T priced on its bounding rectangle's four faces is a quantity the user carries into a price.
+         */
+        val sectionPerimeterMm: Double = 0.0,
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
         val mx: Double = 0.0, val my: Double = 0.0,
         val reinforcement: ReinforcementBar = ReinforcementBar(), val stirrups: StirrupReinforcement = StirrupReinforcement(),
@@ -2897,6 +2906,10 @@ class CalculatorEngine @Inject constructor(
                 hasCap -> "RECTANGULAR_WITH_CAP"
                 else -> "RECTANGULAR"
             },
+            // The perimeter the formwork is priced on. Zero for a rectangle and a circle, where width x depth already
+            // describes the section and the takeoff's own formula is the truth; the section's own length for a T or an
+            // L, whose formwork is its boundary and not four faces of a bounding rectangle.
+            sectionPerimeterMm = section?.perimeterMm ?: 0.0,
             reinforcementArea = res.astProvided,
             minReinforcementArea = minReinforcement,
             maxReinforcementArea = maxReinforcement,

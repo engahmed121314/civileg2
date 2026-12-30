@@ -42,7 +42,9 @@ object BoqEstimator {
             val circular = result.columnType.contains("CIRCULAR", ignoreCase = true)
             return listOf(
                 item(1, "Formwork - $mark (geometry only: the design was refused, so no concrete and no steel are " +
-                    "taken off; $reason)", "m2", columnFormworkM2(result.width, result.depth, memberLengthM, circular))
+                    "taken off; $reason)", "m2",
+                    if (result.sectionPerimeterMm > 0.0) result.sectionPerimeterMm * memberLengthM / 1000.0
+                    else columnFormworkM2(result.width, result.depth, memberLengthM, circular))
             )
         }
         // The member's own length. An inclined column is longer than the storey it spans by 1/cos(theta), and the
@@ -51,11 +53,21 @@ object BoqEstimator {
         val memberLengthM = if (result.axisLengthMm > 0.0) result.axisLengthMm / 1000.0 else heightM
         // A circular column has one curved face, not four. Its formwork is the circumference times the length.
         val circular = result.columnType.contains("CIRCULAR", ignoreCase = true)
+        // A T or an L is poured against its own boundary, which is neither four faces nor a circumference. The result
+        // carries that perimeter because it is the only place the section survives to; a bounding rectangle's four faces
+        // is a bigger surface than the member has, and it is a quantity a user prices.
+        val sectionPerimeter = result.sectionPerimeterMm
+        val facesLabel = when {
+            sectionPerimeter > 0.0 -> "the section's perimeter"
+            circular -> "the curved face"
+            else -> "four faces"
+        }
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
             item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.ColumnSteelBasis.NOTE})", "kg", result.steelWeight),
-            item(3, "Formwork - $mark (${if (circular) "the curved face" else "four faces"})", "m2",
-                columnFormworkM2(result.width, result.depth, memberLengthM, circular))
+            item(3, "Formwork - $mark ($facesLabel)", "m2",
+                if (sectionPerimeter > 0.0) sectionPerimeter * memberLengthM / 1000.0
+                else columnFormworkM2(result.width, result.depth, memberLengthM, circular))
         )
     }
 
