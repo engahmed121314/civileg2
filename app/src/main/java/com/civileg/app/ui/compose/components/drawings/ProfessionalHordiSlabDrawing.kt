@@ -64,6 +64,10 @@ fun ProfessionalHordiSlabDrawing(
     topRebarDia: Double = 0.0, // unsourced: 0 = not drawn
     topRebarCount: Int = 0,
     slabWidthM: Double = 4.0,
+    // The panel's rib count as the design states it - the same number the exported sheet draws, from
+    // JoistDetailCase.actualRibCount. Null means the design states none, and a panel with no stated count draws no
+    // rib pattern: the count this drawing used to compute from the drawn width was a panel nobody designed.
+    panelRibCount: Int? = null,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -129,7 +133,7 @@ fun ProfessionalHordiSlabDrawing(
                 drawZoneLabel(margin, headerH + 6f, "SLAB PLAN (RIBS & HOLLOW BLOCKS)", cfg)
                 drawHordiPlanView(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
-                    safeSpan, slabWidthM * 1000.0, safeRibWidth, safeRibSpacing,
+                    safeSpan, slabWidthM * 1000.0, safeRibWidth, safeRibSpacing, panelRibCount,
                     safeSolidPart, needCrossRib, crossRibWidthMm,
                     toppingMeshDia, toppingMeshSpacing,
                     ribBottomDia, ribBottomCount,
@@ -191,7 +195,7 @@ fun ProfessionalHordiSlabDrawing(
                 drawZoneLabel(margin, topY + 2f, "PLAN", cfg)
                 drawHordiPlanView(
                     margin, topY + 12f, halfW, topH - 16f,
-                    safeSpan, slabWidthM * 1000.0, safeRibWidth, safeRibSpacing,
+                    safeSpan, slabWidthM * 1000.0, safeRibWidth, safeRibSpacing, panelRibCount,
                     safeSolidPart, needCrossRib, crossRibWidthMm,
                     toppingMeshDia, toppingMeshSpacing,
                     ribBottomDia, ribBottomCount,
@@ -300,7 +304,7 @@ private fun DrawScope.drawHordiHeader(
 
 private fun DrawScope.drawHordiPlanView(
     left: Float, top: Float, width: Float, height: Float,
-    safeSpanMm: Double, safeWidthMm: Double, ribWidthMm: Double, ribSpacingMm: Double,
+    safeSpanMm: Double, safeWidthMm: Double, ribWidthMm: Double, ribSpacingMm: Double, panelRibCount: Int?,
     solidPartMm: Double, needCrossRib: Boolean, crossRibWidthMm: Double,
     toppingMeshDia: Double, toppingMeshSpacing: Double,
     ribBottomDia: Double, ribBottomCount: Int,
@@ -346,9 +350,16 @@ private fun DrawScope.drawHordiPlanView(
     val blockZoneRight = rightSolidX
     val blockZoneW = blockZoneRight - blockZoneLeft
 
-    val numRibs = ((safeWidthMm / ribSpacingMm).toInt() + 1).coerceAtLeast(3)
+    // The design's own count, not one derived from the drawn width, and no floor: a two-rib panel is two ribs. A
+    // panel whose count is not stated draws no rib pattern and says so, the same way the takeoff refuses to
+    // multiply a per-rib quantity by a count nobody entered.
+    val numRibs = com.civileg.app.domain.calculations.base.HordiPanelRibs.drawn(panelRibCount) ?: 0
     val ribWPx = (ribWidthMm * scale).toFloat().coerceIn(6f, 25f)
-    val ribStep = drawWidth / numRibs.toFloat()
+    val ribStep = if (numRibs > 0) drawWidth / numRibs.toFloat() else drawWidth
+    if (numRibs == 0) {
+        drawTextAnnotated("Panel rib count not stated: rib pattern not drawn",
+            pX + drawSpan / 2f, pY + drawWidth / 2f, textColor, cfg.annotationTextSmall, center = true)
+    }
 
     // Draw hollow blocks & ribs
     val blockLenMm = 400.0 // standard block length
