@@ -3335,6 +3335,26 @@ class PageArtifactTest {
         "wind_load" -> PageSpec(
             open = "home_wind_load", design = "wind_calc_button",
             resultTag = "wind_load_export_pdf",
+            // The page refuses to calculate without the three site facts it has no default for: the basic speed, the
+            // exposure and the windward-opening state (WindLoadViewModel.buildInput names all three in one message).
+            // Until this line the case set none of them, so the page printed its "Not calculated. Enter: ..." card and
+            // every step after it failed on a page that had correctly refused - the report control, the CP basis
+            // string and the input-change pair all sit inside result?.let. The labels are the page's own strings
+            // (wind_speed, wind_topo) and the two chips are its own labels (wind_terrain_urban, wind_openings_enclosed).
+            labels = listOf(
+                "Basic Speed" to "45",
+                "Topography Kzt (1.0 = flat ground)" to "1.0"
+            ),
+            taps = listOf("Urban", "Enclosed, GCpi \u00b10.18"),
+            // The speed is the input this page exists to respond to, so the pair drives it. No printed row is named
+            // yet: the row that must move is on the summary cards, and naming it from a dump beats guessing a label
+            // here - the declaration is a row of its own, and the constant says so rather than passing quietly.
+            changeLabel = "Basic Speed", changeFrom = "45", changeTo = "60",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The page draws its building and carries a DXF control of its own (WindLoadScreen.kt:332,
+            // tag wind_load_export_dxf), so its sheet is part of what it owes. The case used to fall back to the
+            // drawing pages' shared description and report "the page offers no export button" on a page that has one.
+            dxfText = "Export DXF",
             calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement",
             scheduleNoneWhy = "the wind load page designs no reinforcement and schedules no bars: it reports pressures and coefficients",
             // The basis card under the pressures names the figure the coefficients were read from. It is printed
