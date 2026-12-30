@@ -4597,4 +4597,9 @@
     <string name="steel_drawing_menu">القائمة</string>
     <string name="steel_bracing_elevation">مسقط التقوية المتقاطعة</string>
     <string name="steel_none">لا يوجد</string>
+    <string name="steel_not_designed">لم يُصمَّم</string>
+    <string name="steel_not_itemised">لم يُفصَّل</string>
+    <string name="steel_no_section_entered">لم يُدخل قطاع</string>
+    <string name="steel_partial">(جزئي)</string>
+    <string name="steel_entered_not_checked">(مُدخل ولم يُفحص)</string>
 </resources>
