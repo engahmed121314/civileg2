@@ -3005,7 +3005,23 @@ class CalculatorEngine @Inject constructor(
         // named here with the methods that decide it rather than printed as a verdict the engine did not compute.
         val aciSectionRefusal: ColumnSectionSentenceArabic.ReadAsRectanglePieces? =
             if (section != null && domainCode == DesignCode.ACI) {
-                ColumnSectionSentenceArabic.ReadAsRectanglePieces(section.shapeName, width, depth)
+                ColumnSectionSentenceArabic.ReadAsRectanglePieces(
+                    section.shapeName, width, depth,
+                    codeName = "ACI",
+                    steelMethod = "ACIColumn.calculateReinforcement",
+                    contourMethod = "ACIColumn.biaxialUtilization"
+                )
+            } else if (section != null && domainCode == DesignCode.SBC) {
+                // SBC follows ACI 318 on these clauses and its column verdict is formed by the same contour class in its
+                // SBC mode, so it reads an L or a T the same way: steel from the entered width x depth, bars on that
+                // rectangle's perimeter. Refused here for the same reason and in the same words, with SBC's own methods
+                // named, so the page never prints a rectangle's capacity as an L's.
+                ColumnSectionSentenceArabic.ReadAsRectanglePieces(
+                    section.shapeName, width, depth,
+                    codeName = "SBC",
+                    steelMethod = "SBCColumn.calculateReinforcement",
+                    contourMethod = "ACIColumn.biaxialUtilization"
+                )
             } else null
         val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? =
             if (section != null && !isCircular && aciSectionRefusal == null) {
