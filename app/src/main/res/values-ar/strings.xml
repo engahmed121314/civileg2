@@ -4661,4 +4661,7 @@
     <string name="steel_formula_weld_strength">Fw = 0.60 × FEXX (مقاومة شد القطب)</string>
     <string name="steel_formula_throat">سُمك الحلق = 0.707 × مقاس اللحام = %1$s mm</string>
     <string name="steel_formula_pocket_depth">عمق التجويف = 1.5 × قطر المسمار + 50 mm</string>
+    <string name="steel_weight_basis_sentence">تقريبي: مساحات نموذج الألواح فقط، حسب %1$s. أي بند خارج هذا الأساس - ومنه الوصلات والتدعيمات والأعضاء غير المصممة - غير داخل في هذا الرقم.</string>
+    <string name="steel_purlins_not_designed">المدادات: غير مصممة (لم يُدخل قطاع)</string>
+    <string name="steel_bom_unavailable">جدول الكميات غير متاح: شغّل تحليل المستودع أولاً.</string>
 </resources>

@@ -4672,4 +4672,7 @@
     <string name="steel_formula_weld_strength">Fw = 0.60 × FEXX (electrode tensile strength)</string>
     <string name="steel_formula_throat">Throat = 0.707 × weld size = %1$s mm</string>
     <string name="steel_formula_pocket_depth">Pocket depth = 1.5 × bolt diameter + 50 mm</string>
+    <string name="steel_weight_basis_sentence">Approximate: plate-model areas only, from %1$s. Anything outside that basis, including connections, bracing and undesigned members, is not in this figure.</string>
+    <string name="steel_purlins_not_designed">Purlins: not designed (no section entered)</string>
+    <string name="steel_bom_unavailable">Bill of materials unavailable: run the warehouse analysis first.</string>
 </resources>
