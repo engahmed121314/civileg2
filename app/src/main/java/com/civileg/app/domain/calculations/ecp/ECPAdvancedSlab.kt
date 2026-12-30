@@ -12,6 +12,16 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
 
+/**
+ * The rectangularity ratio at which ECP 203-2025 6-2-1-1-3 makes a slab one-way: a rectangular panel
+ * supported on its four edges is two-way when the ratio is 2 or less, and one-way when it exceeds 2.
+ *
+ * The code gives the ratio in two forms. Eq 6-1a weights it by the moments, r = m_b b / (m_a a); Eq 6-1b is the
+ * geometric b/a, "used with Tables 6-1 and 6-2". The app has no moment ratio before it designs, so it applies 6-1b
+ * and prints that on the sheet beside the result, rather than implying it formed r from moments it never had.
+ */
+private const val ECP_SOLID_TWO_WAY_RATIO_LIMIT = 2.0
+
 class ECPAdvancedSlab {
     
     private val baseSlab = ECPSlab()
@@ -80,6 +90,9 @@ class ECPAdvancedSlab {
         // member, and a strip whose declarations are still incomplete, reports no number and no verdict: the reason
         // goes in the notes, and nothing is added to the missing-input list, so an optional check never holds the
         // page back.
+        // The flexure path states which model it ran and why - the solid kind's 6-2-1-1-3 ratio note is one of those
+        // sentences - so its notes join the sheet's own list here rather than staying inside the flexure result.
+        codeNotes.addAll(flexureResult.codeNotes)
         val deflection = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability)
         val deflectionCheck = deflection.check
         codeNotes.addAll(deflection.notes)
@@ -603,8 +616,47 @@ class ECPAdvancedSlab {
     }
 
     private fun designSolidSlab(slab: SlabType.Solid, fcu: Double, fy: Double, totalLoad: Double, loadCombination: LoadCombination): SlabDesignResult {
-        return baseSlab.designOneWaySlab(fcu, fy, slab.thickness, slab.shortSpan * 1000, 
-            totalLoad * slab.shortSpan * slab.shortSpan / 8, totalLoad * slab.shortSpan / 2, loadCombination)
+        val lx = min(slab.shortSpan, slab.longSpan)
+        val ly = max(slab.shortSpan, slab.longSpan)
+        val ratio = ly / lx
+        val ratioText = "%.2f".format(ratio)
+        // ECP 203-2025 6-2-1-1-3 is scoped to a slab supported on its four edges: a panel with a free
+        // edge is one-way because of how it is supported, and the ratio is never consulted for it. Support first,
+        // ratio second - that order is the rule, not an implementation detail.
+        val edges = listOf(
+            slab.supportConditions.edgeA, slab.supportConditions.edgeB,
+            slab.supportConditions.edgeC, slab.supportConditions.edgeD
+        )
+        val supportedOnFourEdges = edges.none { it == EdgeCondition.FREE }
+        if (!supportedOnFourEdges) {
+            val oneWay = baseSlab.designOneWaySlab(fcu, fy, slab.thickness, lx * 1000,
+                totalLoad * lx * lx / 8, totalLoad * lx / 2, loadCombination)
+            return oneWay.copy(codeNotes = oneWay.codeNotes + (
+                "ECP 203-2025 6-2-1-1-3 applies to a slab supported on its four edges. This panel has a free edge, so it " +
+                    "is designed as a one-way strip on the short span ${"%.2f".format(lx)} m and the rectangularity ratio " +
+                    "is not consulted: how the panel is supported decides the model here, not the ratio."
+                ))
+        }
+        if (ratio <= ECP_SOLID_TWO_WAY_RATIO_LIMIT) {
+            val twoWay = baseSlab.designTwoWaySlab(
+                fcu, fy, slab.thickness, lx * 1000, ly * 1000, slab.supportConditions, totalLoad, loadCombination
+            ).shortDirection
+            return twoWay.copy(codeNotes = twoWay.codeNotes + (
+                "ECP 203-2025 6-2-1-1-3: the panel is supported on its four edges and its rectangularity ratio " +
+                    "r = b/a = $ratioText (Eq 6-1b) is not more than " +
+                    "${"%.0f".format(ECP_SOLID_TWO_WAY_RATIO_LIMIT)}, so it is designed as a two-way panel. Eq 6-1a " +
+                    "weights r by the moments (r = m_b b / (m_a a)) and the app has no moment ratio before it designs, " +
+                    "so the r applied here is the geometric form 6-1b gives for use with Tables 6-1 and 6-2."
+                ))
+        }
+        val oneWay = baseSlab.designOneWaySlab(fcu, fy, slab.thickness, lx * 1000,
+            totalLoad * lx * lx / 8, totalLoad * lx / 2, loadCombination)
+        return oneWay.copy(codeNotes = oneWay.codeNotes + (
+            "ECP 203-2025 6-2-1-1-3: the panel is supported on its four edges and its rectangularity ratio " +
+                "r = b/a = $ratioText (Eq 6-1b) exceeds ${"%.0f".format(ECP_SOLID_TWO_WAY_RATIO_LIMIT)}, so it is " +
+                "designed as a one-way strip on the short span ${"%.2f".format(lx)} m and the long direction carries " +
+                "the minimum steel."
+            ))
     }
 
     private fun designOneWaySlabType(slab: SlabType.OneWay, fcu: Double, fy: Double, totalLoad: Double, loadCombination: LoadCombination): SlabDesignResult {
