@@ -4747,7 +4747,9 @@ class CalculatorEngine @Inject constructor(
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
                     notAssessed = !combinedRes.punchingShearCheck.assessed,
                     reason = combinedRes.punchingShearCheck.notAssessedReason.orEmpty()),
-                DesignSafetyCheck(flexureSteelName(combinedRes.reinforcement), combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+                // The combined path designs each row per metre of strip, so both numbers here are a rate: astProvided is
+                // the bar area times the bars per metre (phi16 at 100 mm reads 2010.62), never a section total.
+                DesignSafetyCheck(flexureSteelName(combinedRes.reinforcement), combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²/m", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
             ) + listOfNotNull(
                 // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
                 // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
@@ -4928,7 +4930,9 @@ class CalculatorEngine @Inject constructor(
             // A clause floor that set the required area is named on the row, not left as one unexplained number: the
             // reader cannot tell 6-7-1 item 2 from a bending answer otherwise. The engine carries the minimum and its
             // basis; this only reads them. Where bending governs, the name is the plain one.
-            DesignSafetyCheck(flexureSteelName(res.reinforcement), res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
+            // Per metre, as the combined row above: the isolated footing designs a 1000 mm strip and the row carries a
+            // spacing and a bar count, not a total area.
+            DesignSafetyCheck(flexureSteelName(res.reinforcement), res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²/m", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
             // The ceiling itself, as its own row: the value is the spacing applied and the limit is the ceiling, so the
             // row states what the mesh was held under. It is a MAXIMUM row, not a capacity row: the two numbers are a
             // design value and its ceiling, not a demand and a capacity.
@@ -5261,6 +5265,9 @@ class CalculatorEngine @Inject constructor(
         val punching2 = DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN",
             isSafe = res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
             notAssessed = !res.footing2ThicknessSatisfied, reason = if (res.footing2ThicknessSatisfied) null else thicknessReason)
+        // mm2, not mm2/m: the strap engine reports a section area over the member, and the pad rows below are the same
+        // kind of total (areaRequired is the per-metre requirement times the pad width). The unit is right here and a
+        // change to mm2/m would put a rate under a total.
         val strapFlexureCheck = DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²",
             isSafe = !depthTooSmall("Strap beam") && res.strapAsRequired <= res.strapAsProvided,
             notAssessed = depthTooSmall("Strap beam"), reason = if (depthTooSmall("Strap beam")) depthReason else null)

@@ -371,6 +371,10 @@ class EngineeringDetailExpansionTest {
                     soil = soil, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
                 )
                 val flex = r.safetyChecks.first { it.name.startsWith("Flexure Steel") }
+                // The row's numbers are a per-metre rate - the assertion below derives perMetre from the spacing and
+                // compares it to the row's limit - so the unit must say so. "mm2" on this row reads as a section area,
+                // and 24 phi 16 would be 4825.
+                assertEquals("the flexure row states the rate's unit", "mm²/m", flex.unit)
                 val barArea = Math.PI / 4.0 * r.barDiameter * r.barDiameter
                 val perMetre = 1000.0 / r.reinforcementBottom.spacing * barArea
                 assertTrue("soil=$soil P=$p: row provided ${flex.value} < required ${flex.limit}", flex.value >= flex.limit - 1e-6)
