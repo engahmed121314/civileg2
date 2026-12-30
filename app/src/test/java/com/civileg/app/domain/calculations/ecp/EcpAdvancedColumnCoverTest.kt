@@ -119,7 +119,7 @@ class EcpAdvancedColumnCoverTest {
         assertTrue("and the table is stated as not read: $note", note!!.contains("Table 4-13 was not read"))
         assertTrue(
             "the fallback is a warning, not only a note: ${r.warnings}",
-            r.warnings.any { it.contains("Cover not read from ECP 203-2025") }
+            r.warnings.any { it.contains("Cover not read from ECP 203") }
         )
     }
 
@@ -128,7 +128,7 @@ class EcpAdvancedColumnCoverTest {
     fun aChosenCoverRaisesNoCoverWarning() {
         val r = design(EcpColumnInputs(EcpExposureClass.THIRD, fcu, EcpDurabilityRow.CARBONATION_MODERATE))
         assertTrue("no cover warning when the cover was read: ${r.warnings}",
-            r.warnings.none { it.contains("Cover not read from ECP 203-2025") })
+            r.warnings.none { it.contains("Cover not read from ECP 203") })
     }
 
     /** A design that cannot read a cover refuses and names the table, rather than sizing on a number it did not read. */
