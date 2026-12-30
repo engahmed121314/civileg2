@@ -38,3 +38,8 @@ tools/guards/test_gates_manifest_case.py
 # probe exits 0 for it. One mutant per guard keeps the cost inside a CI run. It exited 0 on 8b0ebc4 and named
 # survivors in seven guards, which is the information this gate exists to keep in front of someone.
 tools/harness/mutation-probe.py . --max-mutants 1
+
+# A guard whose entry point is broken passes its own case test when that test imports the module instead of running
+# it: 13 of the 28 case tests here test by import, and the mutation probe showed one guard running nothing and
+# exiting 0 with its test green. This case runs every guard program the manifest lists and refuses silence.
+tools/guards/test_entry_points_case.py
