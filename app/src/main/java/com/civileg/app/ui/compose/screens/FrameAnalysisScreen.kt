@@ -79,6 +79,7 @@ import com.civileg.app.viewmodel.FrameDesignNotice
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.utils.FrameAnalysisPdfExporter
 import com.civileg.app.R
+import com.civileg.app.ui.theme.FrameCanvasType
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -3082,7 +3083,10 @@ private fun ConcreteBeamResultCard(
                         if (momentReason != null) {
                             // The theme's error colour, not a literal: the contrast ratchet counts every hardcoded
                             // colour in the app, and a new one is a baseline move nobody asked for.
-                            AppText(momentReason, fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                            // The canvas scale's label size, not a literal: a hard-coded size is how a page ends up
+                            // with text that does not follow the app's own scale, and this file's other card rows are
+                            // already on their way there.
+                            AppText(momentReason, fontSize = FrameCanvasType.label, color = MaterialTheme.colorScheme.error)
                         } else {
                             Row {
                                 AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
