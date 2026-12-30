@@ -41,7 +41,8 @@ class CircularTankPlanAreaTest {
         assertEquals(275.0, res.wallThickness, 1e-9)
         assertEquals(600.0, res.baseThickness, 1e-9)
         assertEquals(34.070572328181306, res.concreteVolume, 1e-9)
-        assertEquals(4088.468679381757, res.steelWeight, 1e-6)
+        // The engine weighs no steel: the bar schedule does, through designTank, and a circular tank issues none.
+        assertEquals(0.0, res.steelWeight, 0.0)
     }
 
     @Test
