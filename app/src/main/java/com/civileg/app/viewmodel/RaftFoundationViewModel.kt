@@ -141,7 +141,7 @@ class RaftFoundationViewModel @Inject constructor(
      */
     private fun statusLine(res: RaftFoundationEngine.Result): String = when {
         !res.contactOk -> "NOT VALID: CONTACT LOST - RESULTANT OUTSIDE MIDDLE THIRD"
-        res.stripRefusal != null -> "NOT VALID: STRIP DESIGN WITHHELD - SEE THE REPORT"
+        res.stripRefusal != null -> "NOT VALID: STRIP DESIGN WITHHELD - THE CODE DOES NOT PERMIT THIS ANALYSIS"
         res.rigidity.status == RaftFoundationEngine.RigidStatus.NOT_RIGID ->
             "NOT VALID: RIGID METHOD DOES NOT APPLY - 6-7-3-3 NEEDS ELASTIC ANALYSIS"
         !res.checksOk -> "NOT SAFE: A CHECK FAILS - SEE THE REPORT"

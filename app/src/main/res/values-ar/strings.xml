@@ -4033,6 +4033,7 @@
     <string name="raft_col_depth">عمق العمود (y)</string>
     <string name="raft_err_fields">تأكد من إدخال أرقام أكبر من الصفر في حقول اللبشة والتربة والمواد</string>
     <string name="raft_err_columns">أكمل بيانات كل عمود (الإحداثيات، الأبعاد، Pu و Ps)</string>
+    <string name="raft_withheld" formatted="false">تصميم الشرائح محجوب: الكود لا يجيز هذا التحليل لهذه اللوحة</string>
     <string name="raft_safe">التصميم آمن</string>
     <string name="raft_unsafe">التصميم غير آمن، راجع الفحوصات</string>
     <string name="raft_service_pressure">ضغط التربة (الأركان، خدمة)</string>

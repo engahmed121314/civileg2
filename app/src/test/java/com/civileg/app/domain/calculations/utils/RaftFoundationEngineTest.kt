@@ -39,17 +39,24 @@ class RaftFoundationEngineTest {
         soilAllowableKpa = 150.0, fcu = 25.0, fy = 360.0, code = code, coverMm = 50.0
     )
 
-    @Test fun ecpStripMomentsAreAtTheColumnCentreAndTopAtMidSpan() {
-        // 6-7-3-2 selects the method before there is a strip design to read: Esoil 5 MPa gives Kr 1.467 / 0.733,
-        // RIGID by condition (a) (the hand check is in ecpKrNeedsBothDirections).
+    @Test fun ecpIssuesNoStripDesignAndNamesTheClauseItWouldNeed() {
+        // ECP 203 6-7-3-1 does not permit a raft to be analysed as beams (6-3), as 6-2-6 slabs or as 6-2-5 flat
+        // slabs. 6-7-3-2 makes the contact pressure linear; it does not give the structure an analysis, and the
+        // flexible case needs 6-7-3-3. So the strip model that used to produce 200 kN.m at the column centre and
+        // -600 at mid-span has no clause behind it and issues nothing - even on a raft that 6-7-3-2 calls rigid.
         val r = RaftFoundationEngine.design(input(DesignCode.ECP).copy(esoilMpa = 5.0))
-        assertNull(r.stripRefusal)
-        val x = r.strips.first { it.axis == RaftFoundationEngine.Axis.X }
-        assertEquals(1.0, x.pressureScale, 1e-6)
-        assertEquals(200.0, x.mBottomKnM, 0.5)
-        assertEquals(600.0, x.mTopKnM, 0.5)
-        assertEquals(504.0, x.vMaxKn, 0.5)
-        assertTrue(x.bottom.astRequired > 0 && x.top.astRequired > 0)
+        assertEquals(RaftFoundationEngine.RigidStatus.RIGID, r.rigidity.status)
+        val refusal = requireNotNull(r.stripRefusal) { "an ECP raft has no permitted strip analysis" }
+        assertTrue("the clause that forbids the model is named: $refusal", refusal.contains("6-7-3-1"))
+        assertTrue("and the one it would need: $refusal", refusal.contains("6-7-3-3"))
+        assertTrue("no moments, steel, schedule or quantities: $refusal", refusal.contains("are not issued"))
+        assertTrue("no strip results at all", r.strips.isEmpty())
+        assertEquals(0.0, r.steelWeightKg, 1e-9)
+        assertFalse("a withheld design is not safe", r.isSafe)
+        // What survives: geometry, contact pressure and punching.
+        assertEquals(600.0, r.thicknessMm, 1e-9)
+        assertEquals(1600.0 / 18.0, r.serviceCornerPressuresKpa.first(), 1e-6)
+        assertTrue(r.punching.isNotEmpty())
     }
 
     @Test fun aciAndSbcUseTheMomentAtTheColumnFace() {
@@ -133,7 +140,10 @@ class RaftFoundationEngineTest {
         assertEquals(1.467, a.rigidity.krX!!, 0.005)
         assertEquals(0.733, a.rigidity.krY!!, 0.005)
         assertEquals(RaftFoundationEngine.RigidStatus.RIGID, a.rigidity.status)
-        assertEquals(a.checksOk, a.isSafe)
+        // The checks that can still run pass, but an ECP raft has no permitted analysis, so there is no design to
+        // call safe: isSafe is false whatever the rigidity status says.
+        assertTrue(a.checksOk)
+        assertFalse(a.isSafe)
         // Kr fails (0.733 / 0.367) and K is blank: the check stays open with an input prompt, never SAFE
         val b = ecp(10.0)
         assertEquals(false, b.rigidity.krOk)

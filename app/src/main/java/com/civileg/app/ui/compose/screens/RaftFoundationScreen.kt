@@ -240,13 +240,19 @@ fun RaftFoundationScreen(
                             )
                             AppText(
                                 when {
+                                    // Withheld is its own state, above safe and above unsafe: nothing was checked, so a
+                                    // verdict word that read as a pass would be as wrong as one that read as a failure.
+                                    res.stripRefusal != null -> stringResource(R.string.raft_withheld)
                                     res.isSafe -> stringResource(R.string.raft_safe)
                                     !res.checksOk -> stringResource(R.string.raft_unsafe)
                                     res.rigidity.status == RaftFoundationEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.raft_rigidity_not_rigid)
                                     else -> rigidityPrompt
                                 },
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                // The colour is decided here, not in the result: withheld is neutral, because it is
+                                // neither a pass nor a failure - and checksOk is shared with the strip footing engine.
                                 color = if (res.isSafe) MaterialTheme.colorScheme.primary
+                                    else if (res.stripRefusal != null) MaterialTheme.colorScheme.onSurface
                                     else if (res.checksOk && res.rigidity.status != RaftFoundationEngine.RigidStatus.NOT_RIGID) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.error
                             )
@@ -256,7 +262,12 @@ fun RaftFoundationScreen(
                             RaftRow(stringResource(R.string.raft_contact), okText(failLabel, res.contactOk))
                             RaftRow(stringResource(R.string.raft_min_thickness), "${res.thicknessMm.toInt()} / ${res.minThicknessMm.toInt()} mm " + okText(failLabel, res.thicknessOk))
                             RaftRow(stringResource(R.string.raft_concrete_volume), "%.2f m3".format(res.concreteVolumeM3))
-                            RaftRow(stringResource(R.string.raft_steel_weight), "%.0f kg".format(res.steelWeightKg))
+                            // Withheld, not zero: with no strip design there is no steel to weigh, and "0 kg" would read
+                            // as a design that needs none.
+                            RaftRow(
+                                stringResource(R.string.raft_steel_weight),
+                                if (res.strips.isEmpty()) "withheld - see the note" else "%.0f kg".format(res.steelWeightKg)
+                            )
                         }
                     }
                 }
