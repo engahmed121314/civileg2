@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -208,6 +209,9 @@ private fun FrameMemberCard(
 ) {
     val utilisation = governingUtilisation(card)
     val safe = card.steel?.isSafe ?: card.concrete?.isSafe ?: false
+    // The third state, beside safe and failed: a member this app refuses to design carries a sentence and no verdict,
+    // so it gets neither the green tick nor the warning mark.
+    val notDesigned = card.concrete?.notDesignedReason != null
     Surface(
         modifier = modifier
             .height(150.dp)
@@ -228,6 +232,13 @@ private fun FrameMemberCard(
                         Icons.Default.CheckCircle,
                         contentDescription = null,
                         tint = SafeGreen,
+                        modifier = Modifier.size(13.dp)
+                    )
+                } else if (notDesigned) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = null,
+                        tint = CardMuted,
                         modifier = Modifier.size(13.dp)
                     )
                 } else {
@@ -541,6 +552,15 @@ fun FrameMemberExpandedCard(
                             )
                         }
                     }
+                } else if (concrete?.notDesignedReason != null) {
+                    // No rows and no ratios: this member was not designed, and printing a steel area or a ratio of
+                    // zero would read as a design that failed rather than one that was never made.
+                    AppText(
+                        text = concrete.notDesignedReason,
+                        color = CardMuted,
+                        fontSize = FrameCanvasType.caption,
+                        maxLines = 4
+                    )
                 } else if (concrete != null) {
                     val column = concrete.column
                     Row {

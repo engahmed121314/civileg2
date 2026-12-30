@@ -1024,6 +1024,100 @@ class PageArtifactTest {
             }
         }
 
+        // The row this case was extended for. A member typed Brace is the one member type this page refuses to design,
+        // and a refusal read about in a unit test is not the same claim as a card seen saying it.
+        //
+        // How the type is chosen is the page's, not a guess, and it took a run to learn: this page has no members tab.
+        // The drawing/nodes/members/loads/results tabs belong to FrameAnalysisScreen, which has no call site in the
+        // app, so there is nowhere here to re-type a member that already exists. The one control that carries a member
+        // type is the tools popup, which is where a user places a member - and its chips are literal labels, "مائل" /
+        // "Brace", not the resource the members list would use. Run 52584477263 is the run that said so, in
+        // failures.txt, after the first version of this step looked for a tab that does not exist.
+        k.step("a member placed as a brace") {
+            val toolsGlyph = hasContentDescription("الأدوات") or hasContentDescription("Tools")
+            val before = canvasMemberCount()
+            if (!k.exists(toolsGlyph)) {
+                k.dump("16-tools-missing")
+                k.failures += "BRACE: the page draws no tools control, so a member type could not be chosen"
+            } else {
+                k.tapHere(toolsGlyph)
+                val memberTool = hasText("عضو") or hasText("Member")
+                if (!k.exists(memberTool)) {
+                    k.dump("16-tools-no-member-tool")
+                    k.failures += "BRACE: the tools popup offered no member tool, so no member could be placed"
+                } else {
+                    k.tapHere(memberTool)
+                    val braceChip = hasText("مائل") or hasText("Brace")
+                    if (!k.exists(braceChip)) {
+                        k.dump("16-tools-no-brace-chip")
+                        k.failures += "BRACE: the tools popup offered no brace type chip, so a member cannot be placed " +
+                            "as a brace on this page at all"
+                    } else {
+                        k.tapHere(braceChip)
+                        k.shot("16-tools-brace-picked")
+                        // The popup closes by its own X. Guarded rather than assumed: a popup that dismisses itself on
+                        // the type press is not a failure, and pressing a control that is gone would abort the case.
+                        val close = hasContentDescription("إغلاق") or hasContentDescription("Close")
+                        if (k.exists(close)) k.tapHere(close)
+                        // A tap on empty canvas CREATES a joint (FrameWorkspaceScreen:324, `tap.nodeId ?:
+                        // addNode(snap(...))`), so two taps below the portal made two free joints and one member
+                        // between them: a disconnected mechanism, and the solve that followed never returned. Run
+                        // 52588317063 is what that looked like - SOLVE failed at 180 s and the card had no design to
+                        // show - and the summary chip is what says it, joints going from four to six.
+                        //
+                        // A brace connects two joints that already exist, so the taps go on joints. The canvas tags
+                        // members and not joints, but three members are enough to find them: the portal's two columns
+                        // share a midpoint y, its beam sits above them, and the four joints follow from those
+                        // midpoints. Nothing is added but the member.
+                        val jointsBefore = jointCount()
+                        val mids = rule.onAllNodes(memberTags(), useUnmergedTree = true).fetchSemanticsNodes()
+                            .map { it.boundsInRoot.center }
+                        if (mids.size < 3) {
+                            k.write("16-brace-placed.txt",
+                                "The canvas holds " + mids.size + " member nodes, too few to derive the portal's " +
+                                    "joints.\nThe page's text at that moment:\n\n" +
+                                    k.screenTexts().joinToString("\n"))
+                            k.failures += "BRACE: fewer than three member nodes on the canvas, so no joint could be " +
+                                "located to brace"
+                        } else {
+                            // The beam is the highest midpoint; the two columns are the next two, left and right.
+                            val byY = mids.sortedBy { it.y }
+                            val beam = byY.first()
+                            val columns = byY.drop(1).sortedBy { it.x }.take(2)
+                            val cy = (columns[0].y + columns[1].y) / 2f
+                            // Bottom-right and top-left: a diagonal across the portal, which is what a brace is.
+                            val bottomRight = Offset(columns[1].x, 2f * cy - beam.y)
+                            val topLeft = Offset(columns[0].x, beam.y)
+                            rule.onRoot().performTouchInput { click(bottomRight) }
+                            rule.onRoot().performTouchInput { click(topLeft) }
+                            val placed = runCatching {
+                                rule.waitUntil(15_000) { canvasMemberCount() > before }
+                            }.isSuccess
+                            val jointsAfter = jointCount()
+                            k.shot("16-brace-placed")
+                            if (!placed) {
+                                k.write("16-brace-placed.txt",
+                                    "Two taps on the portal's joints with the member tool and the brace chip selected " +
+                                        "placed no member: members before=" + before + " after=" + canvasMemberCount() +
+                                        "\nThe page's text at that moment:\n\n" + k.screenTexts().joinToString("\n"))
+                                k.failures += "BRACE: the member tool placed no member, so no brace card can be " +
+                                    "photographed"
+                            } else if (jointsAfter != jointsBefore) {
+                                // The check that would have caught the mechanism before the solve spent 180 s on it.
+                                k.write("16-brace-joints.txt",
+                                    "joints before=" + jointsBefore + " after=" + jointsAfter + "\n" +
+                                        "members before=" + before + " after=" + canvasMemberCount() + "\n" +
+                                        "A brace connects two joints that already exist; a tap that added a joint " +
+                                        "built a mechanism instead, and the solve cannot return a result for it.\n")
+                                k.failures += "BRACE: the brace taps added a joint (joints " + jointsBefore + " -> " +
+                                    jointsAfter + "), so the member does not connect two existing joints"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         k.step("solve") {
             stamp(k, "04-before-solve")
             // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
@@ -1053,6 +1147,55 @@ class PageArtifactTest {
             }
             if (!k.exists(k.RD("frame_tab_results"))) {
                 k.failures += "SOLVE: the result-tables control is not on the page after Solve"
+            }
+        }
+
+        k.step("brace card carries the refusal") {
+            // The card is the claim. A member typed Brace must carry the refusal sentence and neither a tick nor a
+            // warning mark; the sentence is asserted here and the mark is what the two frames are for, because no
+            // assertion over the semantics tree can see a mark drawn inside an icon with no content description.
+            val sentence = hasText("A brace is not designed here", substring = true) or
+                hasText("لا يصمم هذا التطبيق العنصر المائل", substring = true)
+            // A canvas tap opens a member card only in Select mode, and the tools sheet is how a user gets there.
+            val toolsGlyph = hasContentDescription("الأدوات") or hasContentDescription("Tools")
+            if (k.exists(toolsGlyph)) k.tapHere(toolsGlyph)
+            val selectTile = hasText("تحديد") or hasText("Select")
+            if (k.exists(selectTile)) k.tapHere(selectTile)
+            var found = false
+            var openedCount = 0
+            val count = canvasMemberCount()
+            for (i in 0 until count) {
+                // Read the nodes again each pass: a card that is open covers the canvas, and the list is only valid
+                // for the frame it was read on.
+                val centre = rule.onAllNodes(memberTags(), useUnmergedTree = true).fetchSemanticsNodes()
+                    .getOrNull(i)?.boundsInRoot?.center ?: continue
+                rule.onRoot().performTouchInput { click(centre) }
+                val opened = runCatching {
+                    rule.waitUntil(20_000) { k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                }.isSuccess
+                if (opened) openedCount++
+                if (opened && k.existsUnmerged(sentence)) {
+                    k.shot("17-brace-card")
+                    // The sentence sits under the member's own numbers, so it can be below the card's fold: the second
+                    // frame scrolls the card to it rather than leaving the reader to trust the first one.
+                    runCatching { bringIntoView(sentence) }
+                    k.shot("17-brace-card-sentence")
+                    found = true
+                    k.tapHere(k.RD("close"))
+                    break
+                }
+                if (opened) {
+                    k.tapHere(k.RD("close"))
+                    runCatching { rule.waitUntil(10_000) { !k.existsUnmerged(hasTestTag("frame_member_card_expanded")) } }
+                }
+            }
+            if (!found) {
+                k.write("17-brace-card.txt",
+                    "No member card carried the brace refusal sentence after the solve.\n" +
+                        "members on canvas=" + count + " cards opened=" + openedCount +
+                        "\nThe page's text at that moment:\n\n" + k.screenTexts().joinToString("\n"))
+                k.failures += "BRACE CARD: no member card on the solved canvas carried the brace refusal sentence, so " +
+                    "the row's frame was not produced"
             }
         }
 
@@ -1924,6 +2067,14 @@ class PageArtifactTest {
             .fetchSemanticsNodes().firstOrNull()
             ?: return ""
         return line.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+    }
+
+    /** The joint count from the page's own summary chip, so a tap that created a joint can be caught at the step. */
+    private fun jointCount(): Int {
+        val s = modelSummary()
+        val ar = Regex("(\\d+)\\s*عقدة").find(s)?.groupValues?.getOrNull(1)
+        val en = Regex("(\\d+)\\s*joints?").find(s)?.groupValues?.getOrNull(1)
+        return (ar ?: en)?.toIntOrNull() ?: -1
     }
 
     /**
