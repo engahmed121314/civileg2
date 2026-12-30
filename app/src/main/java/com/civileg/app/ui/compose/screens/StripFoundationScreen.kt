@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -20,10 +21,12 @@ import com.civileg.app.domain.calculations.utils.StripFormParser
 import com.civileg.app.domain.calculations.utils.StripFootingEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
+import com.civileg.app.ui.components.EngineNoteLocale
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.LabeledValueRow
+import com.civileg.app.ui.theme.SheetFrameColors
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
@@ -267,13 +270,33 @@ fun StripFoundationScreen(
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        res.notes.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
+                        // Adopted here: the engine's notes are drawn through EngineNoteLocale, which answers with the
+                        // Arabic for the rule a note states and leaves a note it has no key for in English rather than
+                        // dropping it. This page is the first adopter; every other page that prints engine prose still
+                        // prints it as the engine wrote it.
+                        res.notes.forEach { AppText(EngineNoteLocale.loc(it), style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 item {
                     val sheet = remember(res) { viewModel.buildDxfDrawing() }
                     if (sheet != null) {
-                        Box(modifier = Modifier.fillMaxWidth().height(520.dp)) { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        // The page's drawing in the same dark card the strap page frames its sheet in: the sheet is drawn
+                        // on white, and the dark border makes it one object on the page instead of a white box in the list.
+                        //
+                        // No view selector, on purpose. The strap page's chips choose plan, section, detail or all of
+                        // them because its drawing composes four views; this page's drawing is one composite sheet
+                        // (StripFoundationViewModel.buildDxfDrawing). A chip row with one live segment, or with segments
+                        // that all draw the same sheet, is a control that promises views the page cannot draw, so the row
+                        // arrives when the drawing does.
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = SheetFrameColors.card)
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth().padding(8.dp).height(520.dp)) {
+                                DxfSheetView(sheet, Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
                 item {
