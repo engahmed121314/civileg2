@@ -245,9 +245,14 @@ object TankSheetBarNotes {
 }
 
 object TankSteelBasis {
-    /** The single home of the tank steel ratio, kg of steel per m3 of concrete. An app estimate, not a code value. */
-    const val KG_PER_M3 = 120.0
-    /** The sentence printed beside the figure. */
-    val NOTE: String = "indicative ratio of ${KG_PER_M3.toInt()} kg/m3 of concrete volume, not designed bars and not a " +
-        "take-off from a bar schedule"
+    /** The sentence printed beside a steel figure that is the schedule's own total. */
+    const val SCHEDULE_NOTE: String =
+        "sum of the bar schedule this page prints: every scheduled bar's count x cutting length x unit weight"
+
+    /** The sentence printed when the design issues no schedule at all. */
+    const val NO_SCHEDULE_NOTE: String =
+        "no steel figure: this design issues no bar schedule, so no weight is computed and none is estimated"
+
+    /** The sentence for a result, from whether its figure came from a schedule. */
+    fun note(fromSchedule: Boolean): String = if (fromSchedule) SCHEDULE_NOTE else NO_SCHEDULE_NOTE
 }

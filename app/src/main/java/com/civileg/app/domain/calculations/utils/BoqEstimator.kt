@@ -183,7 +183,8 @@ object BoqEstimator {
 
     fun tankRows(result: TankResult, mark: String = "Tank"): List<BoqRow> =
         tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
-            isCircular = result.type.name.contains("CIRCULAR"))
+            isCircular = result.type.name.contains("CIRCULAR"),
+            steelBasis = com.civileg.app.domain.calculations.base.TankSteelBasis.note(result.steelFromSchedule))
 
     /**
      * The wall's steel figure: the bar schedule total for the whole wall when one was built, otherwise the per-metre
@@ -328,7 +329,10 @@ object BoqEstimator {
         excavationDepthM: Double = 0.0,
         blindingThicknessM: Double = 0.0,
         waterproofingAreaM2: Double = 0.0,
-        isCircular: Boolean = false
+        isCircular: Boolean = false,
+        // The sentence beside the steel figure, from the result that produced it: the schedule's total, or the statement
+        // that no schedule was issued and no weight is computed.
+        steelBasis: String = com.civileg.app.domain.calculations.base.TankSteelBasis.NO_SCHEDULE_NOTE
     ): List<BoqRow> {
         // Circular tank: lengthM is the diameter.
         val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
@@ -336,7 +340,7 @@ object BoqEstimator {
         val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
-            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE})", "kg", steelWeightKg),
+            item(2, "Reinforcement steel - $mark ($steelBasis)", "kg", steelWeightKg),
             item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
             item(4, "Formwork - $mark (base)", "m2", baseArea)
         )
