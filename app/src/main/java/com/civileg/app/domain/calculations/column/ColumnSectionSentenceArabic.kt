@@ -76,7 +76,8 @@ object ColumnSectionSentenceArabic {
     }
 
     /**
-     * The sentence an L or a T gets on the ACI path, where the engine has no section of its own.
+     * The sentence an L or a T gets on a code path that has no section of its own: ACI and SBC both size the steel
+     * from the entered width and depth and lay the bars on that rectangle's perimeter.
      *
      * ACI's column path sizes the steel from the entered width x depth and lays the bars on the perimeter of that
      * rectangle, so an L or a T would come back with a capacity that belongs to its bounding rectangle - a different
@@ -87,27 +88,39 @@ object ColumnSectionSentenceArabic {
     data class ReadAsRectanglePieces(
         val shapeName: String,
         val widthMm: Double,
-        val depthMm: Double
+        val depthMm: Double,
+        /** The code whose column path is refused, in the words its sheet prints: ACI or SBC. */
+        val codeName: String,
+        /** The method that sizes the steel from the entered width and depth. */
+        val steelMethod: String,
+        /** The method that lays the bars on the perimeter of that rectangle. */
+        val contourMethod: String
     ) {
 
         /** The lead the safety row prints before the sentence. */
         fun checkReasonLead(): String =
-            "The ACI column path reads an L or a T as its bounding rectangle, so the column is not designed: "
+            "The $codeName column path reads an L or a T as its bounding rectangle, so the column is not designed: "
 
         fun english(): String =
-            "the ACI column path has no section of its own: ACIColumn.calculateReinforcement sizes the steel from the " +
-                "entered " + mm(widthMm) + " x " + mm(depthMm) + " mm, and ACIColumn.biaxialUtilization lays the bars " +
-                "on the perimeter of that rectangle. Read that way an " + shapeName + " is its bounding rectangle, a " +
-                "different section that carries a different moment at the same steel, so no capacity is reported for " +
-                "it here. The path covers a rectangular section; a circle is refused before this point."
+            "$steelMethod sizes the steel from the entered " + mm(widthMm) + " x " + mm(depthMm) + " mm, and " +
+                contourMethod + " lays the bars on the perimeter of that rectangle. Read that way, " + shapeName +
+                " is its bounding rectangle, a different section that carries a different moment at the same steel, so " +
+                "no capacity is reported for it here. The $codeName column path covers a rectangular section; a circle " +
+                "is refused before this point."
+
+        /**
+         * The shape as the Arabic sentence names it: the letter the sheet prints, not the English words around it.
+         * The subject is the one part of the sentence that must not arrive in English inside an Arabic frame.
+         */
+        private fun shapeLetter(): String = if (shapeName.trim().uppercase().startsWith("L")) "L" else "T"
 
         fun toCheckReasonPieces(): CheckReasonPieces = CheckReasonPieces(
             kind = CheckReasonKind.SECTION_READ_AS_ANOTHER_SHAPE,
-            subject = shapeName,
+            subject = shapeLetter(),
             values = listOf(widthMm, depthMm),
             detail = ArabicClauseRefs.isolate(
-                "فإن ACIColumn.calculateReinforcement يقدّر الحديد من العرض والعمق المدخلين، و" +
-                    "ACIColumn.biaxialUtilization يضع الأسياخ على محيط هذا المستطيل"
+                "فإن $steelMethod يقدّر الحديد من العرض والعمق المدخلين، و$contourMethod يضع الأسياخ على محيط هذا " +
+                    "المستطيل، فيُقرأ المقطع على أنه مستطيله المحيط"
             )
         )
     }
