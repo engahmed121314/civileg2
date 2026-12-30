@@ -65,7 +65,23 @@ data class TwoWaySlabResult(
      * ±M at continuous edges); null when the direction has no
      * continuous edge. */
     val shortDirectionTop: SlabDesignResult? = null,
-    val longDirectionTop: SlabDesignResult? = null
+    val longDirectionTop: SlabDesignResult? = null,
+    /** The moment the engine actually designed the bottom (positive) strip for, kN.m/m. Null when the engine does
+     *  not report it; a caller that prints a moment must prefer this over recomputing one from the coefficients,
+     *  because a recomputed moment is a second calculation that can disagree with the design (ECP scales the
+     *  positive coefficient by that direction's span, ACI/SBC by the short span in both directions). */
+    val designedMomentShort: Double? = null,
+    val designedMomentLong: Double? = null,
+    /** Method 1 (SBC Appendix B) reads TABLE B1 for the middle strip and takes the column strip as two-thirds of
+     *  it (B.2.5.1), so a direction carries two moments and each has to be printed with the strip it belongs to.
+     *  Null where the method does not split the strips. */
+    val middleStripMomentShort: Double? = null,
+    val columnStripMomentShort: Double? = null,
+    val middleStripMomentLong: Double? = null,
+    val columnStripMomentLong: Double? = null,
+    /** One line per printed row of the method's arithmetic: case, m, coefficients, both strip moments, and what the
+     *  page's inputs could not supply. These reach the page through the code notes of the two directions. */
+    val momentBasis: List<String> = emptyList()
 )
 
 data class MomentCoefficients(
