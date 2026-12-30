@@ -64,6 +64,12 @@ fun ProfessionalWallOpeningDrawing(
     verticalRowEn: String = "",
     horizontalMeshDia: Double = 0.0,
     horizontalMeshSpacing: Double = 0.0,
+    /**
+     * True when the face mesh is a deep beam's side reinforcement: the engine then designed it to the clause that
+     * asks for it, on each face and in both directions at the clause's ratio, and the schedule says so beside the
+     * table it also satisfies.
+     */
+    deepSideMesh: Boolean = false,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -287,13 +293,14 @@ fun ProfessionalWallOpeningDrawing(
             if (verticalMeshSpacing > 0.0) {
                 rows.add(listOf("W1",
                     if (verticalRowEn.isEmpty()) "Wall vertical, each face"
-                    else "Wall vertical, each face - $verticalRowEn",
+                    else "Wall vertical, each face - $verticalRowEn" + (if (deepSideMesh) " (deep-beam side mesh)" else ""),
                     "Ø${verticalBarDia.toInt()}", "@ ${verticalMeshSpacing.toInt()}",
-                    src("Table 6-14")))
+                    src(if (deepSideMesh) "Table 6-14, 4-2-5-2-4 item k" else "Table 6-14")))
             }
             if (horizontalMeshSpacing > 0.0) {
-                rows.add(listOf("W2", "Wall horizontal, each face", "Ø${horizontalMeshDia.toInt()}", "@ ${horizontalMeshSpacing.toInt()}",
-                    src("Clause 6-5-2-2-2")))
+                rows.add(listOf("W2", if (deepSideMesh) "Wall horizontal, each face (deep-beam side mesh)"
+                    else "Wall horizontal, each face", "Ø${horizontalMeshDia.toInt()}", "@ ${horizontalMeshSpacing.toInt()}",
+                    src(if (deepSideMesh) "6-5-2-2-2, 4-2-5-2-4 item k" else "Clause 6-5-2-2-2")))
             }
             val tblLeft = margin
             val tblW = W - 2 * margin
