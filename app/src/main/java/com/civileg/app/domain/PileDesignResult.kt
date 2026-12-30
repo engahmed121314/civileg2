@@ -10,12 +10,15 @@ import com.civileg.app.domain.calculations.base.PileGroupResult
  *
  * The distinction the sheet and the card both need: a BUILDING warning changes how the drawing or the quantities are
  * built - a geometry the cap cannot take, a refusal, a substituted load - and a reader who misses it draws the wrong
- * thing. An EXPLANATION says what a check did or did not assess; it belongs in the report, and on the page it can start
- * folded. Nothing here is inferred from the text: the engine states the kind where it emits the line, so a later reader
- * can change a warning's wording without silently moving it between the two.
+ * thing. A NOT_ASSESSED line says a check did not run or an input it needs is missing, and it is the reason the verdict
+ * is not SAFE: it is printed unfolded, before the fold, because a reader who cannot see it reads a capacity as a
+ * design. An EXPLANATION says what a check that DID run did or did not assess; it belongs in the report, and on the page
+ * it can start folded. Nothing here is inferred from the text: the engine states the kind where it emits the line, so a
+ * later reader can change a warning's wording without silently moving it between the lists.
  */
 enum class PileWarningKind {
     BUILDING,
+    NOT_ASSESSED,
     EXPLANATION;
 
     companion object {
@@ -34,14 +37,19 @@ enum class PileWarningKind {
 internal fun partitionPileWarnings(
     warnings: List<String>,
     kinds: List<PileWarningKind>
-): Pair<List<String>, List<String>> {
-    if (kinds.isEmpty()) return warnings to emptyList()
+): Triple<List<String>, List<String>, List<String>> {
+    if (kinds.isEmpty()) return Triple(warnings, emptyList(), emptyList())
     val building = ArrayList<String>()
+    val notAssessed = ArrayList<String>()
     val explanation = ArrayList<String>()
     warnings.forEachIndexed { i, line ->
-        if (kinds.getOrNull(i) == PileWarningKind.EXPLANATION) explanation += line else building += line
+        when (kinds.getOrNull(i)) {
+            PileWarningKind.NOT_ASSESSED -> notAssessed += line
+            PileWarningKind.EXPLANATION -> explanation += line
+            else -> building += line
+        }
     }
-    return building to explanation
+    return Triple(building, notAssessed, explanation)
 }
 
 /**
@@ -127,9 +135,20 @@ data class PileDesignResult(
     val buildingWarnings: List<String>
         get() = partitionPileWarnings(warnings, warningKinds).first
 
+    /**
+     * The warnings that say a check did not run or an input it needs is missing - the reasons the verdict is not SAFE.
+     *
+     * Printed unfolded, before the fold, and not behind the Notes button: an EXPLANATION describes an assessment that
+     * ran and can wait, while a missing input is why there is no assessment to describe. The page used to fold these
+     * with the explanations, and a pile printed a capacity with nothing on the face of it saying settlement had never
+     * been checked.
+     */
+    val notAssessedWarnings: List<String>
+        get() = partitionPileWarnings(warnings, warningKinds).second
+
     /** The warnings that say what a check did or did not assess. See [PileWarningKind]. */
     val explanationWarnings: List<String>
-        get() = partitionPileWarnings(warnings, warningKinds).second
+        get() = partitionPileWarnings(warnings, warningKinds).third
 }
 // PILE-02: the PRELIMINARY/NOT ASSESSED qualification model is removed. Every listed check has a cited
 // method (concrete code, the design reference, FHWA GEC-9/10/12, the open foundation text); a missing

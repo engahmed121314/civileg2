@@ -787,15 +787,19 @@ fun PileFoundationScreen(
 
                             // Warnings, split by what they are for. A BUILDING line changes how the piles or the
                             // cap are built - a geometry the cap cannot take, a refusal, a failed check - and it is
-                            // printed. An EXPLANATION says what a check did or did not assess: it belongs in the
-                            // report, and here it starts folded so it cannot crowd the lines that change the design.
-                            // The split is the engines' own kinds, never a guess from the text.
+                            // printed. A NOT_ASSESSED line says a check did not run or an input it needs is missing,
+                            // and it is printed too: it is the reason this design is not SAFE, so a reader who has to
+                            // press a button to see it reads the capacity above as a design. An EXPLANATION says what
+                            // a check that ran did or did not assess: it belongs in the report, and here it starts
+                            // folded so it cannot crowd the lines that change the design. The split is the engines'
+                            // own kinds, never a guess from the text.
                             if (res.warnings.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 HorizontalDivider()
                                 Spacer(Modifier.height(8.dp))
                                 PileWarningLines(
                                     building = res.buildingWarnings,
+                                    notAssessed = res.notAssessedWarnings,
                                     explanation = res.explanationWarnings,
                                     accent = Color(0xFFFF9800),
                                     fontSize = AppFontSize.Small
@@ -961,10 +965,18 @@ fun PileFoundationScreen(
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
                         }
                         // The cap's own notes carry kinds too, written where the cap wrote them: the layout and the
-                        // refusals print, the method and assumption lines fold.
+                        // refusals print, the not-assessed lines print with them, and the method and assumption lines
+                        // fold.
                         PileWarningLines(
-                            building = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) != PileWarningKind.EXPLANATION },
-                            explanation = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) == PileWarningKind.EXPLANATION },
+                            building = cap.notes.filterIndexed { i, _ ->
+                                cap.warningKinds.getOrNull(i).let { it != PileWarningKind.EXPLANATION && it != PileWarningKind.NOT_ASSESSED }
+                            },
+                            notAssessed = cap.notes.filterIndexed { i, _ ->
+                                cap.warningKinds.getOrNull(i) == PileWarningKind.NOT_ASSESSED
+                            },
+                            explanation = cap.notes.filterIndexed { i, _ ->
+                                cap.warningKinds.getOrNull(i) == PileWarningKind.EXPLANATION
+                            },
                             accent = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = AppFontSize.Small
                         )
@@ -1048,7 +1060,7 @@ fun PileFoundationScreen(
                                 capWidth = cap.capWidth,
                                 capLength = cap.capLength,
                                 capThickness = cap.capThickness,
-                                columnWidth = res.columnWidth, // from input, use default
+                                columnWidth = res.columnWidth,
                                 columnLength = res.columnLength,
                                 longitBars = reinf.longitudinalBars,
                                 longitDia = reinf.longitudinalDiameter,
@@ -1060,52 +1072,10 @@ fun PileFoundationScreen(
                                 viewMode = selectedViewMode,
                                 designCode = calculatedCode,
                                 resultSummary = pileDrawingSummary(res),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
-                    )
-                }
-            }
-
-            item { Spacer(modifier = Modifier.height(32.dp)) }
-        }
-
-        // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so
-        // the exported PDF shows exactly what the user is looking at. The ViewModel still falls
-        // back to PdfDrawingGenerator.generatePileDrawing when no capture is available.
-        result?.let { res ->
-            val cap = res.capResult
-            val group = res.groupResult
-            val reinf = res.pileReinforcement
-            ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                captureLayer = pdfCaptureLayer,
-                widthPx = screenWidthPx,
-                heightPx = screenHeightPx
-            ) {
-                Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalPileDrawing(
-                        pileDiameter = res.pileDiameterMm,
-                        pileLength = res.pileLengthM,
-                        numberOfPiles = res.numberOfPiles,
-                        pileSpacing = group.spacing,
-                        pattern = group.pattern,
-                        capWidth = cap.capWidth,
-                        capLength = cap.capLength,
-                        capThickness = cap.capThickness,
-                        columnWidth = res.columnWidth,
-                        columnLength = res.columnLength,
-                        longitBars = reinf.longitudinalBars,
-                        longitDia = reinf.longitudinalDiameter,
-                        tiesDia = reinf.tiesDiameter,
-                        tiesSpacing = reinf.tiesSpacing,
-                        capRebarDia = cap.flexuralReinforcement.diameter,
-                        capRebarCount = cap.flexuralReinforcement.bars,
-                        soilType = res.soilType,
-                        viewMode = selectedViewMode,
-                        designCode = calculatedCode,
-                        resultSummary = pileDrawingSummary(res),
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    }
                 }
             }
         }
@@ -1241,11 +1211,12 @@ private fun ResultCard(
 @Composable
 private fun PileWarningLines(
     building: List<String>,
+    notAssessed: List<String>,
     explanation: List<String>,
     accent: Color,
     fontSize: TextUnit
 ) {
-    if (building.isEmpty() && explanation.isEmpty()) return
+    if (building.isEmpty() && notAssessed.isEmpty() && explanation.isEmpty()) return
     var showExplanations by rememberSaveable { mutableStateOf(false) }
     Column {
         building.forEach { line ->
@@ -1253,6 +1224,18 @@ private fun PileWarningLines(
                 // The mark takes the app's own small size: a font-size literal here is what the contrast check counts,
                 // and one stray .sp on a new line turns a correct patch into a red pipeline.
                 AppText("⚠", color = accent, fontSize = AppFontSize.Medium)
+                Spacer(Modifier.width(4.dp))
+                AppTextBlock(line, fontSize = fontSize, color = accent)
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+        // The questions the page is asking, printed rather than folded. A "?" rather than the "⚠" above it: a missing
+        // input is not a defect in what was built, it is the reason nothing was built, and the two read differently to
+        // the engineer who has to answer one of them. This is also the half a page artifact can measure - a folded line
+        // is never composed, so a required sentence behind the Notes button cannot pass any text condition.
+        notAssessed.forEach { line ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText("?", color = accent, fontSize = AppFontSize.Medium)
                 Spacer(Modifier.width(4.dp))
                 AppTextBlock(line, fontSize = fontSize, color = accent)
             }
