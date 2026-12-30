@@ -46,8 +46,13 @@ class SBCRibFixedEdgeRefusalTest {
 
         assertTrue("a fixed edge must be refused, not designed", failure is IllegalArgumentException)
         val message = failure?.message.orEmpty()
-        assertTrue("the refusal must name the table: $message", message.contains("Table 7.3.1.1"))
         assertTrue("the refusal must name the condition: $message", message.contains("fixed edge"))
+        assertTrue("the refusal must say what this page does not do: it forms no support negative moment. $message",
+            message.contains("no support negative moment"))
+        assertTrue("the refusal must not present a minimum-thickness table as the authority for refusing an edge: $message",
+            !message.contains("Table 7.3.1.1"))
+        assertTrue("the refusal must not claim the code forbids a fixed edge: $message",
+            message.contains("does not forbid a fixed edge"))
     }
 
     @Test
