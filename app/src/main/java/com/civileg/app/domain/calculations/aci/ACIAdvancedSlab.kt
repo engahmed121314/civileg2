@@ -463,6 +463,14 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
+        // The page asks for the edge condition on a hordi panel; this path has no condition in its signature and
+        // forms one simply supported span moment, so the line below says so instead of letting the input imply an
+        // effect it does not have. Wiring it needs the ACI deemed-to-satisfy row verified first, which is its own
+        // patch; until then the disclosure is the honest answer.
+        codeNotes.add(
+            "The edge condition does not enter this design: the rib is designed for the simply supported span " +
+                "moment, and no support negative moment is formed on this path."
+        )
         val ribSpacing = slab.ribSpacing / 1000.0  // م - المسافة بين محاور الكمريتات
         val span = slab.span                       // م - البحر، كما يدخله المستخدم في حقل بالأمتار
         val bw = slab.ribWidth                      // مم - عرض الكمريتة
