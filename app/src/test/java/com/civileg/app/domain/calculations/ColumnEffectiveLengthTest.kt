@@ -19,8 +19,15 @@ import org.junit.Test
  *        FIXED/PINNED  2800 -> 3500 mm   (k 0.80 -> 1.00)
  *        PINNED/PINNED 3500 -> 3500 mm   (k 1.00 unchanged)
  *        FREE/FIXED    7000 -> 7000 mm   (k 2.00 unchanged, the end factor stands above the floor)
- *  - ECP: k = max(top, bottom) is the app's own rule - no ECP 203 clause read here tabulates k by end condition -
- *    and it is unchanged, so these pins hold.
+ *  - ECP: the length comes from Eq 6-33a/b with the end-stiffness ratio alpha of Eq 6-35, which is 1 at a fully fixed
+ *    end and 10 at a hinged one, and is the same selection the columns page makes. It used to be
+ *    k = max(top, bottom) of EndCondition.effectiveLengthFactor, and that number was wrong: ECP 203-2025 item 3 of the
+ *    same folio permits Tables 6-10a and 6-10b as an alternative, whose braced fixed-fixed ratio is 0.75, while the
+ *    alpha equation gives 0.80 - so 0.65 was in neither route, being the ACI alignment-chart value. One pin moves and
+ *    two hold:
+ *        FIXED/FIXED   2275 -> 2800 mm   (0.65 Ho -> Eq 6-33a at alpha 1, 1 = 0.80 Ho)
+ *        PINNED/PINNED 3500 -> 3500 mm   (Eq 6-33a at alpha 10, 10 is capped at Ho)
+ *        FREE/FIXED    7000 -> 7000 mm   (a free end has no alpha, so the end factor stands; see the note below)
  *  - ACI: the average clamped to [0.5, 1.0] when braced and to at least 1.0 when sway is an open item in the
  *    engine: the clause it is supposed to come from has not been read, so the numbers are untouched.
  */
@@ -70,9 +77,11 @@ class ColumnEffectiveLengthTest {
         assertEquals(7000.0, sbc(EndCondition.FREE, EndCondition.FIXED), 1e-6)
     }
 
-    // ── ECP: k = max of the two ends, the app's own rule ──
-    @Test fun `ECP braced fixed-fixed takes 0_65`() {
-        assertEquals(2275.0, ecp(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
+    // ── ECP: Eq 6-33a with alpha from the end condition ──
+    @Test fun `ECP braced fixed-fixed takes 0_80 of Ho`() {
+        // 3500 x min(1.0, 0.7 + 0.05 x (1 + 1), 0.85 + 0.05 x 1) = 3500 x 0.80 = 2800. This read 2275 before, which is
+        // 0.65 Ho: the ACI alignment-chart factor, which is in neither Eq 6-33 nor Table 6-10a (0.75 for case 1-1).
+        assertEquals(2800.0, ecp(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
     }
 
     @Test fun `ECP pinned-pinned takes 1_00`() {
@@ -80,7 +89,8 @@ class ColumnEffectiveLengthTest {
     }
 
     @Test fun `ECP free at the top takes 2_00, the larger end and not the smaller`() {
-        // max(2.0, 0.65) = 2.0. A min() here would give 2275, which is the value this assertion is written to reject.
+        // A free end has no alpha on the clause's 1-to-10 range, so this column keeps the end factor: max(2.0, 0.65) =
+        // 2.0, and a min() here would give 2275, which is the value this assertion is written to reject.
         assertEquals(7000.0, ecp(EndCondition.FREE, EndCondition.FIXED), 1e-6)
     }
 
