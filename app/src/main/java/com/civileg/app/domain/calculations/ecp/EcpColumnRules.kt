@@ -366,6 +366,12 @@ object EcpColumnRules {
      * applied. The table carries no interpolation wording, and a straight line drawn between two of its rows is a
      * number the code does not contain. It would also be the unconservative direction, lifting alpha_c above the lower
      * tabulated value and so admitting a larger moment pair than the print allows.
+     *
+     * The cells were read at native from the ECP 203-2025 full scan on 28 Dec 2026, and one thing in the print is worth
+     * stating because the code has to decide it: the first column's heading is "<= 0.40", not "<= 0.6", so the printed
+     * table has NO cell between 0.40 and 0.6. This function holds the 1.20 cell across that whole band, which is the
+     * lower of the two neighbouring cells and therefore the conservative reading of a gap the print leaves open. The
+     * boundary at 0.6 in the code is that decision, not a tabulated row.
      */
     fun alphaN(puOverPo: Double): Double {
         val r = puOverPo.coerceIn(0.0, 1.0)

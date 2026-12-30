@@ -4,6 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SlendernessClassifierTest {
+    // The limits this file pins - Table 6-7's 15 and 10, and Table 6-8's 30 and 23 - were read AT NATIVE from the
+    // ECP 203-2025 full scan on 28 Dec 2026, not from an upscaled copy or a remembered table. That leaf carries 6-7 braced
+    // 15 / 12 / 50 and unbraced 10 / 8 / 35, and 6-8 braced 30 / 25 / 100 and unbraced 23 / 18 / 70.
     // Portal: columns 300x500 (in-plane depth 500), 3.5 m node to node, fixed bases, beam 250x600 x 6 m, fcu 25 for all (Ec cancels).
     // Ho is the CLEAR height under 6-4-5-1, not the node-to-node length: 3500 less half the 600 beam at the top node = 3200.
     // (The base node has no restraining member, so nothing is deducted there.)

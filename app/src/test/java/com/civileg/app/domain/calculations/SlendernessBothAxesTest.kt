@@ -12,6 +12,11 @@ import org.junit.Test
  * which direction it belonged to, and the page and the sheet printed it without an axis. These cases pin the pair
  * and the name, on the rule the advanced column page already runs: lambda = He / t about each direction, one limit
  * for the bracing condition (ECP 203-2025 Table 6-7, braced rectangular 15, unbraced 10).
+ *
+ * Where those limits come from: read AT NATIVE from the ECP 203-2025 full scan on 28 Dec 2026, not from an upscaled or
+ * remembered copy. Table 6-7 prints braced 15 / 12 / 50 and unbraced 10 / 8 / 35 for lambda_t or lambda_b, lambda_D and
+ * lambda_i; Table 6-8 prints braced 30 / 25 / 100 and unbraced 23 / 18 / 70. The cells this file pins, 15 and 10, are the
+ * first column of Table 6-7.
  */
 class SlendernessBothAxesTest {
 
