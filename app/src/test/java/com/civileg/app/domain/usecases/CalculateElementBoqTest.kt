@@ -79,4 +79,29 @@ class CalculateElementBoqTest {
         // No rate was entered: the line is NOT PRICED, never a catalog default.
         assertEquals(null, waterproofing.unitPrice)
     }
+
+    @Test
+    fun `the project page's tank takeoff agrees with the ring, both faces and the base edge`() {
+        val items = useCase.calculateTankBoq(
+            tankLength = 4.0, tankWidth = 3.0, tankHeight = 2.5,
+            wallThickness = 250.0, baseThickness = 300.0,
+            wallRebarDia = 12.0, wallRebarSpacingH = 200.0, wallRebarSpacingV = 200.0,
+            baseRebarDia = 12.0, baseRebarSpacing = 200.0,
+            prices = MaterialPrices()
+        )
+
+        // (4 x 3 - 3.5 x 2.5) x 2.5 = 8.125 m3 of wall, not the 8.75 the perimeter form billed.
+        val wall = items.single { it.itemId == "TNK_WALL_001" }
+        assertEquals(8.125, wall.quantity, 1e-9)
+
+        // Outer 2*(4+3)*2.5 = 35, inner 2*(3.5+2.5)*2.5 = 30, base edge 2*(4+3)*0.3 = 4.2, so 69.2 m2 of form.
+        val formwork = items.single { it.itemId == "TNK_FORM_001" }
+        assertEquals(69.2, formwork.quantity, 1e-9)
+        assertTrue("the row names both faces", formwork.description.contains("both faces"))
+
+        // The base is cast on blinding, and the blinding is now billed: (4 + 0.2) x (3 + 0.2) x 0.1 = 1.344 m3.
+        val blinding = items.single { it.itemId == "TNK_PC_001" }
+        assertEquals(1.344, blinding.quantity, 1e-9)
+        assertEquals("m³", blinding.unit)
+    }
 }
