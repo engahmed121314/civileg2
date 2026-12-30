@@ -88,37 +88,69 @@ object SeismicDxfSheet {
     private const val LAYER_TABLE = "TABLES"
     private const val LAYER_HATCH = "HATCH"
 
-    // ── Sheet layout, in millimetres of PAPER ────────────────────────────────
-    // The composition is the sheet as it prints: 390 mm wide and 187 mm from the top of the result table down to the
-    // base-shear arrow, against A3's 400 x 277 usable. Scaled() turns it into model millimetres at the denominator the
-    // fit chooses, so these numbers are what a reader measures with a rule on the printed page.
-    // 145 + the 14 mm the base-shear arrow hangs below the ground line = a 159 mm composition. The ceiling is not
-    // 277 minus the title block: the notes band costs 80.75 mm of paper - 5 above it, 1.25 under the last line, 1.45
-    // per line of ten, and 31.25 of block - and the pad costs 23.4 at the rungs where it is capped. 159 + 80.75 + 23.4
-    // = 263 of the 277. At 182 the same sum is 286 and no rung satisfies it: the fit climbs and falls off the ladder.
-    private const val CONTENT_TOP = 145.0
-    private const val ELEV_TITLE_Y = 137.0
-    private const val ELEV_MAX_H = 133.0
-    private const val ELEV_STICK_X = 46.0
-    private const val RIGHT_X0 = 165.0
+    // ── Sheet layout, in millimetres of PAPER ────────────────
+    // One column, read downwards: the elevation at the top, then the result table, the design spectrum and the storey
+    // table, all on the same left edge, with the notes in a column of their own to the right of them. Scaled() turns
+    // this composition into model millimetres at the denominator the fit chooses, once, so these numbers are what a
+    // reader measures with a rule on the printed page.
+    //
+    // It was two columns: the elevation on the left, the three blocks stacked on the right, which needs 381 mm of
+    // paper - the elevation's dimension lane at -26 across to the tables' right edge at 370 - and a 140 mm notes
+    // column leaves 236, so the two cannot both be on the sheet and no rung satisfies the width: the fit climbs to the
+    // last one. Stacked, the drawing is 231 mm across (COLUMN_X1 less that dimension lane) and the notes column fits
+    // beside it with 5 mm to spare.
+    //
+    // The height is the lanes added up. At twelve storeys: the 87.4 mm elevation lane, 20 to the result table's title
+    // from the ground line, 41 of result rows, 4, 51 of spectrum, 3, and 37 of storey rows = 243.4 mm, and the pad
+    // takes 13.9 of the paper's 277. That fits eighteen storeys (272.9 with the pad) and misses at twenty (278.1): the
+    // storey table is the block that grows, at 2.6 mm a row, and past eighteen the fit reports a scale it could not
+    // satisfy rather than printing the table off the paper.
+    private const val COLUMN_X0 = 0.0
     /**
      * The right edge of the two tables and the spectrum plot, in paper millimetres.
      *
-     * 390 was the whole usable width and left nothing for the shared fit's pad, which is 8 per cent of the drawing's
-     * larger side capped at 3 per cent of its width - 11.7 paper mm a side at 1:25 and above. 390 + 23.4 = 413.4 mm
-     * across a 400 mm paper, and because the drawing and the pad both scale with the denominator that ratio is the
-     * same at every rung: the fit walked the ladder to 1:2000 and reported 1:3000. 370 + 23.4 = 393.4 mm, and the
-     * panels keep 205 mm for two tables and a plot, which is what their widest string - RESPONSE MODIFICATION R at
-     * 39.9 mm beside a value column at 105 - has always needed.
+     * 205 is the width the panels need and always needed: the result table's widest label, RESPONSE MODIFICATION R at
+     * 39.9 mm, sits beside a value column at 105, and the storey table's five columns are 140 wide. It was 370 in the
+     * two-column layout, where the elevation had the left of the paper; stacked under the elevation the column starts
+     * at 0, and the drawing is this plus the 26 mm the elevation's dimension lane takes on the left.
      */
-    private const val RIGHT_X1 = 370.0
+    private const val COLUMN_X1 = 205.0
+    /**
+     * The tallest the elevation's stick may print, in paper millimetres, and the lane it costs the column.
+     *
+     * The stick is drawn at its own scale from the ground line at y = 0; [ELEV_TITLE_Y] sits 4 mm above the tallest it
+     * may be, the way it did at 133, and [ELEV_BOX_TOP] adds the title's own height. At 80 a 60 m building prints at
+     * 1:750, 80 mm tall, and the three blocks below it still fit the paper with a notes column beside them.
+     */
+    private const val ELEV_MAX_H = 80.0
+    private const val ELEV_TITLE_Y = ELEV_MAX_H + 4.0
+    private const val ELEV_BOX_TOP = ELEV_TITLE_Y + 3.4
+    private const val ELEV_STICK_X = 46.0
+    /**
+     * The top of the result table: below the base-shear arrow, which hangs 14 mm under the ground line, and below the
+     * 4.2 mm its label reaches under that.
+     */
+    private const val RESULT_TOP = -20.0
+    /** The plot's own height, in paper millimetres. Its title, its value labels and its two axis labels sit outside it. */
+    private const val PLOT_H = 34.0
+    /** The storey table's row pitch, in paper millimetres: the 2.4 mm cell text and 0.2 mm of air. */
+    private const val STOREY_PITCH = 2.6
+    /**
+     * The paper millimetres the notes are given beside the drawing, or 0 for a band under it.
+     *
+     * The sheet carries a page of engine warnings beside its own five notes - 29 lines at the artifact's page - and a
+     * band under the drawing charges all of them to the drawing's height. In a column they cost the drawing its width
+     * instead: 140 mm of the 400, which leaves 236 for a drawing that is 231 wide.
+     */
+    private const val NOTES_COLUMN_MM = 140.0
 
     // Text is expressed as a multiple of the paper's body height, never as a bare model millimetre: a height written as
     // a constant is divided by whatever denominator the fit chooses, and at the fitted 1:5 the 2.4 mm cell label printed
     // at 0.48 mm. The multiples are the old constants over BODY_TEXT_MM, so the sheet's proportions are unchanged.
     //
-    // These are PAPER millimetres. This sheet is composed as a piece of paper - 390 x 198 mm is A3 landscape inside its
-    // margins, and every offset on it was written for a body text of 2.8 mm on that paper - so the heights below are
+    // These are PAPER millimetres. This sheet is composed as a piece of paper - 231 x 246 mm inside A3 landscape's
+    // margins, with the notes in a column beside it - and every offset on it was written for a body text of 2.8 mm on
+    // that paper, so the heights below are
     // what the sheet prints at, and the whole composition is handed to the exporter at the scale it prints at
     // ([Scaled]). Multiplying the heights by the denominator here as well is what put 12 to 17 mm text on a layout
     // drawn for 2.8: the text knew the scale and the positions did not.
@@ -127,6 +159,7 @@ object SeismicDxfSheet {
     private const val CELL_M = 2.4 / SheetPaper.BODY_TEXT_MM
     private const val NOTE_M = 2.6 / SheetPaper.BODY_TEXT_MM
     private const val ROW_M = 3.0 / SheetPaper.BODY_TEXT_MM
+    private const val STOREY_M = STOREY_PITCH / SheetPaper.BODY_TEXT_MM
 
     /**
      * The one place a text height on this sheet is formed: the paper's body height times the multiple this text is of
@@ -217,39 +250,33 @@ object SeismicDxfSheet {
         levels: List<SeismicForceDistribution>,
         curve: List<SpectrumValue>
     ) {
-        // The fit depends on the text height and the text height on the fit, so it is solved by iteration the way the
-        // beam sheet's is: draw into a scratch exporter at the height a candidate scale prints, ask sheet() what scale
-        // that fitted at, and repeat until the answer stops moving. The measuring passes are thrown away.
-        var denominator = SheetPaper.STANDARD_SCALES.first()
-        var settled: Int? = null
-        var tried = 0
-        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
-            val fitted = drawAt(DxfExporter(), data, levels, curve, denominator)
-            if (fitted == null) {
-                denominator = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
-            } else if (fitted == denominator) {
-                settled = fitted
-                break
-            } else {
-                denominator = fitted
-            }
-            tried++
-        }
-        val scale = settled ?: SheetPaper.STANDARD_SCALES.last()
-        drawAt(ex, data, levels, curve, scale)
+        // The sheet is handed to the exporter at the elevation's own scale, and that scale is the one the title block
+        // states. The elevation is the only thing on this sheet that has a scale in the model - a storey of 3 m is
+        // 15 mm of paper at 1:200 - and a title block that states any other number is stating a scale for a
+        // composition laid out in paper millimetres, which is 1:1 and is true about the wrong subject.
+        //
+        // 1:1 was the first answer this composition gave, and it was rejected: at 1:1 the fit passes every check -
+        // the composition is exactly paper-sized - and the sheet would say "SCALE: 1:1" beside an elevation drawn at
+        // 1:200, so a reader measuring a 3 m storey at 1:1 reads 15 mm as 15 m. The fit is not choosing a scale for a
+        // drawing here; the drawing's scale is the elevation's, and the fit's job is to check that the composition
+        // fits the paper at it. At that scale the fit lands on the same rung from the content's side, because the
+        // emitted model millimetres are the paper millimetres times the elevation's scale.
+        drawAt(ex, data, levels, curve, elevationScale(data.buildingHeightM * 1000.0))
     }
 
-    /** One pass of the sheet at [denominator]: what it prints at, and the scale the fit settled on. */
+    /** The sheet at [denominator], which is the elevation's scale: the composition is emitted at it and the fit checks it. */
     private fun drawAt(
         ex: DxfExporter,
         data: SeismicSheetData,
         levels: List<SeismicForceDistribution>,
         curve: List<SpectrumValue>,
         denominator: Int
-    ): Int? {
+    ) {
         val d = denominator
         val heightMm = data.buildingHeightM * 1000.0
-        val scale = elevationScale(heightMm)
+        // The elevation's scale is the sheet's, not a second number chosen here: draw() took it from the building
+        // height, the composition is emitted at it, so the panel title, the notes line and the title block agree.
+        val scale = denominator
         // The engine reports each level's height above the base, so the storey heights are the differences between
         // consecutive levels (the first level's height is already the first storey's height). Reading floorHeight
         // as the storey height would make every multi-storey building look like a building of varying storeys.
@@ -272,21 +299,26 @@ object SeismicDxfSheet {
         // the drawing, the notes band and the paper's 90 x 25 mm title block fit the sheet's usable area, so the
         // denominator comes from the content instead of being asserted here. The elevation keeps its own 1:<scale>
         // stick model, which is a model-space choice and is stated in the notes and in the panel title.
-        return ex.sheet(
+        ex.sheet(
             title = "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE",
-            widthMm = RIGHT_X1 * d,
-            heightMm = (ELEV_TITLE_Y + th(PANEL_M, d)) * d,
+            widthMm = COLUMN_X1 * d,
+            heightMm = ELEV_BOX_TOP * d,
             line1 = data.codeLabel,
             line2 = (if (data.spectrumLabel.isBlank()) "" else "${data.spectrumLabel}  |  ") +
                 "${data.zoneLabel}  |  T1 = ${n(data.fundamentalPeriodS, 3)} s  |  V = ${n(data.baseShearKn, 2)} kN",
             summaryLines = notesLines(data, curve, scale),
-            // The notes are the sheet's basis and a reader of the sheet alone must see they exist; what does not fit the
-            // band is named in one line that points at the report, the same promise the first note already makes.
+            // The notes are the sheet's basis and a reader of the sheet alone must see they exist; what does not fit is
+            // named in one line that points at the report, the same promise the first note already makes.
+            //
+            // The share is the band's budget when the notes hang under the drawing. With a column below it is not read:
+            // a column has the paper's height to itself less the title block, which is the cap that belongs to it, and
+            // passing both would leave two budgets for one band.
             bandShareOfPaper = 0.45,
             overflowLine = { n ->
                 "$n more " + (if (n == 1) "note is" else "notes are") +
                     " printed in the PDF report under \"DESIGN NOTES\"; this sheet does not restate them."
-            }
+            },
+            notesColumnMm = NOTES_COLUMN_MM
         )
     }
 
@@ -410,11 +442,11 @@ object SeismicDxfSheet {
 
     private fun drawSpectrum(s: Scaled, data: SeismicSheetData, curve: List<SpectrumValue>, d: Int) {
         val titleY = spectrumTitleY(data, d)
-        s.addText(RIGHT_X0, titleY, "DESIGN SPECTRUM Sd(T)", th(PANEL_M, d), LAYER_TEXT)
-        val plotLeft = RIGHT_X0 + 26.0
-        val plotRight = RIGHT_X1
+        s.addText(COLUMN_X0, titleY, "DESIGN SPECTRUM Sd(T)", th(PANEL_M, d), LAYER_TEXT)
+        val plotLeft = COLUMN_X0 + 26.0
+        val plotRight = COLUMN_X1
         val plotTop = titleY - 8.0
-        val plotH = 40.0
+        val plotH = PLOT_H
         val plotBottom = plotTop - plotH
         val plotW = plotRight - plotLeft
 
@@ -531,43 +563,43 @@ object SeismicDxfSheet {
         d: Int
     ) {
         val rows = resultRows(data, uniformStorey)
-        val top = CONTENT_TOP
-        s.addText(RIGHT_X0, top, "DESIGN RESULT", th(PANEL_M, d), LAYER_TEXT)
-        s.addLine2D(RIGHT_X0, top - 2.0, RIGHT_X1, top - 2.0, LAYER_TABLE)
+        val top = RESULT_TOP
+        s.addText(COLUMN_X0, top, "DESIGN RESULT", th(PANEL_M, d), LAYER_TEXT)
+        s.addLine2D(COLUMN_X0, top - 2.0, COLUMN_X1, top - 2.0, LAYER_TABLE)
         var y = top - 2.0 - th(ROW_M, d)
         for ((label, value) in rows) {
-            s.addText(RIGHT_X0 + 2.0, y + th(ROW_M, d) * 0.25, label, th(BODY_M, d), LAYER_TEXT)
-            s.addText(RIGHT_X0 + 105.0, y + th(ROW_M, d) * 0.25, value, th(BODY_M, d), LAYER_TEXT)
+            s.addText(COLUMN_X0 + 2.0, y + th(ROW_M, d) * 0.25, label, th(BODY_M, d), LAYER_TEXT)
+            s.addText(COLUMN_X0 + 105.0, y + th(ROW_M, d) * 0.25, value, th(BODY_M, d), LAYER_TEXT)
             y -= th(ROW_M, d)
         }
-        s.addLine2D(RIGHT_X0, y + th(ROW_M, d), RIGHT_X1, y + th(ROW_M, d), LAYER_TABLE)
+        s.addLine2D(COLUMN_X0, y + th(ROW_M, d), COLUMN_X1, y + th(ROW_M, d), LAYER_TABLE)
     }
 
     // ── Storey table ─────────────────────────────────────────────────────────
 
     private fun spectrumTitleY(data: SeismicSheetData, d: Int): Double {
         val rows = resultRows(data, true).size
-        return CONTENT_TOP - 2.0 - rows * th(ROW_M, d) - 12.0
+        return RESULT_TOP - 2.0 - rows * th(ROW_M, d) - 4.0
     }
 
     private fun storeyTableTop(data: SeismicSheetData, levels: List<SeismicForceDistribution>, d: Int): Double {
         val titleY = spectrumTitleY(data, d)
         val plotTop = titleY - 8.0
-        val plotBottom = plotTop - 40.0
-        return plotBottom - 24.0
+        val plotBottom = plotTop - PLOT_H
+        return plotBottom - 12.0
     }
 
     private fun drawStoreyTable(s: Scaled, data: SeismicSheetData, levels: List<SeismicForceDistribution>, d: Int): Double {
         val top = storeyTableTop(data, levels, d)
-        s.addText(RIGHT_X0, top, "STOREY FORCES", th(PANEL_M, d), LAYER_TEXT)
-        val headerY = top - 2.0 - th(ROW_M, d)
-        val colX = doubleArrayOf(RIGHT_X0 + 2.0, RIGHT_X0 + 30.0, RIGHT_X0 + 62.0, RIGHT_X0 + 100.0, RIGHT_X0 + 140.0)
+        s.addText(COLUMN_X0, top, "STOREY FORCES", th(PANEL_M, d), LAYER_TEXT)
+        val headerY = top - 2.0 - th(STOREY_M, d)
+        val colX = doubleArrayOf(COLUMN_X0 + 2.0, COLUMN_X0 + 30.0, COLUMN_X0 + 62.0, COLUMN_X0 + 100.0, COLUMN_X0 + 140.0)
         val headers = arrayOf("LEVEL", "H (m)", "W (kN)", "Fi (kN)", "Vi (kN)")
         for (i in headers.indices) {
-            s.addText(colX[i], headerY + th(ROW_M, d) * 0.2, headers[i], th(CELL_M, d), LAYER_TEXT)
+            s.addText(colX[i], headerY + th(STOREY_M, d) * 0.2, headers[i], th(CELL_M, d), LAYER_TEXT)
         }
-        s.addLine2D(RIGHT_X0, headerY - 1.2, RIGHT_X1, headerY - 1.2, LAYER_TABLE)
-        var y = headerY - 1.2 - th(ROW_M, d)
+        s.addLine2D(COLUMN_X0, headerY - 1.2, COLUMN_X1, headerY - 1.2, LAYER_TABLE)
+        var y = headerY - 1.2 - th(STOREY_M, d)
         for (row in levels) {
             val cells = arrayOf(
                 "${row.floorIndex + 1}F",
@@ -577,10 +609,10 @@ object SeismicDxfSheet {
                 n(row.storyShear, 2)
             )
             for (i in cells.indices) {
-                s.addText(colX[i], y + th(ROW_M, d) * 0.25, cells[i], th(CELL_M, d), LAYER_TEXT)
+                s.addText(colX[i], y + th(STOREY_M, d) * 0.25, cells[i], th(CELL_M, d), LAYER_TEXT)
             }
-            s.addLine2D(RIGHT_X0, y, RIGHT_X1, y, LAYER_TABLE)
-            y -= th(ROW_M, d)
+            s.addLine2D(COLUMN_X0, y, COLUMN_X1, y, LAYER_TABLE)
+            y -= th(STOREY_M, d)
         }
         return y
     }
@@ -630,23 +662,19 @@ object SeismicDxfSheet {
         // pointer says two.
         val basisNames = basis.map { it.removePrefix("- ").substringBefore(": ") }
         notes.add(
-            "- THE BASIS OF THIS NUMBER IS NOT ON THIS SHEET: " + basisNames.joinToString(", ") +
-                " (" + basis.size + " LINES). THE PDF REPORT PRINTS THEM VERBATIM, UNDER \"DESIGN NOTES\"."
+            "- BASIS (" + basisNames.joinToString(", ") + "): IN THE PDF REPORT UNDER \"DESIGN NOTES\"."
         )
         notes.add(
-            "- STOREY TABLE: H IS THE LEVEL HEIGHT ABOVE THE BASE, THE HEIGHT THE DISTRIBUTION WEIGHS. THE STOREY " +
-                "HEIGHT IS THE DIFFERENCE BETWEEN CONSECUTIVE ROWS."
+            "- H IS THE LEVEL HEIGHT ABOVE THE BASE; THE STOREY HEIGHT IS THE DIFFERENCE BETWEEN ROWS."
         )
         notes.add(
-            "- ELEVATION IS A STICK MODEL AT 1:$scale. THE CALCULATION REPORTS STOREY HEIGHTS AND STOREY FORCES, NOT " +
-                "PLAN DIMENSIONS, SO NO HORIZONTAL DIMENSION IS DRAWN AND NO STOREY WIDTH IS ASSUMED."
+            "- ELEVATION IS A STICK MODEL AT 1:$scale: THE CALC REPORTS NO PLAN DIMENSION, SO NO STOREY WIDTH IS ASSUMED."
         )
         if (curve.size >= 2) {
             val step = curve[1].period - curve[0].period
             notes.add(
-                "- SPECTRUM: ${curve.size} COMPUTED POINTS FROM ${n(curve.first().period, 2)} s TO " +
-                    "${n(curve.last().period, 2)} s AT ${n(step, 2)} s STEPS. THE PLOT IS TO THE AXIS VALUES PRINTED " +
-                    "ON IT, NOT TO 1:$scale."
+                "- SPECTRUM: ${curve.size} POINTS, ${n(curve.first().period, 2)}-${n(curve.last().period, 2)} s AT " +
+                    "${n(step, 2)} s; THE PLOT IS TO ITS PRINTED AXES, NOT TO 1:$scale."
             )
         }
         notes.add(
