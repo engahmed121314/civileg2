@@ -1094,6 +1094,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                         ProfessionalSteelDrawing(
+                            designCode = SteelCodeEdition.of(selectedCode),
                             sectionName = section.sectionName,
                             sectionType = section.displayName,
                             depth = section.depth,
@@ -1365,6 +1366,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         val hasStiff = false
 
                         ProfessionalSteelDrawing(
+                            designCode = SteelCodeEdition.of(selectedCode),
                             sectionName = res.sectionType.sectionName,
                             depth = res.sectionType.depth,
                             flangeWidth = res.sectionType.width,
@@ -1412,6 +1414,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         ) {
             Box(modifier = Modifier.background(Color(0xFF1E1E2C))) {
                 ProfessionalSteelDrawing(
+                    designCode = SteelCodeEdition.of(selectedCode),
                     sectionName = res.sectionType.sectionName,
                     depth = res.sectionType.depth,
                     flangeWidth = res.sectionType.width,

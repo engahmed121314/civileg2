@@ -647,7 +647,7 @@ fun ProfessionalFootingDrawing(
             fun f0(v: Double) = v.roundToInt().toString()
             val noteLines = listOf(
                 if (cdS.dowelsDefined) "DOWELS ${cdS.barCount} dia ${f0(cdS.barDiaMm)}, HOOK 12 db, e=${f0(embedS)}" else "DOWELS: NOT DEFINED",
-                if (cdS.dowelsDefined) (if (lapS != null) "LAP ls=${f0(lapS)} (SBC 25.5.5.1a)" else "LAP: NOT DEFINED") else "LAP / EMBEDMENT: NOT DEFINED",
+                if (cdS.dowelsDefined) (if (lapS != null) (if (designCode == DesignCode.SBC) "LAP ls=${f0(lapS)} (SBC 25.5.5.1a)" else "LAP ls=${f0(lapS)} (source: -)") else "LAP: NOT DEFINED") else "LAP / EMBEDMENT: NOT DEFINED",
                 if (cdS.tiesDefined) "TIES dia ${f0(cdS.tieDiaMm)} @ ${f0(cdS.tieSpacingMm)} THROUGH FOOTING" else "TIES: NOT DEFINED",
                 if (cdS.heightDefined) "COLUMN HEIGHT Hc=${f0(cdS.columnHeightMm)}" else "COLUMN HEIGHT: NOT DEFINED"
             )

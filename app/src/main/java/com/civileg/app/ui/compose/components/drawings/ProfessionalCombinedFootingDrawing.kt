@@ -463,7 +463,11 @@ fun ProfessionalCombinedFootingDrawing(
             var noteY = noteStartY
             if (longTopCount > 0) {
                 // Source and bend statement for the top length (same text family as the PDF footnote and the DXF sheet).
-                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203 Table 4-7; the design reference. No bend arc; not for fabrication.", maxChars)
+                // The table number prints only on an ECP design: the title above already names the
+                // selected code, and an ECP table under an ACI title names the wrong page.
+                val topLengthSource = if (designCode == DesignCode.ECP) "Src: ECP 203 Table 4-7; the design reference."
+                    else "Src: -; the design reference."
+                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. $topLengthSource No bend arc; not for fabrication.", maxChars)
                 noteLines.forEach { line ->
                     drawTextAnnotated(line, tblLeft, noteY, textColor, cfg.tableTextSize)
                     noteY += cfg.tableTextSize * 1.3f

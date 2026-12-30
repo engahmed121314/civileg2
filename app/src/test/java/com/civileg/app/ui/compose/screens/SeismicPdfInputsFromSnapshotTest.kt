@@ -39,9 +39,12 @@ class SeismicPdfInputsFromSnapshotTest {
     fun `the result is captured with its inputs, and cleared when there is none`() {
         val s = source()
         assertTrue(s.contains("var inputsUsed by remember { mutableStateOf<SeismicInputsUsed?>(null) }"))
-        // Two calculate branches capture it (ECP and SBC) and the failure path clears it.
-        assertTrue("the ECP branch does not capture its inputs",
-            s.contains("basis = \"ECP 201 design spectrum \""))
+        // Two calculate branches capture it (ECP and SBC) and the failure path clears it. What each branch's basis
+        // sentence says is asserted on the sentence itself, in SeismicBasisLineTest: a grep for a literal here proved
+        // only that the words exist in this file, and it went red the moment the sentence moved without the capture
+        // moving. The grep that stays is the SBC one, whose call site this test is about.
+        assertTrue("the basis is built through the function that carries the code",
+            s.contains("basis = SeismicBasisLine.of("))
         assertTrue("the SBC branch does not capture its inputs",
             s.contains("Table 12-1 row \${sbcSystem.code}"))
         assertTrue("a failed calculation leaves the previous inputs in place",
