@@ -190,8 +190,8 @@ object ShearWallNoteArabic {
         rule("""^Flexural strength vs max\(Mcr, Mu\) \(6-8-3-4 ج\)$""") {
             "مقاومة الانحناء مقابل الأكبر من Mcr و Mu (6-8-3-4 ج)"
         },
-        rule("""^Coupling beam \(6-8-3-7 أ\): Ln/h = (\S+), at or above 4, so the beam follows the frame-beam conditions of 6-8-2-3-1\.$""") {
-            "كمرة الربط (‎6-8-3-7‎ أ): Ln/h = ${it.groupValues[1]}، أي 4 أو أكثر، فتتبع الكمرة اشتراطات كمرات الإطار في البند ‎6-8-2-3-1‎."
+        rule("""^Coupling beam \(6-8-3-7 أ\): Ln/h = (\S+), at or above 4, so the beam follows the frame-beam conditions of 6-8-2-3-1, which ask for no diagonal reinforcement\. The four-bars-per-group minimum, Eq 6-66 and its 0\.7 sqrt\(fcu/gamma_c\) cap are the requirements of 6-8-3-7 \(د\) for a beam reinforced with diagonal groups, and this band is not offered that route: those rows are not run for this beam and no diagonal figure is printed\.$""") {
+            "كمرة الربط (‎6-8-3-7‎ أ): Ln/h = ${it.groupValues[1]}، أي 4 أو أكثر، فتتبع الكمرة اشتراطات كمرات الإطار في البند ‎6-8-2-3-1‎، وهي لا تشترط أي تسليح قطري. والحد الأدنى ‎4‎ أسياخ في المجموعة، والمعادلة ‎6-66‎ بحد ‎0.7‎ جذر (fcu/γc)، هما من اشتراطات البند ‎6-8-3-7‎ (د) لكمرة تُسلَّح بمجموعات قطرية، وهذا النطاق لا يتيح هذا المسار: فلا تُجرى هذه الصفوف لهذه الكمرة ولا يُطبع أي رقم قطري."
         },
         rule("""^Coupling beam \(6-8-3-7 ب\): Ln/h = (\S+), at or below 2, so it is reinforced with two intersecting groups of diagonal bars symmetric about midspan \(Fig 6-44\)\.$""") {
             "كمرة الربط (‎6-8-3-7‎ ب): Ln/h = ${it.groupValues[1]}، أي 2 أو أقل، فتُسلَّح بمجموعتين متقاطعتين من الأسياخ القطرية متماثلتين حول منتصف البحر (شكل ‎6-44‎)."

@@ -159,6 +159,25 @@ class ShearWallCouplingBeamTest {
     }
 
     @Test
+    fun eachBandPrintsItsOwnSentenceWithItsOwnRatio() {
+        // The three band notes are three separate strings chosen by the band, not one sentence with the ratio
+        // interpolated into a fixed clause: a 1.2 beam must not be told it is at or above 4, and a 5.0 beam must
+        // not be told it takes the diagonal groups.
+        val short = ECPShearWall().designWall(wall(ln = 720.0, h = 600.0)).codeNotes
+        assertTrue("1.2 takes (ب): $short", short.any { it.contains("6-8-3-7 ب") && it.contains("Ln/h = 1.20") })
+        assertTrue("1.2 is not at or above 4: $short", short.none { it.contains("6-8-3-7 أ") })
+        assertTrue("1.2 is not between 2 and 4: $short", short.none { it.contains("6-8-3-7 ج") })
+
+        val middle = ECPShearWall().designWall(wall(ln = 1800.0, h = 600.0)).codeNotes
+        assertTrue("3.0 takes (ج): $middle", middle.any { it.contains("6-8-3-7 ج") && it.contains("Ln/h = 3.00") })
+        assertTrue(middle.none { it.contains("6-8-3-7 أ") || it.contains("6-8-3-7 ب") })
+
+        val long = ECPShearWall().designWall(wall(ln = 3000.0, h = 600.0)).codeNotes
+        assertTrue("5.0 takes (أ): $long", long.any { it.contains("6-8-3-7 أ") && it.contains("Ln/h = 5.00") })
+        assertTrue(long.none { it.contains("6-8-3-7 ب") || it.contains("6-8-3-7 ج") })
+    }
+
+    @Test
     fun anOrdinaryWallGetsNoCouplingBeamRows() {
         val res = ECPShearWall().designWall(wall(wallType = WallType.ORDINARY))
         assertNull(row(res, "Coupling beam"))
