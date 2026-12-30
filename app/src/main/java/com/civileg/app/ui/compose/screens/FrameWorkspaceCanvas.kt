@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.civileg.app.R
 import com.civileg.app.domain.entities.FrameAnalysisResult
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
@@ -256,6 +258,7 @@ fun FrameWorkspaceCanvas(
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
+    val context = LocalContext.current
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
     val viewportState by rememberUpdatedState(viewport)
@@ -397,18 +400,12 @@ fun FrameWorkspaceCanvas(
                 if (member.releaseJ) drawCircle(FrameCanvasColors.onDark, radius = 5f, center = b)
             }
 
-            // ---- supports -----------------------------------------------------------------
-            for (node in nodes) {
-                if (node.support == SupportType.Free) continue
-                val p = vp.worldToScreen(node.x, node.y)
-                drawSupportGlyph(p, node.support)
-            }
-
-            // ---- loads --------------------------------------------------------------------
-            drawNodalLoads(vp, nodes, nodalLoads)
-            drawMemberLoads(vp, nodes, members, memberLoads)
-
             // ---- results ------------------------------------------------------------------
+            // The diagram is painted first, under the loads. A member load's arrows are drawn 26 px off the member and
+            // the band reaches 34 px, so the two share a strip, and the extreme's value pill used to land on the middle
+            // arrow of the very load that produced it: the picture showed the answer on top of the question. The
+            // support glyph is not this case - it hangs on the opposite side of a horizontal member - and what made it
+            // unreadable was its own size, which drawSupportGlyph answers.
             if (solved) {
                 if (diagramMode == FrameDiagramMode.Deflection) {
                     drawDeformedShape(vp, nodes, members, result, geometry)
@@ -425,6 +422,17 @@ fun FrameWorkspaceCanvas(
                     )
                 }
             }
+
+            // ---- supports -----------------------------------------------------------------
+            for (node in nodes) {
+                if (node.support == SupportType.Free) continue
+                val p = vp.worldToScreen(node.x, node.y)
+                drawSupportGlyph(p, node.support)
+            }
+
+            // ---- loads --------------------------------------------------------------------
+            drawNodalLoads(vp, nodes, nodalLoads, textMeasurer, context)
+            drawMemberLoads(vp, nodes, members, memberLoads, textMeasurer, context)
 
             // ---- joints -------------------------------------------------------------------
             for (node in nodes) {
@@ -736,44 +744,97 @@ private fun DrawScope.drawDimensionLine(
     )
 }
 
+/**
+ * The support a joint carries, drawn large enough to be read at the zoom the page opens at.
+ *
+ * It was an 11 px filled triangle in the muted text colour, and at fit zoom that is a speck under a 9 px joint dot:
+ * the reader looking for the boundary condition that produced the moment diagram found nothing under A or B and read
+ * the page as having solved a member with no supports at all. The other view draws the same joint at 22 px half-width
+ * (FrameDrawingCanvas.drawSupportLarge), so the two views now state the boundary condition at one size.
+ *
+ * Pinned and fixed are drawn as different objects rather than one triangle with a tick under it, because they are the
+ * pair that changes the number: a hinge carries no end moment and a fixed end carries wL^2/12, and a reader who cannot
+ * tell them apart cannot check the diagram against the model.
+ */
 private fun DrawScope.drawSupportGlyph(p: Offset, support: SupportType) {
-    val half = 11f
+    val half = 16f
+    val height = 18f
+
+    /** The ground the reaction goes into: a line and the hatching that says it is ground. */
+    fun ground(y: Float) {
+        drawLine(
+            color = SupportColor,
+            start = Offset(p.x - half - 6f, y),
+            end = Offset(p.x + half + 6f, y),
+            strokeWidth = 3f
+        )
+        for (i in -3..3) {
+            val hx = p.x + i * (half / 3f)
+            drawLine(
+                color = SupportColor.copy(alpha = 0.7f),
+                start = Offset(hx, y),
+                end = Offset(hx - 6f, y + 8f),
+                strokeWidth = 1.6f
+            )
+        }
+    }
+
+    /** The hinge: a triangle standing on the ground line, apex at the joint. */
+    fun hinge(baseY: Float) {
+        val path = Path().apply {
+            moveTo(p.x, p.y)
+            lineTo(p.x - half, baseY)
+            lineTo(p.x + half, baseY)
+            close()
+        }
+        drawPath(path, color = SupportColor, style = Stroke(width = 2.4f))
+    }
+
     when (support) {
-        SupportType.Pin, SupportType.Fixed -> {
-            val path = Path().apply {
-                moveTo(p.x - half, p.y + 12f)
-                lineTo(p.x + half, p.y + 12f)
-                lineTo(p.x, p.y + 1f)
-                close()
-            }
-            drawPath(path, color = SupportColor)
+        SupportType.Pin -> {
+            hinge(p.y + height)
+            ground(p.y + height)
+        }
+        SupportType.Fixed -> {
+            // No hinge: the member is built into the ground, so the hatching sits directly on the joint.
+            ground(p.y + 3f)
         }
         SupportType.Roller -> {
-            val path = Path().apply {
-                moveTo(p.x - half, p.y + 8f)
-                lineTo(p.x + half, p.y + 8f)
-                lineTo(p.x, p.y + 1f)
-                close()
-            }
-            drawPath(path, color = SupportColor)
-            drawCircle(color = SupportColor, radius = 3f, center = Offset(p.x - 5f, p.y + 13f))
-            drawCircle(color = SupportColor, radius = 3f, center = Offset(p.x + 5f, p.y + 13f))
+            val baseY = p.y + height * 0.8f
+            hinge(baseY)
+            drawCircle(color = SupportColor, radius = 4f, center = Offset(p.x - 7f, baseY + 5f))
+            drawCircle(color = SupportColor, radius = 4f, center = Offset(p.x + 7f, baseY + 5f))
+            ground(baseY + 10f)
         }
         SupportType.VerticalRoller -> {
-            drawLine(color = SupportColor, start = Offset(p.x, p.y), end = Offset(p.x - 16f, p.y), strokeWidth = 3f)
-            drawCircle(color = SupportColor, radius = 3.5f, center = Offset(p.x - 20f, p.y))
+            // The reaction is horizontal, so the symbol faces the joint from the side.
+            val baseX = p.x - height
+            val path = Path().apply {
+                moveTo(p.x, p.y)
+                lineTo(baseX, p.y - half)
+                lineTo(baseX, p.y + half)
+                close()
+            }
+            drawPath(path, color = SupportColor, style = Stroke(width = 2.4f))
+            drawCircle(color = SupportColor, radius = 4f, center = Offset(baseX - 6f, p.y - 6f))
+            drawCircle(color = SupportColor, radius = 4f, center = Offset(baseX - 6f, p.y + 6f))
+            drawLine(
+                color = SupportColor,
+                start = Offset(baseX - 12f, p.y - half - 6f),
+                end = Offset(baseX - 12f, p.y + half + 6f),
+                strokeWidth = 3f
+            )
         }
         SupportType.Free -> Unit
-    }
-    if (support == SupportType.Fixed) {
-        drawLine(color = SupportColor, start = Offset(p.x, p.y + 12f), end = Offset(p.x, p.y + 20f), strokeWidth = 3f)
     }
 }
 
 private fun DrawScope.drawNodalLoads(
     vp: ModelerViewport,
     nodes: List<FrameNode>,
-    nodalLoads: List<NodalLoad>
+    nodalLoads: List<NodalLoad>,
+    textMeasurer: TextMeasurer,
+    context: android.content.Context
 ) {
     for (load in nodalLoads) {
         val node = nodes.firstOrNull { it.id == load.nodeId } ?: continue
@@ -786,14 +847,46 @@ private fun DrawScope.drawNodalLoads(
         val start = Offset(p.x - ux * len, p.y - uy * len)
         drawLine(color = LoadColor, start = start, end = p, strokeWidth = 2.6f)
         drawArrowHead(tip = p, direction = Offset(ux, uy), color = LoadColor)
+        // The number, not only the arrow: a diagram over an unlabelled load is a result with no stated cause.
+        drawLoadLabel(
+            text = context.getString(R.string.frame_nodal_load_format, magnitude) + " · " + load.loadCase,
+            anchor = Offset(start.x, start.y - 10f),
+            textMeasurer = textMeasurer
+        )
     }
+}
+
+/**
+ * A load's own value and case, beside the arrow that carries it.
+ *
+ * Drawn with a dark pill rather than bare text because a load arrow sits over the member, over the grid and over the
+ * bending moment band depending on the sign, and text with no ground of its own is unreadable over one of the three.
+ */
+private fun DrawScope.drawLoadLabel(text: String, anchor: Offset, textMeasurer: TextMeasurer) {
+    if (text.isEmpty()) return
+    val layout = textMeasurer.measure(
+        text = text,
+        style = TextStyle(color = LoadColor, fontSize = FrameCanvasType.caption, fontWeight = FontWeight.Bold)
+    )
+    val w = layout.size.width + 8f
+    val h = layout.size.height + 4f
+    val topLeft = Offset(anchor.x - w / 2f, anchor.y - h / 2f)
+    drawRoundRect(
+        color = LabelPill.copy(alpha = 0.82f),
+        topLeft = topLeft,
+        size = Size(w, h),
+        cornerRadius = CornerRadius(h / 2f, h / 2f)
+    )
+    drawText(textLayoutResult = layout, topLeft = Offset(topLeft.x + 4f, topLeft.y + 2f))
 }
 
 private fun DrawScope.drawMemberLoads(
     vp: ModelerViewport,
     nodes: List<FrameNode>,
     members: List<FrameMember>,
-    memberLoads: List<MemberLoad>
+    memberLoads: List<MemberLoad>,
+    textMeasurer: TextMeasurer,
+    context: android.content.Context
 ) {
     for (load in memberLoads) {
         val member = members.firstOrNull { it.id == load.memberId } ?: continue
@@ -813,11 +906,21 @@ private fun DrawScope.drawMemberLoads(
                 val tail = p + normal * 30f
                 drawLine(color = LoadColor, start = tail, end = tip, strokeWidth = 2.6f)
                 drawArrowHead(tip = tip, direction = (tip - tail) / ((tip - tail).getDistance().coerceAtLeast(0.01f)), color = LoadColor)
+                drawLoadLabel(
+                    text = context.getString(R.string.frame_point_load_format, load.value) + " · " + load.loadCase,
+                    anchor = tail + normal * 10f,
+                    textMeasurer = textMeasurer
+                )
             }
             MemberLoadType.Moment -> {
                 val t = if (member.getLength(nodes) > 0) (load.position / member.getLength(nodes)).toFloat() else 0.5f
                 val p = a + dir * (len * t.coerceIn(0f, 1f))
                 drawCircle(color = LoadColor, radius = 9f, center = p, style = Stroke(width = 2.4f))
+                drawLoadLabel(
+                    text = context.getString(R.string.frame_moment_load_format, load.value) + " · " + load.loadCase,
+                    anchor = p + normal * 20f,
+                    textMeasurer = textMeasurer
+                )
             }
             else -> {
                 val arrows = 5
@@ -832,6 +935,14 @@ private fun DrawScope.drawMemberLoads(
                         color = LoadColor.copy(alpha = 0.85f)
                     )
                 }
+                // Once for the run of arrows, not once per arrow: five copies of one number is five numbers to a
+                // reader, and the value belongs to the load rather than to any one arrow.
+                val mid = a + dir * (len * 0.5f)
+                drawLoadLabel(
+                    text = context.getString(R.string.frame_udl_format, load.value) + " · " + load.loadCase,
+                    anchor = mid + normal * 40f,
+                    textMeasurer = textMeasurer
+                )
             }
         }
     }
