@@ -5127,6 +5127,9 @@ object ElementDxfDrawings {
      *
      * @return the paper denominator (the scale) the fit settled on, or null when no standard scale fits.
      */
+    /** Paper millimetres kept clear between the drawing and a notes column beside it. */
+    private const val NOTES_COLUMN_GAP_MM = 10.0
+
     fun DxfExporter.sheet(
         title: String,
         widthMm: Double,
@@ -5138,10 +5141,19 @@ object ElementDxfDrawings {
         titleBelowNotes: Boolean = false,
         drawingShareOfWidth: Double = 0.5,
         bandShareOfPaper: Double = 0.5,
-        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." },
+        /**
+         * Paper millimetres given to a notes column on the right of the drawing, 0 for the notes band under it.
+         *
+         * A sheet that carries more basis than a stacked layout can hold gives the notes a column of their own: the
+         * drawing keeps the left of the paper, the band hangs from the drawing's top at the column's left edge, and the
+         * title block sits at the column's bottom. Off by default, so every sheet that does not pass it composes
+         * exactly as it did.
+         */
+        notesColumnMm: Double = 0.0
     ): Int? = notes(
         title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
-        drawingShareOfWidth, bandShareOfPaper, overflowLine
+        drawingShareOfWidth, bandShareOfPaper, overflowLine, notesColumnMm
     )
 
     /**
@@ -5162,10 +5174,19 @@ object ElementDxfDrawings {
         titleBelowNotes: Boolean = false,
         drawingShareOfWidth: Double = 0.5,
         bandShareOfPaper: Double = 0.5,
-        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." },
+        /**
+         * Paper millimetres given to a notes column on the right of the drawing, 0 for the notes band under it.
+         *
+         * A sheet that carries more basis than a stacked layout can hold gives the notes a column of their own: the
+         * drawing keeps the left of the paper, the band hangs from the drawing's top at the column's left edge, and the
+         * title block sits at the column's bottom. Off by default, so every sheet that does not pass it composes
+         * exactly as it did.
+         */
+        notesColumnMm: Double = 0.0
     ): Int? = ex.notes(
         title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
-        drawingShareOfWidth, bandShareOfPaper, overflowLine
+        drawingShareOfWidth, bandShareOfPaper, overflowLine, notesColumnMm
     )
 
     private fun DxfExporter.notes(
@@ -5194,6 +5215,15 @@ object ElementDxfDrawings {
          * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
          */
         overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." },
+        /**
+         * Paper millimetres given to a notes column on the right of the drawing, 0 for the notes band under it.
+         *
+         * A sheet that carries more basis than a stacked layout can hold gives the notes a column of their own: the
+         * drawing keeps the left of the paper, the band hangs from the drawing's top at the column's left edge, and the
+         * title block sits at the column's bottom. Off by default, so every sheet that does not pass it composes
+         * exactly as it did.
+         */
+        notesColumnMm: Double = 0.0,
         /**
          * Paper millimetres kept clear at the right of the sheet for a bar panel, 0 for a sheet that draws none.
          *
@@ -5295,7 +5325,10 @@ object ElementDxfDrawings {
             // its 24-character minimum: the band grew a line for every three words and ran down into the drawing, which
             // is the crossing DxfLayoutLintTest reports on the slab sheet.
             val share = if (panelColumnMm > 0.0) 0.0 else drawingShareOfWidth
-            val notesWidth = availableWidthMm * (1.0 - share) * denominator
+            // A notes column is a width of its own, in paper millimetres; without one the band wraps at a share of the
+            // paper's usable width, as it always has.
+            val notesWidth = if (notesColumnMm > 0.0) notesColumnMm * denominator
+            else availableWidthMm * (1.0 - share) * denominator
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
             // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
             // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
@@ -5304,20 +5337,28 @@ object ElementDxfDrawings {
             // before it is divided by it. It used to be compared as it stood: capMm is paper millimetres while fixedMm
             // and notePitch are model millimetres, so even with the share set the budget divided one ruler by another -
             // which is why the share could not simply be tuned to fix a runaway band.
-            val capMm = if (bandShareOfPaper > 0.0)
-                availableHeightMm * bandShareOfPaper * denominator else Double.MAX_VALUE
+            // The band's budget. Under the drawing it is a share of the PAPER's height, because the drawing is above
+            // it. In a column it has the paper's height to itself less the title block and the gaps around it, which is
+            // about twice the lines - 62 against 31 at six warnings and a 2.5 mm body text - and that is why the two
+            // formulas are different rather than one of them being a bug.
+            val capMm = if (notesColumnMm > 0.0)
+                (availableHeightMm - blockPaperH - 15.0) * denominator
+            else if (bandShareOfPaper > 0.0) availableHeightMm * bandShareOfPaper * denominator
+            else Double.MAX_VALUE
             val fixedMm = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + textHeight * 2.5
-            val lineBudget = if (bandShareOfPaper > 0.0)
-                ((capMm - fixedMm) / notePitch).toInt().coerceAtLeast(1) else Int.MAX_VALUE
+            val capped = bandShareOfPaper > 0.0 || notesColumnMm > 0.0
+            val lineBudget = if (capped) ((capMm - fixedMm) / notePitch).toInt().coerceAtLeast(1) else Int.MAX_VALUE
             val wrapped = ArrayList<String>()
             var dropped = 0
             for ((i, source) in summaryLines.withIndex()) {
                 val lines = wrapNoteLine(source, maxChars)
-                if (wrapped.size + lines.size <= lineBudget - (if (bandShareOfPaper > 0.0) 1 else 0)) wrapped.addAll(lines)
+                if (wrapped.size + lines.size <= lineBudget - (if (capped) 1 else 0)) wrapped.addAll(lines)
                 else { dropped = summaryLines.size - i; break }
             }
             if (dropped > 0) wrapped.addAll(wrapNoteLine(overflowLine(dropped), maxChars))
-            val notesTop = bottomMm - textHeight * 2.0 - topGap
+            // Under the drawing the band hangs from its bottom; in a column it starts at the drawing's top and runs
+            // down the column beside it.
+            val notesTop = if (notesColumnMm > 0.0) topMm else bottomMm - textHeight * 2.0 - topGap
             val notesHeight = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + wrapped.size * notePitch + textHeight * 0.5
             val notesBottom = notesTop - notesHeight
             val blockTop = notesBottom - textHeight - blockH * 0.25
@@ -5331,7 +5372,10 @@ object ElementDxfDrawings {
             // The same top the scale loop checks, so the height that is checked is the height that is fitted. It used
             // to read contentTop while the loop checked an augmented top, and a value computed and not used is how a
             // patch that looked right changed nothing.
-            val extentHeight = topMm - blockBottom + 2.0 * pad
+            // In a column the band and the drawing stand side by side, so the sheet is as tall as the taller of them;
+            // stacked, the band is below the drawing and the two heights add.
+            val extentHeight = if (notesColumnMm > 0.0) maxOf(topMm - bottomMm, notesTop - blockBottom) + 2.0 * pad
+            else topMm - blockBottom + 2.0 * pad
             return Band(textHeight, wrapped, notesTop, extra, extentHeight, blockTop, blockBottom, blockWidth, blockH)
         }
 
@@ -5349,6 +5393,9 @@ object ElementDxfDrawings {
         var left = contentLeft
         var right = contentRight
         var top = contentTop
+        // The notes column is as much of the sheet's width as the drawing is, so it is measured at every candidate and
+        // kept for the fit below: 0 when the notes are stacked under the drawing.
+        var columnModelMm = 0.0
         for (candidate in SheetPaper.STANDARD_SCALES) {
             // Anything queued after the flush above (a sheet that adds a dimension at the end) is still measured here.
             // The bound is for the MEASUREMENT, not for the write. Without it the height the loop tries grows with
@@ -5381,15 +5428,17 @@ object ElementDxfDrawings {
             val t = maxOf(
                 contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop, titles?.get(3) ?: contentTop
             )
+            columnModelMm = if (notesColumnMm > 0.0) (notesColumnMm + NOTES_COLUMN_GAP_MM) * candidate else 0.0
             if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
-                r - l + 2.0 * pad <= availableWidthMm * candidate) {
+                r - l + 2.0 * pad + columnModelMm <= availableWidthMm * candidate) {
                 band = candidateBand
                 left = l; right = r; top = t
                 break
             }
         }
         val fit = SheetPaper.fit(
-            SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm, availableWidthMm, availableHeightMm
+            SheetPaper.SHEET, right - left + 2.0 * pad + columnModelMm, band.extentHeightMm,
+            availableWidthMm, availableHeightMm
         )
         val extent = doubleArrayOf(left, right, top, band.extentHeightMm)
         lastSheetExtent = extent
@@ -5439,9 +5488,12 @@ object ElementDxfDrawings {
         val edge = maxOf(pad, SheetPaper.MARGIN_MM * fit.denominator)
         // The paper is centred on the drawing rather than hung off its left edge: the drawing is emitted at the origin and
         // cannot be moved after the fact, so the paper moves around it by half the width the sheet has spare.
-        val spareWidth = (fit.paper.widthMm * fit.denominator - (right - left) - 2.0 * edge).coerceAtLeast(0.0)
+        val spareWidth = (fit.paper.widthMm * fit.denominator - (right - left) - columnModelMm - 2.0 * edge)
+            .coerceAtLeast(0.0)
         val paperLeft = left - edge - spareWidth / 2.0
-        val paperBottom = written.blockBottom - edge
+        // The paper's bottom is the lowest thing on it: the title block under a stacked band, the drawing beside a
+        // column whose block ends higher.
+        val paperBottom = minOf(written.blockBottom, contentBottom) - edge
         val paperRight = paperLeft + fit.paper.widthMm * fit.denominator
         val paperTop = paperBottom + fit.paper.heightMm * fit.denominator
         // The panel's column is the paper's right edge, inside the margin. It is drawn before the dimension flush so the
@@ -5466,7 +5518,7 @@ object ElementDxfDrawings {
             val bw = written.blockWidthMm
             val bh = written.blockHeightMm
             val bx = paperRight - edge - bw
-            val by = paperBottom + edge
+            val by = if (notesColumnMm > 0.0) written.blockBottom else paperBottom + edge
             addPolyline(listOf(bx to by, bx + bw to by, bx + bw to by + bh, bx to by + bh), "TITLE", closed = true)
             addLine2D(bx + bw * 0.55, by, bx + bw * 0.55, by + bh, "TITLE")
             // The row divider stops at the column split. Run the full width it crosses the right column's text - on
@@ -5510,7 +5562,11 @@ object ElementDxfDrawings {
         // paperLeft + edge + the wrapped width is the paper's usable width by construction, so no element size can
         // put a note line past the border.
         written.wrapped.forEach { line ->
-            addText(paperLeft + edge, y, line, noteTextH, "TEXT")
+            addText(
+                if (notesColumnMm > 0.0) paperLeft + edge + (right - left) + NOTES_COLUMN_GAP_MM * fit.denominator
+                else paperLeft + edge,
+                y, line, noteTextH, "TEXT"
+            )
             y -= notePitch
         }
         // The scale this sheet was composed at. A caller that lays the drawing out itself needs it: the drawing's text
@@ -6086,5 +6142,5 @@ fun DxfExporter.sheet(
     overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
 ): Int? = ElementDxfDrawings.sheetOn(
     this, title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
-    drawingShareOfWidth, bandShareOfPaper, overflowLine
+    drawingShareOfWidth, bandShareOfPaper, overflowLine, notesColumnMm
 )
