@@ -206,6 +206,10 @@ fun FrameWorkspaceScreen(
     }
 
     val solved = result?.hasResults == true
+    // The row of member cards the page shows above the drawing, built once per result rather than per frame.
+    val cards = remember(members, concreteResults, steelResults) {
+        frameMemberCards(members, concreteResults, steelResults)
+    }
     val geometry = remember(nodes) { frameGeometryOf(nodes) }
     val steelDefaultSection = remember {
         SteelTables.getSectionByName("IPE 300")?.name
@@ -504,13 +508,23 @@ fun FrameWorkspaceScreen(
             }
         ) { padding ->
             Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-                // No results band. The strip that used to sit here read "results appear after the solve" at zero
-                // results and a row of member cards after them; either way it took the drawing's height, and on this
-                // page the drawing is the page. Results are opened from the app bar's results button, or from the
-                // canvas's own result chip once a solve has produced something to read.
+                // The results row, back where the approved 12 Dec arrangement had it: one small card per designed
+                // member, side by side, each opening the full card on tap. d4649965a (13 Dec) removed this call to give
+                // the canvas every pixel the header left, and 591dca002 then deleted the composables as unreachable
+                // code - both readings of the same mistake, because the strip was never unwanted, it was disconnected.
+                // It costs the drawing 150 dp of height and it is worth them: it is the only place the page states,
+                // without a tap, that a member was designed and whether it passed.
                 //
-                // The canvas takes every pixel the header leaves, and the popup measures against that box rather
-                // than against the screen: it is the drawing's room, not the window's.
+                // The canvas takes the rest of the height, and the popup measures against that box rather than
+                // against the screen: it is the drawing's room, not the window's.
+                Spacer(Modifier.height(6.dp))
+                FrameMemberCardStrip(
+                    cards = cards,
+                    nodes = nodes,
+                    hasResults = solved,
+                    onExpand = { expandedCard = memberCardFor(it) }
+                )
+                Spacer(Modifier.height(6.dp))
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
@@ -1029,7 +1043,8 @@ private fun FrameCanvasOverlay(
                     // passed in only when the page is solved (see the call site above, which guards it on `solved`),
                     // so this node is drawn exactly when there is a result to show. A device case that wants to know
                     // whether the solve produced anything waits on this rather than on wording, and rather than on
-                    // FrameMemberCardStrip's tags - that composable has no call site and its tags cannot appear.
+                    // the results strip's tags - the strip says "no member designed yet" for a solved model with no
+                    // designed member, which is a different state from no result at all.
                     AppText(
                         text = t("أقصى قيمة ", "Maximum ") + String.format(Locale.ROOT, "%.1f", maxValue.first) +
                             if (unit.isBlank()) "" else " $unit",
