@@ -72,12 +72,12 @@ class ECPAdvancedColumn(
         if (ecpCover == null) {
             coverMm = COVER
             coverNote =
-                "COVER ${fmt(COVER)} mm: ECP 203-2025 Table 4-13 was not read, because this design was given no " +
+                "COVER ${fmt(COVER)} mm: ECP 203 Table 4-13 was not read, because this design was given no " +
                     "exposure class and no durability row of Tables 2-21 to 2-23. ${fmt(COVER)} mm is the engine " +
                     "constant this path has always used, and it is Table 2-21's last row - cycles of wetting and " +
                     "drying - standing for every environment: above the print for a dry column, below it for a " +
                     "chloride or sea-water one. / " +
-                    "الغطاء ${fmt(COVER)} مم: لم يُقرأ جدول 4-13 من الكود المصري 203-2025، لأن هذا التصميم لم يُعطَ قسم " +
+                    "الغطاء ${fmt(COVER)} مم: لم يُقرأ جدول 4-13 من الكود المصري 203، لأن هذا التصميم لم يُعطَ قسم " +
                     "تعرض ولا صف متانة من الجداول 2-21 إلى 2-23. والقيمة ${fmt(COVER)} مم هي ثابت المحرك الذي " +
                     "استُخدم دائماً، وهي الصف الأخير من جدول 2-21 - دورات من البلل والجفاف - قائماً مقام كل بيئة: " +
                     "أعلى من المطبوع لعمود جاف، وأقل منه لعمود معرض للكلوريدات أو لماء البحر."
@@ -177,10 +177,10 @@ class ECPAdvancedColumn(
         // A design whose cover nobody chose goes on the warnings list as well as the notes: the constant is a number
         // that looks plausible, so the one surface it must not be quiet on is the one a reader skims for what is wrong.
         if (!coverChosen) warnings.add(
-            "Cover not read from ECP 203-2025: no exposure class and no durability row were supplied, so this design " +
+            "Cover not read from ECP 203: no exposure class and no durability row were supplied, so this design " +
                 "is sized on the ${fmt(COVER)} mm engine constant, which is Table 2-21's last row standing for every " +
                 "environment. Do not read this design as verified for cover. / " +
-                "الغطاء لم يُقرأ من الكود المصري 203-2025: لم يُعطَ قسم تعرض ولا صف متانة، فالتصميم مبني على ثابت " +
+                "الغطاء لم يُقرأ من الكود المصري 203: لم يُعطَ قسم تعرض ولا صف متانة، فالتصميم مبني على ثابت " +
                 "المحرك ${fmt(COVER)} مم، وهو الصف الأخير من جدول 2-21 قائماً مقام كل بيئة. لا تقرأ هذا التصميم " +
                 "متحققاً من الغطاء."
         )
