@@ -253,7 +253,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                     ResultRow(stringResource(R.string.rebar_weight_m), "${formatWeight(r.weightPerMeter)} kg/m")
                     ResultRow(stringResource(R.string.rebar_total_weight_label), "${formatWeight(r.totalWeight)} kg")
                     ResultRow(stringResource(R.string.rebar_total_len), "${formatLength(r.totalLength)} m")
-                    ResultRow(stringResource(R.string.rebar_qty_label), "${r.quantity} bars")
+                    ResultRow(stringResource(R.string.rebar_qty_label), stringResource(R.string.rebar_bars_count, r.quantity))
                     ResultRow(stringResource(R.string.rebar_bundle_wt), "${formatWeight(weightPerMeter(r.diameter) * 20)} kg")
                 }
             }
@@ -451,10 +451,13 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppText(stringResource(R.string.rebar_lap_type), modifier = Modifier.align(Alignment.CenterVertically))
-                    listOf("Tension", "Compression").forEach { t ->
+                    listOf(
+                        "Tension" to R.string.rebar_lap_tension,
+                        "Compression" to R.string.rebar_lap_compression
+                    ).forEach { (t, labelRes) ->
                         FilterChip(
                             selected = lapType == t, onClick = { lapType = t },
-                            label = { AppText(t) }
+                            label = { AppText(stringResource(labelRes)) }
                         )
                     }
                 }
@@ -587,17 +590,24 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
     ) {
         // Element type selector
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Beam", "Slab", "Column").forEach { t ->
+            listOf(
+                "Beam" to R.string.beam, "Slab" to R.string.slab, "Column" to R.string.column
+            ).forEach { (t, labelRes) ->
                 FilterChip(
                     selected = elementType == t, onClick = { elementType = t },
-                    label = { AppText(t) }
+                    label = { AppText(stringResource(labelRes)) }
                 )
             }
         }
 
         Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppText("${elementType} ${stringResource(R.string.rebar_schedule_inputs)}", fontWeight = FontWeight.Bold)
+                val elementLabelRes = when (elementType) {
+                    "Slab" -> R.string.slab
+                    "Column" -> R.string.column
+                    else -> R.string.beam
+                }
+                AppText("${stringResource(elementLabelRes)} ${stringResource(R.string.rebar_schedule_inputs)}", fontWeight = FontWeight.Bold)
 
                 when (elementType) {
                     "Beam" -> {

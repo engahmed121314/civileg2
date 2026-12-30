@@ -4678,4 +4678,7 @@
     <string name="mix_admixture_plasticizer">مُلدِّن</string>
     <string name="mix_admixture_superplasticizer">مُلدِّن فائق</string>
     <string name="mix_total_line">الإجمالي: %1$s kg/m³  (بدون الهواء والإضافات)</string>
+    <string name="rebar_lap_tension">شد</string>
+    <string name="rebar_lap_compression">ضغط</string>
+    <string name="rebar_bars_count">%1$d سيخ</string>
 </resources>

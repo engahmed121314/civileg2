@@ -4689,4 +4689,7 @@
     <string name="mix_admixture_plasticizer">Plasticizer</string>
     <string name="mix_admixture_superplasticizer">Superplasticizer</string>
     <string name="mix_total_line">Total: %1$s kg/m³  (excl. air &amp; admixture)</string>
+    <string name="rebar_lap_tension">Tension</string>
+    <string name="rebar_lap_compression">Compression</string>
+    <string name="rebar_bars_count">%1$d bars</string>
 </resources>
