@@ -2,7 +2,6 @@ package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.base.SeismicForceDistribution
 import com.civileg.app.domain.calculations.base.SpectrumValue
-import com.civileg.app.domain.drawing.SheetText
 import com.civileg.app.domain.entities.DesignCode
 import java.util.Locale
 import kotlin.math.abs
@@ -89,8 +88,6 @@ object SeismicDxfSheet {
     private const val LAYER_HATCH = "HATCH"
 
     // ── Sheet layout, in millimetres of model space ──────────────────────────
-    private const val SHEET_TITLE_Y = 212.0
-    private const val SHEET_SUBTITLE_Y = 204.0
     private const val CONTENT_TOP = 198.0
     private const val ELEV_TITLE_Y = 190.0
     private const val ELEV_MAX_H = 186.0
@@ -98,8 +95,6 @@ object SeismicDxfSheet {
     private const val RIGHT_X0 = 165.0
     private const val RIGHT_X1 = 390.0
 
-    private const val TITLE_H = 6.0
-    private const val SUB_H = 3.2
     private const val PANEL_H = 3.4
     private const val BODY_H = 2.8
     private const val CELL_H = 2.4
@@ -153,30 +148,34 @@ object SeismicDxfSheet {
         val storeyHeights = storeyHeightsM(levels)
         val uniformStorey = storeyHeights.isNotEmpty() && storeyHeights.all { abs(it - storeyHeights.first()) < 1e-6 }
 
-        // ── Sheet title ──────────────────────────────────────────────────────
-        ex.addViewTitle(0.0, SHEET_TITLE_Y, "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE", TITLE_H, LAYER_TEXT)
-        ex.addText(
-            0.0, SHEET_SUBTITLE_Y,
-            "${data.codeLabel}  |  " + (if (data.spectrumLabel.isBlank()) "" else "${data.spectrumLabel}  |  ") +
-                "${data.zoneLabel}  |  T1 = ${n(data.fundamentalPeriodS, 3)} s  |  V = ${n(data.baseShearKn, 2)} kN",
-            SUB_H, LAYER_TEXT
-        )
-
         drawElevation(ex, data, levels, heightMm, scale, uniformStorey)
         drawSpectrum(ex, data, curve)
-        val storeyTableBottom = drawStoreyTable(ex, data, levels)
+        drawStoreyTable(ex, data, levels)
         drawResultTable(ex, data, levels, uniformStorey)
-        drawNotes(ex, data, curve, scale, storeyTableBottom)
 
-        // ── Frame and title block, over everything that was drawn ────────────
-        val contentWidth = RIGHT_X1
-        val contentHeight = SHEET_TITLE_Y + TITLE_H
-        ex.addSheetFrame(
-            contentWidth = contentWidth,
-            contentHeight = contentHeight,
-            title = "SEISMIC ANALYSIS",
-            subtitle = data.codeLabel,
-            scaleText = "1:$scale (ELEVATION)"
+        // ── Paper, fit and title block, from the shared path ─────────────────
+        // This sheet used to assert its own paper: addSheetFrame wrapped the 390 x 194 drawing and a 214.5 x 60.06 notes
+        // block into a 470 x 580 mm sheet, which is larger than A3 before any scale is chosen, and the asserted 1:100
+        // then divided that into 4.7 x 5.8 mm of paper with 0.02 mm text. sheetOn measures what was actually emitted -
+        // the drawing's own bounds and the queued dimension extents - and solves the smallest standard scale at which
+        // the drawing, the notes band and the paper's 90 x 25 mm title block fit the sheet's usable area, so the
+        // denominator comes from the content instead of being asserted here. The elevation keeps its own 1:<scale>
+        // stick model, which is a model-space choice and is stated in the notes and in the panel title.
+        ex.sheet(
+            title = "SEISMIC ANALYSIS - EQUIVALENT LATERAL FORCE",
+            widthMm = RIGHT_X1,
+            heightMm = ELEV_TITLE_Y + PANEL_H,
+            line1 = data.codeLabel,
+            line2 = (if (data.spectrumLabel.isBlank()) "" else "${data.spectrumLabel}  |  ") +
+                "${data.zoneLabel}  |  T1 = ${n(data.fundamentalPeriodS, 3)} s  |  V = ${n(data.baseShearKn, 2)} kN",
+            summaryLines = notesLines(data, curve, scale),
+            // The notes are the sheet's basis and a reader of the sheet alone must see they exist; what does not fit the
+            // band is named in one line that points at the report, the same promise the first note already makes.
+            bandShareOfPaper = 0.45,
+            overflowLine = { n ->
+                "$n more " + (if (n == 1) "note is" else "notes are") +
+                    " printed in the PDF report under \"DESIGN NOTES\"; this sheet does not restate them."
+            }
         )
     }
 
@@ -495,13 +494,11 @@ object SeismicDxfSheet {
         return notes
     }
 
-    private fun drawNotes(
-        ex: DxfExporter,
+    private fun notesLines(
         data: SeismicSheetData,
         curve: List<SpectrumValue>,
-        scale: Int,
-        storeyTableBottom: Double
-    ) {
+        scale: Int
+    ): List<String> {
         val notes = mutableListOf<String>()
         // What moved, and where to. The sheet keeps everything a reader needs to read the picture - the table
         // convention, the stick model, the spectrum's axes and what this drawing is not - and the report carries the
@@ -546,16 +543,7 @@ object SeismicDxfSheet {
         // reaches the sheet as its stand-in line, which says the warning exists and is not a pass.
         for (w in data.warningsEn) notes.add(if (w.startsWith("WARNING")) "- $w" else "- WARNING: $w")
 
-        val noteTop = min(-24.0, storeyTableBottom - 6.0)
-        ex.addText(0.0, noteTop, "NOTES", PANEL_H, LAYER_TEXT)
-        var y = noteTop - ROW_H
-        val maxChars = SheetText.charsFor(RIGHT_X0 - 12.0, NOTE_H)
-        for (line in notes) {
-            for (wrapped in SheetText.wrapNote(line, maxChars)) {
-                ex.addText(0.0, y, wrapped, NOTE_H, LAYER_TEXT)
-                y -= NOTE_H * 1.55
-            }
-        }
+        return notes
     }
 
     /** The smallest step from {1, 2, 2.5, 5} x 10^n that splits [maxValue] into at most [maxIntervals] intervals. */
