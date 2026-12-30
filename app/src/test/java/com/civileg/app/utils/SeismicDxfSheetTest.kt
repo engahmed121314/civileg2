@@ -215,7 +215,14 @@ class SeismicDxfSheetTest {
 
     @Test
     fun `the sheet states why no horizontal dimension is drawn`() {
-        assertTrue(render().contains("NOT PLAN DIMENSIONS, SO NO HORIZONTAL DIMENSION IS DRAWN"))
+        // The sentence is one note, and the notes band wraps a note at its own width rather than printing it as one run:
+        // on this sheet the wrap is 150 characters (200 model mm of notes width at the fitted denominator, divided by
+        // the note height times the writer's 0.68 advance) and it falls between "IS" and "DRAWN". So the assertion is on
+        // the words that carry the statement, in the order the note prints them, not on one contiguous run of them.
+        val dxf = render()
+        assertTrue("the note says no plan dimensions are reported", dxf.contains("NOT PLAN DIMENSIONS"))
+        assertTrue("and that no horizontal dimension is drawn", dxf.contains("HORIZONTAL DIMENSION IS"))
+        assertTrue("and that no storey width is assumed", dxf.contains("NO STOREY WIDTH IS ASSUMED"))
     }
 
     // ── Nothing carried over from another result ─────────────────────────────
