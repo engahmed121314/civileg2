@@ -24,7 +24,7 @@ import kotlin.math.PI
  */
 class EcpColumnSteelBasisIsTheConcreteSectionTest {
 
-    private val engine = ECPColumn()
+    private val engine = ECPColumn(40.0)
     private val fcu = 30.0
     private val fy = 420.0
 
@@ -48,7 +48,7 @@ class EcpColumnSteelBasisIsTheConcreteSectionTest {
     }
 
     @Test
-    fun `a square column's minimum is unchanged, at 0.80 per cent of width times depth`() {
+    fun `a square column's minimum is unchanged, at zero point eight per cent of width times depth`() {
         val side = 250.0
         val r = design(side, side, loadKn = 200.0, circular = false)
         assertEquals("the square's concrete area is width x depth, as before",
