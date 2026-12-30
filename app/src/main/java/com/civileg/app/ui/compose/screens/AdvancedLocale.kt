@@ -253,6 +253,18 @@ internal object AdvancedLocale {
     "Ducts" to "قنوات الكابلات",
     "Anchorages" to "أجهزة التثبيت",
     "Grout" to "مونة الحقن",
+    "7-wire strand 9.5mm" to "ستراند 7 أسلاك \u20669.5mm\u2069",
+    "7-wire strand 11.1mm" to "ستراند 7 أسلاك \u206611.1mm\u2069",
+    "7-wire strand 12.7mm" to "ستراند 7 أسلاك \u206612.7mm\u2069",
+    "7-wire strand 15.2mm" to "ستراند 7 أسلاك \u206615.2mm\u2069",
+    "7-wire strand 18.0mm" to "ستراند 7 أسلاك \u206618.0mm\u2069",
+    "Single wire 5mm" to "سلك مفرد \u20665mm\u2069",
+    "Single wire 7mm" to "سلك مفرد \u20667mm\u2069",
+    "High-strength bar 25mm" to "سيخ عالي المقاومة \u206625mm\u2069",
+    "High-strength bar 32mm" to "سيخ عالي المقاومة \u206632mm\u2069",
+    // The unit in a strand or bar name is an isolated LTR run (U+2066 ... U+2069). Without the isolation the
+    // number is an Arabic number by the bidi rules and the unit beside it can reorder on an RTL line; the
+    // controls are the same ones the "English / Arabic" pairs above already carry.
     "Sustained live fraction (0 to 1)" to "نسبة الحمل الحي الدائم (0 إلى 1)",
     "Compression steel As' (mm²/m), 0 = declared none" to "حديد الضغط As' (مم²/م)، 0 = لا يوجد",
     "Compression steel depth d' (mm)" to "عمق حديد الضغط d' (مم)",

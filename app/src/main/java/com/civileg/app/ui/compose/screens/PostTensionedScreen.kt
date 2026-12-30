@@ -165,25 +165,25 @@ fun PostTensionedScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("fcu (MPa)", fcu, Modifier.weight(1f)) { fcu = it }
-                    NumberField("fy (MPa)", fy, Modifier.weight(1f)) { fy = it }
+                    NumberField(stringResource(R.string.pt_label_fcu), fcu, Modifier.weight(1f)) { fcu = it }
+                    NumberField(stringResource(R.string.pt_label_fy), fy, Modifier.weight(1f)) { fy = it }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("fpk (MPa)", fpk, Modifier.weight(1f)) { fpk = it }
-                    NumberField("fp0.1k (MPa)", fp01k, Modifier.weight(1f)) { fp01k = it }
+                    NumberField(stringResource(R.string.pt_label_fpk), fpk, Modifier.weight(1f)) { fpk = it }
+                    NumberField(stringResource(R.string.pt_label_fp01k), fp01k, Modifier.weight(1f)) { fp01k = it }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NumberField("\u2066Tendons / \u2067عدد الكابلات\u2069\u2069", numTendons, Modifier.weight(1f)) { numTendons = it }
-                    NumberField("Dead (kN/m)", deadLoad, Modifier.weight(1f)) { deadLoad = it }
+                    NumberField(stringResource(R.string.pt_label_dead), deadLoad, Modifier.weight(1f)) { deadLoad = it }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("Live (kN/m)", liveLoad, Modifier.weight(1f)) { liveLoad = it }
+                    NumberField(stringResource(R.string.pt_label_live), liveLoad, Modifier.weight(1f)) { liveLoad = it }
                     Spacer(Modifier.weight(1f))
                 }
             }
@@ -192,7 +192,7 @@ fun PostTensionedScreen(
                     label = "\u2066Tendon Type / \u2067نوع الكابل\u2069\u2069",
                     options = PTTendonType.entries,
                     selected = tendonType,
-                    display = { it.description },
+                    display = { AdvancedLocale.loc(it.displayName) },
                     onSelected = { tendonType = it }
                 )
             }
@@ -364,70 +364,70 @@ private fun PostTensionedResultContent(
         PostTensionedElevationDrawing(input = result.input, result = result)
 
         ResultCard("\u2066Prestress Design / \u2067تصميم الإجهاد المسبق\u2069\u2069") {
-            ResultRow("Required force", "${fmt(result.prestressDesign.requiredForce)} kN")
-            ResultRow("Jacking force", "${fmt(result.prestressDesign.jackingForce)} kN")
-            ResultRow("Initial stress", "${fmt(result.prestressDesign.initialStress)} MPa")
-            ResultRow("Effective stress", "${fmt(result.prestressDesign.effectiveStress)} MPa")
-            ResultRow("Eccentricity", "${fmt(result.prestressDesign.providedEccentricity)} mm")
-            ResultRow("Tendons", "${result.prestressDesign.numTendons} × ${result.input.tendonType.description}")
+            ResultRow(stringResource(R.string.pt_row_required_force), "${fmt(result.prestressDesign.requiredForce)} kN")
+            ResultRow(stringResource(R.string.pt_row_jacking_force), "${fmt(result.prestressDesign.jackingForce)} kN")
+            ResultRow(stringResource(R.string.pt_row_initial_stress), "${fmt(result.prestressDesign.initialStress)} MPa")
+            ResultRow(stringResource(R.string.pt_row_effective_stress), "${fmt(result.prestressDesign.effectiveStress)} MPa")
+            ResultRow(stringResource(R.string.pt_row_eccentricity), "${fmt(result.prestressDesign.providedEccentricity)} mm")
+            ResultRow(stringResource(R.string.pt_row_tendons), "${result.prestressDesign.numTendons} × ${AdvancedLocale.loc(result.input.tendonType.displayName)}")
         }
 
         ResultCard("\u2066Prestress Losses / \u2067فقد الإجهاد\u2069\u2069") {
-            ResultRow("Elastic shortening", "${fmt(result.losses.elasticShortening)} MPa")
-            ResultRow("Creep", "${fmt(result.losses.creep)} MPa")
-            ResultRow("Shrinkage", "${fmt(result.losses.shrinkage)} MPa")
-            ResultRow("Relaxation", "${fmt(result.losses.steelRelaxation)} MPa")
-            ResultRow("Friction", "${fmt(result.losses.friction)} MPa")
-            ResultRow("Anchorage slip", "${fmt(result.losses.anchorageSlip)} MPa")
+            ResultRow(stringResource(R.string.pt_row_elastic_shortening), "${fmt(result.losses.elasticShortening)} MPa")
+            ResultRow(stringResource(R.string.pt_row_creep), "${fmt(result.losses.creep)} MPa")
+            ResultRow(stringResource(R.string.pt_row_shrinkage), "${fmt(result.losses.shrinkage)} MPa")
+            ResultRow(stringResource(R.string.pt_row_relaxation), "${fmt(result.losses.steelRelaxation)} MPa")
+            ResultRow(stringResource(R.string.pt_row_friction), "${fmt(result.losses.friction)} MPa")
+            ResultRow(stringResource(R.string.pt_row_anchorage_slip), "${fmt(result.losses.anchorageSlip)} MPa")
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            ResultRow("Total losses", "${fmt(result.losses.total)} MPa (${fmt(result.losses.totalPercent)}%)", bold = true)
+            ResultRow(stringResource(R.string.pt_row_total_losses), "${fmt(result.losses.total)} MPa (${fmt(result.losses.totalPercent)}%)", bold = true)
         }
 
         ResultCard("\u2066Stress Check / \u2067فحص الإجهادات\u2069\u2069") {
-            ResultRow("Transfer top", stressText(result.stressCheck.transferTopCompression, result.stressCheck.transferTopTension))
-            ResultRow("Transfer bottom", stressText(result.stressCheck.transferBottomCompression, result.stressCheck.transferBottomTension))
-            ResultRow("Service top", stressText(result.stressCheck.serviceTopCompression, result.stressCheck.serviceTopTension))
-            ResultRow("Service bottom", stressText(result.stressCheck.serviceBottomCompression, result.stressCheck.serviceBottomTension))
+            ResultRow(stringResource(R.string.pt_row_transfer_top), stressText(result.stressCheck.transferTopCompression, result.stressCheck.transferTopTension))
+            ResultRow(stringResource(R.string.pt_row_transfer_bottom), stressText(result.stressCheck.transferBottomCompression, result.stressCheck.transferBottomTension))
+            ResultRow(stringResource(R.string.pt_row_service_top), stressText(result.stressCheck.serviceTopCompression, result.stressCheck.serviceTopTension))
+            ResultRow(stringResource(R.string.pt_row_service_bottom), stressText(result.stressCheck.serviceBottomCompression, result.stressCheck.serviceBottomTension))
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            ResultRow("Transfer safe", yesNo(result.stressCheck.isTransferSafe))
-            ResultRow("Service safe", yesNo(result.stressCheck.isServiceSafe))
+            ResultRow(stringResource(R.string.pt_row_transfer_safe), yesNo(result.stressCheck.isTransferSafe))
+            ResultRow(stringResource(R.string.pt_row_service_safe), yesNo(result.stressCheck.isServiceSafe))
         }
 
         ResultCard("\u2066Ultimate Strength / \u2067المقاومة القصوى\u2069\u2069") {
             ResultRow("φMn", "${fmt(result.ultimateStrength.flexuralCapacity)} kN.m")
-            ResultRow("Mu required", "${fmt(result.ultimateStrength.requiredMoment)} kN.m")
-            ResultRow("Flexure utilization", "${fmt(result.ultimateStrength.flexuralUtilization * 100)}%")
-            ResultRow("Shear capacity", if (result.ultimateStrength.shearCapacity.isNaN()) "\u2066Not assessed / \u2067لم يُقيَّم\u2069\u2069" else "${fmt(result.ultimateStrength.shearCapacity)} kN")
-            ResultRow("Shear required", "${fmt(result.ultimateStrength.requiredShear)} kN")
+            ResultRow(stringResource(R.string.pt_row_mu_required), "${fmt(result.ultimateStrength.requiredMoment)} kN.m")
+            ResultRow(stringResource(R.string.pt_row_flexure_utilization), "${fmt(result.ultimateStrength.flexuralUtilization * 100)}%")
+            ResultRow(stringResource(R.string.pt_row_shear_capacity), if (result.ultimateStrength.shearCapacity.isNaN()) "\u2066Not assessed / \u2067لم يُقيَّم\u2069\u2069" else "${fmt(result.ultimateStrength.shearCapacity)} kN")
+            ResultRow(stringResource(R.string.pt_row_shear_required), "${fmt(result.ultimateStrength.requiredShear)} kN")
             result.ultimateStrength.requiredStirrups?.let { s ->
-                ResultRow("Stirrups", "${s.legs}Ø${s.diameter.toInt()} @ ${fmt(s.spacing)} mm")
+                ResultRow(stringResource(R.string.pt_row_stirrups), "${s.legs}Ø${s.diameter.toInt()} @ ${fmt(s.spacing)} mm")
             }
         }
 
         ResultCard("\u2066Anchorage Zone / \u2067منطقة التثبيت\u2069\u2069") {
-            ResultRow("Bursting force", "${fmt(result.anchorageZone.burstingForce)} kN")
-            ResultRow("Spalling force", "${fmt(result.anchorageZone.spallingForce)} kN")
-            ResultRow("Bursting steel", "${fmt(result.anchorageZone.burstingReinforcement)} mm²")
-            ResultRow("Provide", "${result.anchorageZone.stirrupLegs}Ø${result.anchorageZone.stirrupDiameter.toInt()} @ ${fmt(result.anchorageZone.stirrupSpacing)} mm")
+            ResultRow(stringResource(R.string.pt_row_bursting_force), "${fmt(result.anchorageZone.burstingForce)} kN")
+            ResultRow(stringResource(R.string.pt_row_spalling_force), "${fmt(result.anchorageZone.spallingForce)} kN")
+            ResultRow(stringResource(R.string.pt_row_bursting_steel), "${fmt(result.anchorageZone.burstingReinforcement)} mm²")
+            ResultRow(stringResource(R.string.pt_row_provide), "${result.anchorageZone.stirrupLegs}Ø${result.anchorageZone.stirrupDiameter.toInt()} @ ${fmt(result.anchorageZone.stirrupSpacing)} mm")
         }
 
         ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-            ResultRow("Dead load", "${fmt(result.deflection.deadLoadDeflection)} mm")
-            ResultRow("Live load", "${fmt(result.deflection.liveLoadDeflection)} mm")
-            ResultRow("Prestress (upward)", "${fmt(result.deflection.prestressDeflection)} mm")
-            ResultRow("Long-term", "${fmt(result.deflection.longTermDeflection)} mm")
-            ResultRow("Total", "${fmt(result.deflection.totalDeflection)} mm", bold = true)
-            ResultRow("Allowable", "${fmt(result.deflection.allowableDeflection)} mm")
-            ResultRow("Safe", yesNo(result.deflection.isSafe))
+            ResultRow(stringResource(R.string.pt_row_dead_load), "${fmt(result.deflection.deadLoadDeflection)} mm")
+            ResultRow(stringResource(R.string.pt_row_live_load), "${fmt(result.deflection.liveLoadDeflection)} mm")
+            ResultRow(stringResource(R.string.pt_row_prestress_upward), "${fmt(result.deflection.prestressDeflection)} mm")
+            ResultRow(stringResource(R.string.pt_row_long_term), "${fmt(result.deflection.longTermDeflection)} mm")
+            ResultRow(stringResource(R.string.pt_row_total), "${fmt(result.deflection.totalDeflection)} mm", bold = true)
+            ResultRow(stringResource(R.string.pt_row_allowable), "${fmt(result.deflection.allowableDeflection)} mm")
+            ResultRow(stringResource(R.string.pt_row_safe), yesNo(result.deflection.isSafe))
         }
 
         ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
-            ResultRow("Concrete", "${fmt(result.quantity.concreteVolume)} m³")
-            ResultRow("Mild steel", "${fmt(result.quantity.rebarWeight)} kg")
-            ResultRow("PT tendons", "${fmt(result.quantity.ptTendonWeight)} kg")
-            ResultRow("Ducts", "${fmt(result.quantity.ductWeight)} kg")
-            ResultRow("Anchorages", "${fmt(result.quantity.anchorageWeight)} kg")
-            ResultRow("Grout", "${fmt(result.quantity.groutVolume)} m³")
+            ResultRow(stringResource(R.string.pt_row_concrete), "${fmt(result.quantity.concreteVolume)} m³")
+            ResultRow(stringResource(R.string.pt_row_mild_steel), "${fmt(result.quantity.rebarWeight)} kg")
+            ResultRow(stringResource(R.string.pt_row_pt_tendons), "${fmt(result.quantity.ptTendonWeight)} kg")
+            ResultRow(stringResource(R.string.pt_row_ducts), "${fmt(result.quantity.ductWeight)} kg")
+            ResultRow(stringResource(R.string.pt_row_anchorages), "${fmt(result.quantity.anchorageWeight)} kg")
+            ResultRow(stringResource(R.string.pt_row_grout), "${fmt(result.quantity.groutVolume)} m³")
         }
 
         if (result.warnings.isNotEmpty()) {
