@@ -715,18 +715,21 @@ class SBCAdvancedSlab {
 
         // SBC 304 Table 7.3.1.1 (minimum thickness of solid nonprestressed one-way slabs)
         // has four rows - l/20 simply supported, l/24 one end continuous, l/28 both ends continuous,
-        // l/10 cantilever - and no fixed-edge row; this path also designs no support negative moment at
-        // all. determineSupportType used to fold FIXED into the simply-supported row, so a condition the
-        // user declared was answered with a different one, silently. Refuse by name.
-        val sbcOneWayRows = SupportConditionNote.table(DesignCode.SBC, SupportConditionNote.Member.SOLID_ONE_WAY)
-            .mapNotNull { row -> row.divisor?.let { "l/${it.toInt()} ${row.condition.name.lowercase().replace('_', ' ')}" } }
-            .joinToString(", ")
+        // This path designs no support negative moment at all: it forms one span moment. determineSupportType used
+        // to fold FIXED into the simply-supported row, so a condition the user declared was answered with a
+        // different one, silently. Refuse by name.
+        //
+        // The refusal is a statement about this app, not about the code. Table 7.3.1.1 is a minimum-thickness table
+        // for solid nonprestressed one-way slabs and it says nothing about which support conditions a member may
+        // carry, so it cannot be the authority for refusing one; neither do 9.8.1.1 to 9.8.1.6. The message
+        // therefore says what the app does not do and offers the route, and it does not claim SBC forbids a fixed
+        // edge.
         val edges = listOf(supportConditions.edgeA, supportConditions.edgeB, supportConditions.edgeC, supportConditions.edgeD)
         require(edges.none { it == EdgeCondition.FIXED }) {
-            "fixed edge on a ribbed span: SBC 304 Table 7.3.1.1 (minimum thickness of solid nonprestressed " +
-                "one-way slabs) gives ${sbcOneWayRows} and no fixed-edge row; this path designs no support " +
-                "negative moment either, so a fixed edge cannot be honoured. Declare the edge continuous if the " +
-                "slab is monolithic with its support, or design the fixed-end moments outside the app."
+            "fixed edge on a ribbed span: this page designs one span moment and forms no support negative " +
+                "moment, so a fixed edge cannot be honoured here. SBC 304 does not forbid a fixed edge on a ribbed " +
+                "slab - the refusal is this app's scope, not the code's. Declare the edge continuous if the slab is " +
+                "monolithic with its support, or design the fixed-end moment on a page that forms one."
         }
 
         val warnings = mutableListOf<String>()
