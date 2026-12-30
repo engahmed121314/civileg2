@@ -508,7 +508,7 @@ fun RetainingWallScreen(
                                         // is what capped the spacing, and "actual 450.00 / limit 450.00 mm" would read
                                         // as a measurement of something.
                                         AppText(
-                                            if (check.notAssessed || check.informational) localizedCheckName(check.name) + ": " + (check.reason ?: "")
+                                            if (check.notAssessed || check.informational) localizedCheckName(check.name) + ": " + (check.detail ?: check.reason ?: "")
                                             else localizedCheckName(check.name),
                                             modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp
                                         )

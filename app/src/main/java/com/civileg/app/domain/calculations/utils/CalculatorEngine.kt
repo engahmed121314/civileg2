@@ -6222,8 +6222,10 @@ class CalculatorEngine @Inject constructor(
                 // sentence where the number would be, and a zero there would read as a pressure of zero.
                 notAssessed = it.notAssessed,
                 // A constraint the design was held to carries its sentence too, and carries no verdict: the ceiling is
-                // what capped the spacing, not a demand that passed or failed.
-                reason = if (it.notAssessed || it.informational) it.description else null,
+                // what capped the spacing, not a demand that passed or failed. It rides detail and not reason, because
+                // reason is reserved for a row that did not run, and an informational row did run.
+                reason = if (it.notAssessed) it.description else null,
+                detail = if (it.informational && !it.notAssessed) it.description else null,
                 informational = it.informational
             )
         }.toMutableList()

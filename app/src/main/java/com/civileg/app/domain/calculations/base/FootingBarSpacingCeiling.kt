@@ -58,6 +58,15 @@ object FootingBarSpacingCeiling {
     const val ECP_WALL_DISTRIBUTION_FLAT_MM = 200.0
 
     const val ECP_CLAUSE = "ECP 203 6-3-1-2-6-4"
+
+    /**
+     * ECP 203 6-5-2-5-1, the wall's own clause: the spacing between a wall's vertical bars shall not exceed 250 mm.
+     * One flat number, no thickness term - the same shape as the slab number below and a different clause.
+     */
+    const val ECP_WALL_FLAT_MM = 250.0
+
+    /** The clause the wall's 250 mm is read from: ECP 203 6-5-2-5-1, the wall's own vertical-reinforcement item. */
+    const val ECP_WALL_CLAUSE = "ECP 203 6-5-2-5-1"
     const val ACI_CLAUSE = "ACI 318 7.7.2.3"
     const val SBC_CLAUSE = "SBC 304 7.7.2.3"
 
@@ -96,7 +105,7 @@ object FootingBarSpacingCeiling {
      * name on it.
      */
     fun ofWall(code: DesignCode, thicknessMm: Double = Double.NaN): BarSpacingCeiling = when (code) {
-        DesignCode.ECP -> BarSpacingCeiling(CEILING_NOT_READ, "not read for a wall", ECP_CLAUSE)
+        DesignCode.ECP -> BarSpacingCeiling(ECP_WALL_FLAT_MM, "250 mm", ECP_WALL_CLAUSE)
         DesignCode.ACI -> lesserOf(code, thicknessMm, ACI_WALL_CLAUSE)
         DesignCode.SBC -> lesserOf(code, thicknessMm, SBC_WALL_CLAUSE)
     }
