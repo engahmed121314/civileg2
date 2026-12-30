@@ -449,6 +449,14 @@ class PostTensionedTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
+    fun `C-13 deflection limit is L over 450 for a cantilever`() {
+        // ECP 203-2025 4-1-3-4-2 (printed 4-63): Eq [4-74] L/250 for beams and one- and two-way
+        // slabs, Eq [4-75] L/450 for cantilevers. Span 10 m -> 40.00 mm and 22.222 mm.
+        val cantilever = beamInput().copy(supportType = PTSupportType.Cantilever)
+        assertEquals(22.222222, ecp.calculateDeflection(cantilever, ecp.calculateLosses(cantilever)).allowableDeflection, 1e-6)
+    }
+
+    @Test
     fun `prestress deflection is upward and total is within L over 250`() {
         val input = beamInput()
         val deflection = ecp.calculateDeflection(input, ecp.calculateLosses(input))
