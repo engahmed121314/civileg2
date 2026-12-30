@@ -50,7 +50,7 @@ class ECPWallOpening : WallOpeningDesign {
     private data class VerticalRow(val ratio: Double, val ar: String, val en: String)
 
     /**
-     * جدول 6-14 (ECP 203/2025، مطبوع 6-62): أدنى نسبة مئوية للتسليح الرأسي للحوائط، إجمالي الوجهين.
+     * جدول 6-14 (ECP 203/2025): أدنى نسبة مئوية للتسليح الرأسي للحوائط، إجمالي الوجهين.
      * الأعمدة: fy = 240 / fy >= 350 وfcu <= 30 / fy >= 350 وfcu >= 40. الصفوف بحسب حالة الإجهاد.
      * الحالة غير المذكورة تأخذ الصف الحاكم — القطاع المعرض بأكمله لإجهادات شد — ويُسمّى الصف على اللوحة.
      * درجة بين 240 و350 ليس لها عمود في الجدول، فتُؤخذ القيمة الأكبر للعمود وتُسمّى.
@@ -73,7 +73,7 @@ class ECPWallOpening : WallOpeningDesign {
             WallOpeningDesign.WallStressState.BENDING -> {
                 // وجه الشد وحده، ويشترط الجدول ألا يقل المجموع عن 0.40% — أي 0.20% لكل وجه هنا.
                 // القيم 0.15 و0.18 هما عمودا الجدول، والعلاقة الخطية بينهما ليست استنتاجاً: بند 6-5-2-2-1
-                // (مطبوع 6-61) ينص على أن النسبة تُؤخذ من العلاقة الخطية للنسب السابقة في حالة 30 < fcu < 40.
+                // ينص على أن النسبة تُؤخذ من العلاقة الخطية للنسب السابقة في حالة 30 < fcu < 40.
                 val tensionFace = when {
                     !highGrade -> 0.0025
                     fcu <= 30.0 -> 0.0015
@@ -114,7 +114,7 @@ class ECPWallOpening : WallOpeningDesign {
         private fun area(dia: Double) = PI * dia * dia / 4.0
 
         /**
-         * جدول 4-1 (ECP 203/2025، مطبوع 4-6): Rmax لكل رتبة صلب. الدرجة بين رتبتين تأخذ رتبة الصلب
+         * جدول 4-1 (ECP 203/2025): Rmax لكل رتبة صلب. الدرجة بين رتبتين تأخذ رتبة الصلب
          * الأعلى تالياً، وقيمتها هي الأقل في Rmax — أي الاتجاه المتحفظ. الجدول ينتهي عند 700، وما فوقها
          * يأخذ آخر صف (0.155)، وهو الأقل أيضاً. والجدول لا ينص على أي استيفاء بين الرتب — حاشيته الوحيدة
          * تتعلق بجداول إجهاد الخضوع — فلا يُستوفى بينها.
@@ -209,7 +209,8 @@ class ECPWallOpening : WallOpeningDesign {
         // (صف القطاع المعرض بأكمله لإجهادات شد) ويُسمّى الصف على اللوحة.
         val vRow = table614VerticalRow(inputs.stressState, fy, fcu)
         val rhoV = vRow.ratio
-        val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // جدول 6-14
+        // بند 6-2-5-2-2 (التسليح الأفقي): 0.30% لدرجة 240 و0.25% لما فوقها. جدول 6-14 للرأسي وحده.
+        val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025
 
         // ───────── اختيار قطر الكانات وقطر التسليح السفلي ─────────
         // الأولوية: مقطع قابل للتصميم وناجح وعملي، ثم قابل وناجح، ثم نطاق وسطي
@@ -247,7 +248,7 @@ class ECPWallOpening : WallOpeningDesign {
         val ratioClear = if (d > 0.0) clear / d else Double.POSITIVE_INFINITY
         val mode = tr.mode
 
-        // ───────── شبكة الحائط (جدول 6-14) ─────────
+        // ───────── شبكة الحائط (رأسي: جدول 6-14؛ أفقي: بند 6-2-5-2-2) ─────────
         val vDia = 10.0                                    // >= 10 مم
         val asVFace = rhoV * t * 1000.0 / 2.0              // مم²/م لكل وجه
         val vSpacing = min(250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
@@ -256,8 +257,37 @@ class ECPWallOpening : WallOpeningDesign {
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("شبكة الحائط (جدول \u200e6-14\u200e، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
-        stepsEn.add("Wall mesh (Table 6-14, ${vRow.en}): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m each face -> Ø${vDia.toInt()}@${fmt(vSpacing)}, horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m each face -> Ø${hDia.toInt()}@${fmt(hSpacing)}")
+        steps.add("شبكة الحائط (رأسي: جدول \u200e6-14\u200e، ${vRow.ar}؛ أفقي: بند \u200e6-2-5-2-2\u200e): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        stepsEn.add("Wall mesh (vertical: Table 6-14, ${vRow.en}; horizontal: clause 6-2-5-2-2): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m each face -> Ø${vDia.toInt()}@${fmt(vSpacing)}, horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m each face -> Ø${hDia.toInt()}@${fmt(hSpacing)}")
+
+        // ───────── كانات حيوية مغلقة (بند 6-2-5-2-2) ─────────
+        // The same clause that gives the horizontal percentage adds closed ties when the vertical steel exceeds 1 %
+        // of the section or the wall is wholly in compression: not less than 6 mm or 0.25 of the vertical bar
+        // diameter, whichever is larger, tying vertical and horizontal on both faces through the wall thickness, at
+        // not less than four points per square metre. Four points per square metre is a 500 mm grid, which is
+        // arithmetic on the printed rule, not a second rule. Both conditions are known here already.
+        val tiesByRatio = rhoV > 0.01
+        val tiesByState = inputs.stressState == WallOpeningDesign.WallStressState.WHOLLY_IN_COMPRESSION
+        val tiesRequired = tiesByRatio || tiesByState
+        val tieDia = max(6.0, 0.25 * vDia)
+        val tieSpacing = 500.0
+        val tieBecauseAr = when {
+            tiesByRatio && tiesByState -> "التسليح الرأسي ${fmt1(rhoV * 100)}% أكبر من 1% والحائط كله في ضغط"
+            tiesByRatio -> "التسليح الرأسي ${fmt1(rhoV * 100)}% أكبر من 1%"
+            else -> "الحائط كله في ضغط"
+        }
+        val tieBecauseEn = when {
+            tiesByRatio && tiesByState -> "vertical steel ${fmt1(rhoV * 100)}% exceeds 1 % and the wall is wholly in compression"
+            tiesByRatio -> "vertical steel ${fmt1(rhoV * 100)}% exceeds 1 %"
+            else -> "the wall is wholly in compression"
+        }
+        if (tiesRequired) {
+            steps.add("كانات حيوية مغلقة (بند \u200e6-2-5-2-2\u200e): مطلوبة لأن $tieBecauseAr. قطرها لا يقل عن 6 مم أو 0.25 من قطر التسليح الرأسي أيهما أكبر = Φ${tieDia.toInt()}، تربط الرأسي والأفقي على الوجهين مخترقة سمك الحائط، بواقع 4 نقاط على الأقل في المتر المسطح أي شبكة ${tieSpacing.toInt()} مم في الاتجاهين")
+            stepsEn.add("Closed ties (clause 6-2-5-2-2): required because $tieBecauseEn. Not less than 6 mm or 0.25 of the vertical bar diameter, whichever is larger = Ø${tieDia.toInt()}, tying vertical and horizontal steel on both faces through the wall thickness, at not less than four points per square metre, which is a ${tieSpacing.toInt()} mm grid each way")
+        } else {
+            steps.add("كانات حيوية مغلقة (بند \u200e6-2-5-2-2\u200e): غير مطلوبة، فالتسليح الرأسي ${fmt1(rhoV * 100)}% لا يزيد على 1% والحائط ليس كله في ضغط")
+            stepsEn.add("Closed ties (clause 6-2-5-2-2): not required, since the vertical steel ${fmt1(rhoV * 100)}% does not exceed 1 % and the wall is not wholly in compression")
+        }
 
         // The depth the refusal below quotes: with the smallest bars tried, this is the largest effective depth any
         // trial can have, so a non-positive value here means no trial has one.
