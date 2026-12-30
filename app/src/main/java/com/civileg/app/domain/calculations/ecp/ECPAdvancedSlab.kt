@@ -64,7 +64,7 @@ class ECPAdvancedSlab {
             is SlabType.Solid -> designSolidSlab(slabType, fcu, fy, totalLoad, loadCombination)
             is SlabType.OneWay -> designOneWaySlabType(slabType, fcu, fy, totalLoad, loadCombination)
             is SlabType.TwoWay -> designTwoWaySlabType(slabType, fcu, fy, totalLoad, loadCombination)
-            is SlabType.Hordi -> designHordiSlab(slabType, fcu, fy, totalLoad)
+            is SlabType.Hordi -> designHordiSlab(slabType, fcu, fy, totalLoad, slabType.supportConditions)
             is SlabType.Waffle -> designWaffleSlab(slabType, fcu, fy, totalLoad)
             is SlabType.PostTensioned -> designPostTensionedSlab(slabType, fcu, fy, totalLoad)
             is SlabType.Precast -> designPrecastSlab(slabType, fcu, fy, totalLoad)
@@ -161,10 +161,27 @@ class ECPAdvancedSlab {
         slab: SlabType.Hordi,
         fcu: Double,
         fy: Double,
-        totalLoad: Double
+        totalLoad: Double,
+        supportConditions: SlabSupportConditions
     ): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
+        // The page asks for the edge condition, so the design has to read it. This path computes one moment,
+        // w L^2 / 8, the simply supported span moment; it designs no support negative moment, and a fixed edge is
+        // exactly a support moment. Refusing it is a statement about this app, not about the code: nothing in
+        // ECP 203 chapter 6 forbids a fixed edge on a hollow-block slab, and the refusal says so in those words
+        // instead of borrowing a thickness table that says nothing about supports.
+        val edges = listOf(
+            supportConditions.edgeA, supportConditions.edgeB,
+            supportConditions.edgeC, supportConditions.edgeD
+        )
+        require(edges.none { it == EdgeCondition.FIXED }) {
+            "A fixed edge on a hollow-block slab needs a support negative moment, and this page designs only the " +
+                "span moment w L^2/8: no support moment is formed here, so a fixed edge is refused rather than " +
+                "designed as a simple span. Use a continuous edge if the support moment is designed elsewhere, or " +
+                "the One-Way slab page for a fixed-end member / " +
+                "الطرف المثبّت يحتاج عزوم ركيزة وهذه الصفحة تحسب عزم البحر فقط: استخدم طرفًا مستمرًا أو صفحة البلاطة باتجاه واحد"
+        }
         val ribSpacing = slab.ribSpacing / 1000.0  // m
         val loadPerRib = totalLoad * ribSpacing     // kN/m (الحمولة التصميمية لكل كمرتة)
         
@@ -200,6 +217,15 @@ class ECPAdvancedSlab {
         val asProvided = numBars * barArea
         
         codeNotes.add("ECP 203: Hordi Slab (Section 6.4)")
+        codeNotes.add(
+            if (edges.any { it == EdgeCondition.CONTINUOUS })
+                "The moment used is the simply supported span moment w L^2/8. The continuous edge is read and " +
+                    "reported, but this page forms no support negative moment for it, so the continuity is not " +
+                    "designed: a support moment has to come from a page that computes one."
+            else
+                "Edge condition read: simply supported on all four edges, which is the condition this page's " +
+                    "w L^2/8 span moment is formed for."
+        )
         codeNotes.add(String.format("Ribs: %.0fmm c/c, Load/rib: %.1f kN/m", slab.ribSpacing, loadPerRib))
         codeNotes.add(String.format("Mu = %.1f kN.m, K = %.3f", maxMoment, K))
         
