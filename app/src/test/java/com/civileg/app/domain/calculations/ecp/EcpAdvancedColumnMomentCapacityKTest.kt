@@ -34,15 +34,15 @@ class EcpAdvancedColumnMomentCapacityKTest {
     /**
      * One column, and the bracing condition is an argument rather than a default.
      *
-     * These cases are about Eq 4-4 and Table 4-1 - the K limit and the lever arm - and the bracing condition cannot move
-     * either of them on this section: H0 for a fixed-fixed member of 4.0 m is 0.7 x 4000 = 2800 mm (6-33a), and lambda
-     * about the smaller side is 2800 / 300 = 9.33, which is below the UNBRACED limit of 10 as well as the braced one of
-     * 15. So the column is short under either condition and carries no second-order moment either way.
+     * These cases are about Eq 4-4 and Table 4-1 - the K limit and the lever arm - and since 6-4-5-1 the bracing
+     * condition is part of He, so it decides which column these cases are run on: at alpha 10, Eq 6-33 gives He = H0 =
+     * 4000 mm braced, lambda 13.33 about the smaller side, inside the braced 15; Eq 6-34 gives He = 4 H0 = 16000 mm
+     * unbraced, lambda 53.33, over the unbraced 10 and slender.
      *
-     * The argument is passed as `braced = false` at every call site, which is the stricter of the two conditions and the
-     * one that would fail first if a future change made this section slender. `theBracingConditionCannotMoveTheseCases`
-     * below pins that claim by running one case both ways and asserting the two results are identical, so the sentence
-     * above is a test and not a comment.
+     * That is why the call sites are split rather than all alike. The two cases about the K limit itself run braced: on
+     * the unbraced He this section needs 6000 mm2 of steel - the 4 per cent of Ag ceiling - at every moment from 40 to
+     * 200 kN.m, so it is not a designed section and there is no K of its own to read. The case that runs both ways,
+     * `theBracingConditionMovesHeAndTheDesign`, states what moves and what does not.
      */
     private fun design(pu: Double, mx: Double, braced: Boolean) = engine.designAdvancedColumn(
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
@@ -105,32 +105,43 @@ class EcpAdvancedColumnMomentCapacityKTest {
     }
 
     @Test
-    fun `theBracingConditionCannotMoveTheseCases`() {
-        // 2800 / 300 = 9.33 is below the unbraced limit of 10, so this column is short either way and no second-order
-        // moment exists under either condition. If a future change made it slender, the two results would part company
-        // here - and the unbraced run, which is the stricter limit, is the one every other case in this file uses.
+    fun `theBracingConditionMovesHeAndTheDesign`() {
+        // The old form of this test asserted the two runs were identical, on 0.7 x 4000 = 2800 mm under both
+        // conditions. 6-4-5-1 makes the condition part of He, so they are two columns: braced H0 = 4000 mm and short at
+        // 13.33, unbraced 4 H0 = 16000 mm and slender at 53.33. What it can still pin is that the capacity equation
+        // does not move with the condition - it is formed from the steel the section carries, so it holds in both runs
+        // even though the two runs demand different steel.
         val unbraced = design(pu = 1200.0, mx = 230.0, braced = false)
         val braced = design(pu = 1200.0, mx = 230.0, braced = true)
-        // designMomentX is null on a column that is not slender - the row only exists when a second-order moment does -
-        // so the two nulls being equal is itself part of what this pins.
-        assertEquals("the design moment about X", braced.designMomentX, unbraced.designMomentX)
-        assertEquals("the moment capacity", braced.momentCapacityX, unbraced.momentCapacityX, 0.0)
-        assertEquals("the steel the section needs", braced.reinforcementResult.astRequired,
-            unbraced.reinforcementResult.astRequired, 0.0)
+        assertEquals("Eq 6-33 at alpha 10 gives He = H0", 4000.0, braced.effectiveLength, 1e-6)
+        assertEquals("Eq 6-34 at alpha 10 gives He = 4 H0", 16000.0, unbraced.effectiveLength, 1e-6)
+        assertFalse("lambda 13.33 is inside the braced 15, so this run is short", braced.isSlender)
+        assertTrue("lambda 53.33 is over the unbraced 10, so this run is slender", unbraced.isSlender)
+        assertEquals("Eq 4-1 and 4-2 at the braced run's own steel",
+            eq41Capacity(braced.reinforcementResult.astProvided), braced.momentCapacityX, 1e-6)
+        assertEquals("and at the unbraced run's own steel",
+            eq41Capacity(unbraced.reinforcementResult.astProvided), unbraced.momentCapacityX, 1e-6)
+        // The engine's own numbers for this section at 1200 kN and 230 kN.m, and the reason the rest of the file runs
+        // braced: the braced run designs 2250 mm2, the unbraced one sits on the 4 per cent ceiling of 6000 mm2.
+        assertEquals("braced, this demand needs 2250 mm2", 2250.0, braced.reinforcementResult.astRequired, 1e-6)
+        assertEquals("unbraced it sits on the 4 per cent ceiling", 6000.0, unbraced.reinforcementResult.astRequired, 1e-6)
     }
 
     @Test
     fun `the card says the section needs compression steel when K is over the line`() {
-        val over = design(pu = 1200.0, mx = 230.0, braced = false)
+        // Both runs are braced. On the unbraced He of 4 H0 = 16000 mm this section demands the 4 per cent ceiling at
+        // every moment from 40 to 200 kN.m, K 0.4958 throughout, so no inside-the-line case exists unbraced; braced,
+        // He is 4000 mm and K is the section's own again.
+        val over = design(pu = 1200.0, mx = 230.0, braced = true)
         val notes = over.codeNotes.joinToString("\n")
         assertTrue("the note must name the limit and the need: $notes", notes.contains("needs compression steel"))
         assertTrue("and print the code's K_max: $notes", notes.contains("0.1240"))
-        val under = design(pu = 1200.0, mx = 180.0, braced = false)
+        val under = design(pu = 1200.0, mx = 180.0, braced = true)
         val underNotes = under.codeNotes.joinToString("\n")
         assertFalse("a section inside the line must not carry that note: $underNotes",
             underNotes.contains("needs compression steel"))
         // Inside the line the capacity is now the equation's own lever arm rather than the flat 0.8 d, and that arm is
-        // LONGER than 0.8 d at light steel (0.83 d here), so this one case prints a larger capacity than before. That is
+        // LONGER than 0.8 d at light steel (0.838 d here), so this one case prints a larger capacity than before. That is
         // the loosening this change carries, it is stated here rather than left to be found, and it is the exact
         // arithmetic the beam page already uses for the same section.
         val asProvided = under.reinforcementResult.astProvided
