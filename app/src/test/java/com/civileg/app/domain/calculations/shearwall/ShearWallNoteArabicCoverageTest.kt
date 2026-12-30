@@ -137,6 +137,31 @@ class ShearWallNoteArabicCoverageTest {
         assertEquals("these flexure reasons would print in English: $unworded", emptyList<String>(), unworded)
     }
 
+    /**
+     * The sample a band note is checked with has to sit inside the band the note names, or the harness is
+     * asserting a sentence against a state the engine cannot produce. Read from the engine's own literals rather
+     * than from a copy typed here, so a band that is re-worded or re-banded is covered by the same check.
+     */
+    @Test
+    fun `a band note is sampled with a ratio its own band allows`() {
+        val src = File(root, "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPShearWall.kt").readText()
+        val bands = emissionArgs(src)
+            .filter { it.literal && it.text.startsWith("Coupling beam (6-8-3-7") && it.text.contains("Ln/h = ") }
+        assertEquals("the three band notes are the ones this checks: $bands", 3, bands.size)
+        for (arg in bands) {
+            val ratio = Regex("""Ln/h = (\S+?),""").find(arg.text)?.groupValues?.get(1)?.toDoubleOrNull()
+            assertNotNull("this band note carries no ratio: ${arg.text}", ratio)
+            when {
+                arg.text.contains("at or above 4") ->
+                    assertTrue("sampled below its own band: ${arg.text}", ratio!! >= 4.0)
+                arg.text.contains("at or below 2") ->
+                    assertTrue("sampled above its own band: ${arg.text}", ratio!! <= 2.0)
+                arg.text.contains("between 2 and 4") ->
+                    assertTrue("sampled outside its own band: ${arg.text}", ratio!! > 2.0 && ratio < 4.0)
+            }
+        }
+    }
+
     @Test
     fun `an unrecognised note is kept rather than lost`() {
         val unknown = "A note no wording covers."
@@ -239,14 +264,31 @@ class ShearWallNoteArabicCoverageTest {
 
     private val printf = Regex("""%[-+0,(]*\d*(?:\.\d+)?([dfseEgGxX%])""")
 
-    /** `%.2f` becomes 1.2 and `%d` becomes 1, so a formatted note reads like the text the engine emits. */
-    private fun sampleValues(s: String): String = printf.replace(s) { m ->
-        when (m.groupValues[1]) {
-            "%" -> "%"
-            "d" -> "1"
-            "f" -> "1.2"
-            "s" -> "X"
-            else -> "1"
+    /**
+     * `%.2f` becomes a number the sentence it sits in can be true of, and `%d` becomes 1, so a formatted note
+     * reads like the text the engine emits.
+     *
+     * The number used to be 1.2 for every placeholder, and that turned a band note into a contradiction: the
+     * sentence for Ln/h at or above 4 was sampled as "Ln/h = 1.2, at or above 4", which is not a state the page
+     * can reach - the engine picks one of three literals by the band - and the failure it produced read as a page
+     * defect rather than a harness sample. A ratio is now taken from the band the sentence itself names, so the
+     * sample cannot contradict the text it is checking.
+     */
+    private fun sampleValues(s: String): String {
+        val ratio = when {
+            s.contains("at or above 4") -> "4.00"
+            s.contains("at or below 2") -> "1.20"
+            s.contains("between 2 and 4") -> "3.00"
+            else -> null
+        }
+        return printf.replace(s) { m ->
+            when (m.groupValues[1]) {
+                "%" -> "%"
+                "d" -> "1"
+                "f" -> ratio ?: "1.2"
+                "s" -> "X"
+                else -> "1"
+            }
         }
     }
 

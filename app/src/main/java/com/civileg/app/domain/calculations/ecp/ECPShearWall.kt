@@ -452,59 +452,74 @@ class ECPShearWall : ShearWallDesign {
             val lnOverH = cbLn / cbH
             when {
                 lnOverH >= 4.0 -> codeNotes.add(
-                    "Coupling beam (6-8-3-7 أ): Ln/h = %.2f, at or above 4, so the beam follows the frame-beam " +
-                        "conditions of 6-8-2-3-1.".format(lnOverH))
+                    ("Coupling beam (6-8-3-7 أ): Ln/h = %.2f, at or above 4, so the beam follows the frame-beam " +
+                        "conditions of 6-8-2-3-1, which ask for no diagonal reinforcement. The four-bars-per-group " +
+                        "minimum, Eq 6-66 and its 0.7 sqrt(fcu/gamma_c) cap are the requirements of 6-8-3-7 (د) for " +
+                        "a beam reinforced with diagonal groups, and this band is not offered that route: those " +
+                        "rows are not run for this beam and no diagonal figure is printed.").format(lnOverH))
                 lnOverH <= 2.0 -> codeNotes.add(
-                    "Coupling beam (6-8-3-7 ب): Ln/h = %.2f, at or below 2, so it is reinforced with two " +
-                        "intersecting groups of diagonal bars symmetric about midspan (Fig 6-44).".format(lnOverH))
+                    ("Coupling beam (6-8-3-7 ب): Ln/h = %.2f, at or below 2, so it is reinforced with two " +
+                        "intersecting groups of diagonal bars symmetric about midspan (Fig 6-44).").format(lnOverH))
                 else -> codeNotes.add(
-                    "Coupling beam (6-8-3-7 ج): Ln/h = %.2f, between 2 and 4, so either the 6-8-2-3-1 conditions " +
-                        "or the two diagonal groups of Fig 6-44 apply.".format(lnOverH))
+                    ("Coupling beam (6-8-3-7 ج): Ln/h = %.2f, between 2 and 4, so either the 6-8-2-3-1 conditions " +
+                        "or the two diagonal groups of Fig 6-44 apply.").format(lnOverH))
             }
             val cbB = input.couplingBeamLength
             val cbD = input.couplingBeamEffectiveDepth
             val nDiag = input.couplingDiagonalBarCount
             val dDiag = input.couplingDiagonalBarDiameter
             val alphaDeg = input.couplingDiagonalAngleDeg
-            if (nDiag != null && dDiag != null && dDiag > 0.0) {
-                // 6-8-3-7 (د): each diagonal group holds at least four bars.
-                safetyChecks.add(ShearWallSafetyCheck(
-                    "Diagonal bars per group (6-8-3-7 د)", nDiag.toDouble(), 4.0, "bars",
-                    nDiag >= 4, direction = CheckDirection.MINIMUM))
-            }
-            if (cbB > 0.0 && cbD != null && cbD > 0.0 && nDiag != null && dDiag != null && alphaDeg != null) {
-                val asd = nDiag * PI * dDiag * dDiag / 4.0
-                val qu = 2.0 * asd * input.fy * sin(Math.toRadians(alphaDeg)) / (cbB * cbD * GAMMA_S)
-                val quCap = 0.7 * sqrt(input.fcu / GAMMA_C)
-                safetyChecks.add(ShearWallSafetyCheck(
-                    "Coupling beam qu vs 0.7 sqrt(fcu/gamma_c) (Eq 6-66)", qu, quCap, "N/mm2",
-                    qu <= quCap, direction = CheckDirection.CAPACITY))
-                val vCapKn = quCap * cbB * cbD / 1000.0
-                val demand = input.couplingBeamShear
-                if (demand == null) {
-                    // A blank demand is a refusal that names the input, not a zero that passes.
-                    unassessed.add(
-                        "Coupling beam shear demand (6-8-3-7 هـ): the shear on the beam was not entered, so the " +
-                            "capacity of Eq 6-66 has nothing to be compared with. The demand comes from the frame " +
-                            "analysis, which this page does not perform.")
-                } else {
+            // 6-8-3-7 (د) is conditional: it governs the beams «التى يتم تسليحها باستخدام التسليح القطرى المتماثل حول
+            // منتصف البحر», the ones reinforced with diagonal groups, and the clause names that route only in (ب) at or
+            // below 2 and (ج) between 2 and 4. At or above 4, (أ) sends the beam to 6-8-2-3-1, whose items are the
+            // width-to-depth ratio, the positive-to-negative capacity ratio, tension splices with hoops, the design
+            // shear taken from the plastic moments with the concrete contribution neglected, and the hoop spacing:
+            // none of them is a diagonal bar, a group count or Eq 6-66. So the three rows below belong to the bands
+            // that offer the diagonal route, and not to this one.
+            if (lnOverH < 4.0) {
+                if (nDiag != null && dDiag != null && dDiag > 0.0) {
+                    // 6-8-3-7 (د): each diagonal group holds at least four bars.
                     safetyChecks.add(ShearWallSafetyCheck(
-                        "Coupling beam shear vs Eq 6-66 capacity", demand, vCapKn, "kN",
-                        demand <= vCapKn, direction = CheckDirection.CAPACITY))
-                    codeNotes.add(
-                        "Coupling beam shear (6-8-3-7 هـ): the demand %.0f kN is the value entered by the engineer, " +
-                            "not one this app derived; Eq 6-66 capacity = %.0f kN.".format(demand, vCapKn))
+                        "Diagonal bars per group (6-8-3-7 د)", nDiag.toDouble(), 4.0, "bars",
+                        nDiag >= 4, direction = CheckDirection.MINIMUM))
                 }
-            } else {
-                unassessed.add(
-                    "Coupling beam (6-8-3-7 هـ): the beam width, its effective depth, the diagonal bar count and " +
-                        "diameter or the diagonal angle is not entered, so Eq 6-66 is not assessed.")
+                if (cbB > 0.0 && cbD != null && cbD > 0.0 && nDiag != null && dDiag != null && alphaDeg != null) {
+                    val asd = nDiag * PI * dDiag * dDiag / 4.0
+                    val qu = 2.0 * asd * input.fy * sin(Math.toRadians(alphaDeg)) / (cbB * cbD * GAMMA_S)
+                    val quCap = 0.7 * sqrt(input.fcu / GAMMA_C)
+                    safetyChecks.add(ShearWallSafetyCheck(
+                        "Coupling beam qu vs 0.7 sqrt(fcu/gamma_c) (Eq 6-66)", qu, quCap, "N/mm2",
+                        qu <= quCap, direction = CheckDirection.CAPACITY))
+                    val vCapKn = quCap * cbB * cbD / 1000.0
+                    val demand = input.couplingBeamShear
+                    if (demand == null) {
+                        // A blank demand is a refusal that names the input, not a zero that passes.
+                        unassessed.add(
+                            "Coupling beam shear demand (6-8-3-7 هـ): the shear on the beam was not entered, so the " +
+                                "capacity of Eq 6-66 has nothing to be compared with. The demand comes from the frame " +
+                                "analysis, which this page does not perform.")
+                    } else {
+                        safetyChecks.add(ShearWallSafetyCheck(
+                            "Coupling beam shear vs Eq 6-66 capacity", demand, vCapKn, "kN",
+                            demand <= vCapKn, direction = CheckDirection.CAPACITY))
+                        codeNotes.add(
+                            "Coupling beam shear (6-8-3-7 هـ): the demand %.0f kN is the value entered by the engineer, " +
+                                "not one this app derived; Eq 6-66 capacity = %.0f kN.".format(demand, vCapKn))
+                    }
+                } else {
+                    unassessed.add(
+                        "Coupling beam (6-8-3-7 هـ): the beam width, its effective depth, the diagonal bar count and " +
+                            "diameter or the diagonal angle is not entered, so Eq 6-66 is not assessed.")
+                }
             }
             // (د) also requires the diagonal groups to be tied per 6-8-2-3-2 and anchored in the wall by at least
-            // Ld. Neither is a number this page computes, and neither is claimed here.
-            codeNotes.add(
-                "Coupling beam detailing (6-8-3-7 د): the diagonal groups are tied to 6-8-2-3-2 and anchored in " +
-                    "the wall by at least the development length Ld; this page does not compute or schedule either.")
+            // Ld. Neither is a number this page computes, and neither is claimed here - and neither is a statement
+            // about a beam at or above 4, which the clause sends to 6-8-2-3-1 and which has no diagonal groups here.
+            if (lnOverH < 4.0) {
+                codeNotes.add(
+                    "Coupling beam detailing (6-8-3-7 د): the diagonal groups are tied to 6-8-2-3-2 and anchored in " +
+                        "the wall by at least the development length Ld; this page does not compute or schedule either.")
+            }
         }
 
         // ── 8. Quantities per story ────────────────────────────────
