@@ -607,10 +607,14 @@ class ECPAdvancedColumn(
         val K_check = momentCapX * 1e6 / (fcu * b * h_eff * h_eff)
         val kLimit = ECP2025Flexure.kLimit(fy)
         if (K_check > kLimit) codeNotes.add(
-            "ECP 203 4-2-1-2 / Eq 4-4 / Table 4-1: K = %.4f is above the singly reinforced limit K_max = Rmax/gamma_c " +
+            // The parentheses are load bearing: `.format` binds to the last literal only, so without them the three
+            // arguments below reached the Arabic half and the English sentence printed "K = %.4f ... K_max = %.4f at
+            // fy = %.0f N/mm2" as literal placeholders on the sheet. The Arabic half was formatted all along, which is
+            // why a test asserting on a number alone passed while the English half was broken.
+            ("ECP 203 4-2-1-2 / Eq 4-4 / Table 4-1: K = %.4f is above the singly reinforced limit K_max = Rmax/gamma_c " +
                 "= %.4f at fy = %.0f N/mm2, so this section needs compression steel. The moment capacity above is the " +
                 "tension steel's capacity at the lever arm of Eq 4-1 and 4-2, and it is not a design that satisfies " +
-                "the clause. ".format(K_check, kLimit, EcpColumnRules.columnFy(fy)) +
+                "the clause. ").format(K_check, kLimit, EcpColumnRules.columnFy(fy)) +
                 "البند 4-2-1-2 / المعادلة 4-4 / جدول 4-1: قيمة K = %.4f أعلى من حد المقطع المسلح تسليحاً مفرداً ".format(K_check) +
                 "K_max = Rmax/γc = %.4f عند fy = %.0f ن/مم2، فالمقطع يحتاج تسليح ضغط. قدرة العزم أعلاه هي قدرة حديد ".format(kLimit, EcpColumnRules.columnFy(fy)) +
                 "الشد عند ذراع العزم من المعادلتين 4-1 و4-2، وليست تصميماً يستوفي البند."
