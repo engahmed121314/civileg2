@@ -697,7 +697,16 @@ fun ColumnScreen(
                     if (!columnNotes.isEmpty) ValidationWarningsCard(columnNotes)
                 }
 
-                item { ColumnResultCard(result) }
+                // The sway case is a property of the inputs the reader chose, not of the numbers, so it is read here
+                // where the page still holds them: on ACI and SBC an unbraced column is the sway case, and the engine
+                // forms the nonsway magnifier only. Passing it in keeps the card's own signature honest - it is still
+                // a function of the result plus one fact about the question that produced it.
+                item {
+                    ColumnResultCard(
+                        result,
+                        swayNotDesigned = uiState.designCode != DesignCode.ECP && uiState.bracing == "UNBRACED"
+                    )
+                }
 
                 item {
                     AppText(
@@ -1086,7 +1095,15 @@ fun ColumnScreen(
 }
 
 @Composable
-private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
+private fun ColumnResultCard(
+    result: CalculatorEngine.ColumnResult,
+    /**
+     * True when the page asked for a case this app refuses to design: an unbraced column on ACI 318 or SBC 304, where
+     * the engine forms the nonsway second-order moment only and the sway magnifier is not implemented. The refusal is
+     * the engine's and is not softened here; what this adds is the sentence that says so where the reader is looking.
+     */
+    swayNotDesigned: Boolean = false
+) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (result.confirmedSafe)
@@ -1118,6 +1135,41 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     fontWeight = FontWeight.Bold,
                     color = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
+            }
+            // Before the rows, because it explains them: the Slenderness row below reads DID NOT RUN, and on its own
+            // that does not tell a reader whether the app refused his column or the check passed quietly. The reason is
+            // here, in one line, above everything the refusal makes provisional.
+            if (swayNotDesigned) {
+                // One line on the card and the reasoning one tap away behind the info mark: the page stays short,
+                // and the sentence that explains the refusal is still on it for the reader who asks for it.
+                Spacer(Modifier.height(8.dp))
+                var swayDetailOpen by remember { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppText(
+                        stringResource(R.string.column_sway_not_designed),
+                        modifier = Modifier.weight(1f),
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    IconButton(
+                        onClick = { swayDetailOpen = !swayDetailOpen },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = stringResource(R.string.column_sway_not_designed_open),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                if (swayDetailOpen) {
+                    AppTextBlock(
+                        stringResource(R.string.column_sway_not_designed_detail),
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
             
