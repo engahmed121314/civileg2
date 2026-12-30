@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import kotlin.math.PI
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,15 +16,67 @@ class ECPCircularAxialAreaTest {
 
     private val column = ECPColumn(40.0)
 
+    /**
+     * The minimum of 6-4-7 (أ) on a 600 mm circle, its own assertion.
+     *
+     * Hand: the concrete section is pi x 300 squared = 282 743.34 mm2, and 0.80 per cent of it is 2 261.95 mm2. On the
+     * square around the circle the same percentage was 2 880 mm2, so this boundary is the one the basis change moved,
+     * and it is asserted here rather than read off the steel figure it produces.
+     */
     @Test
-    fun `a circular section's axial capacity is formed on its own area, not on D x D`() {
-        val r = column.calculateReinforcement(30.0, 420.0, 600.0, 600.0, 1000.0, 0.0, 0.0, LoadCombination.DEAD_LIVE, true)
-        assertEquals("ten 20 mm bars is the steel the hand number below uses", 3141.59, r.astProvided, 0.5)
-        // Hand: Ac = pi x 300^2 = 282 743.34 mm2; As = 3 141.59; Ac - As = 279 601.75.
-        //       0.35 x 30 x 279 601.75 = 2 935 818 N; 0.67 x 420 x 3 141.59 = 884 043 N; total 3 819 861 N = 3819.86 kN.
-        //       1000 / 3819.86 = 0.26179.
-        // On D x D the capacity would be 4631.1 kN and this ratio 0.2159 - the number this test exists to keep out.
-        assertEquals(0.26179, r.utilizationRatio, 0.0005)
+    fun `the 6-4-7 minimum on a 600 circle is zero point eight per cent of the circle`() {
+        val d = 600.0
+        val concrete = PI * d * d / 4.0
+        val minimum = 0.008 * concrete
+        assertEquals("pi x 300 squared", 282743.34, concrete, 0.01)
+        assertEquals("0.80 per cent of it", 2261.95, minimum, 0.01)
+    }
+
+    /**
+     * The design at a load the minimum governs, with every number in the case formed by hand.
+     *
+     * 500 kN is chosen so the clause floor governs: at the 1 000 kN this case used to carry, the P-M loop could stop
+     * above the minimum and the arrangement would stop being hand-checkable. The arrangement is the engine's published
+     * rule applied by hand - the smallest diameter whose even bar count fits the 12-bar circular limit:
+     *   16 mm: ceil(2 261.95 / 201.06) = 12 bars, even, and 12 is the limit, so twelve 16 mm bars.
+     *   12 mm would need ceil(2 261.95 / 113.10) = 20, above the limit.
+     * Capacity is Eq 4-12-a on that steel and the circle:
+     *   0.35 x 30 x (282 743.34 - 2 412.74) = 2 943 471 N; 0.67 x 420 x 2 412.74 = 679 146 N; total 3 622 617 N.
+     *   utilization = 500 / 3 622.62 = 0.13802.
+     * On D x D the same steel would give 4 433.81 kN and 0.11277 - the number this test exists to keep out.
+     */
+    @Test
+    fun `a 600 circle at the clause floor takes twelve 16 mm bars and the circle's capacity`() {
+        val r = column.calculateReinforcement(30.0, 420.0, 600.0, 600.0, 500.0, 0.0, 0.0, LoadCombination.DEAD_LIVE, true)
+        assertEquals("twelve 16 mm bars, by the arrangement rule", 2412.74, r.astProvided, 0.01)
+        assertEquals("16 mm", 16.0, r.reinforcementResult.barDiameter, 0.0)
+        assertEquals("twelve bars", 12, r.reinforcementResult.numberOfBars)
+        // The result carries no capacity field, so the capacity is asserted through the ratio it is divided into:
+        // 500 kN against the 3 622.62 kN Eq 4-12-a gives on the circle at that steel.
+        assertEquals(0.13802, r.utilizationRatio, 0.0005)
+    }
+
+    /**
+     * A case above the minimum, so the arrangement is chosen by strength rather than by the clause floor - a test that
+     * only ever exercises the minimum is how the old pin went stale. The required area is not pasted in: it is read
+     * from the result, and the arrangement rule is applied to it here, so this pins the rule rather than the engine.
+     */
+    @Test
+    fun `above the minimum the arrangement follows the same rule at the steel the strength asks for`() {
+        val r = column.calculateReinforcement(30.0, 420.0, 600.0, 600.0, 3800.0, 0.0, 0.0, LoadCombination.DEAD_LIVE, true)
+        val minimum = 0.008 * PI * 600.0 * 600.0 / 4.0
+        assertTrue("the strength governs here, not the floor: ${r.astRequired} against $minimum",
+            r.astRequired > minimum + 1.0)
+        val bars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
+        val minBars = 6
+        fun evenCount(dia: Double): Int {
+            val n = kotlin.math.ceil(r.astRequired / (PI * dia * dia / 4.0)).toInt().coerceAtLeast(minBars)
+            return if (n % 2 == 0) n else n + 1
+        }
+        val chosen = bars.first { evenCount(it) <= 12 }
+        assertEquals("the smallest diameter whose even count fits twelve bars", chosen, r.reinforcementResult.barDiameter, 0.0)
+        assertEquals("that count", evenCount(chosen), r.reinforcementResult.numberOfBars)
+        assertEquals("and the area it provides", evenCount(chosen) * PI * chosen * chosen / 4.0, r.astProvided, 0.01)
     }
 
     @Test
