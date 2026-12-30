@@ -95,12 +95,15 @@ fun ProfessionalWaffleSlabDrawing(
         // else goes blank the moment that number stops arriving, so the head is derived here from what the drawing
         // does hold: it spans one rib bay each way around the rib intersection, rib spacing plus rib width, which is
         // the smallest solid head the drawn grid can have. A column is drawn only when one is declared; an
-        // undeclared column is not invented.
+        // undeclared column is not invented, and a declared one is drawn at the width the design stamped.
         // A stamped head is the design's own number and is drawn as stamped, bounded only by the panel it is drawn on.
         // The 400 mm floor belongs to the fallback, which is the drawing's own layout when no head arrived.
         val safeSolidHead = com.civileg.app.domain.calculations.base.WaffleHeadGeometry
             .headMm(solidHeadSize, safeRibSpacing, safeRibWidth, safeLx, safeLy)
-        val safeColW = if (columnWidth > 0.0) columnWidth.coerceInMin(200.0, safeSolidHead * 0.7) else 0.0
+        // The column is the design's own number, drawn as stamped. A 200 mm floor and a 70%-of-head ceiling used to
+        // rewrite it here, so the sheet printed a support that was not the one analysed and drew the punching
+        // perimeter around the wrong face. Both are gone; the rule lives in WaffleColumnGeometry.
+        val safeColW = com.civileg.app.domain.calculations.base.WaffleColumnGeometry.drawnColumnMm(columnWidth)
         val totalDepth = safeRibHeight + safeTopping
 
         // ── Color Palette ──────────────────────────────────────────────────
@@ -551,7 +554,10 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     // received, and the critical perimeter drawn around it would be that invented column's perimeter, so with no
     // declared column the detail says so instead of drawing either.
     if (safeColW > 0.0) {
-        val colWPx = (headSizePx * (safeColW / safeSolidHead).toFloat()).coerceInMin(20f, headSizePx * 0.60f)
+        // The head square is this detail's scale, so the column is drawn at its true share of the head. A 20 px
+        // floor and a 60%-of-head ceiling used to rewrite that share, which drew a column at a width the design did
+        // not use. The 1 px floor only keeps a declared column visible; it states no dimension.
+        val colWPx = (headSizePx * (safeColW / safeSolidHead).toFloat()).coerceAtLeast(1f)
         val cX = hLeft + (headSizePx - colWPx) / 2f
         val cY = hTop + (headSizePx - colWPx) / 2f
         drawRect(color = colFill, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx))
