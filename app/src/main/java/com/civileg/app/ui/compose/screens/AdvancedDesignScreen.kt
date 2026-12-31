@@ -1409,7 +1409,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     ResultRow(
                         "Second-order moment (1.4 x first-order limit)",
                         when {
-                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
+                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no design is shown - increase the section or run a frame analysis for the second-order effects / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا تصميم يُعرض - كبّر المقطع أو أجرِ تحليلاً إطارياً لتأثيرات الدرجة الثانية\u2069\u2069"
                             r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
                             else -> "\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
                         },
@@ -1508,6 +1508,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     )
                 }
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
+
                 // The row names the mechanism the code on the page actually uses. SBC 304 6.6.4.5.1 and ACI 318
                 // 6.6.4.5.1 magnify the first-order moment by delta, so "delta x M2" is what the number is. ECP does not
                 // magnify that way: 6-4-5-2 adds Madd (Eq 6-36) and 6-38 makes the design moment the largest of M2,
@@ -1519,11 +1520,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 val designMomentLabelY = if (form.colCode == DesignCode.ECP)
                     "\u2066Design moment Y, largest of 6-38 / \u2067عزم التصميم Y، أكبر قيمة من 6-38\u2069\u2069"
                 else "Design moment Y = delta x M2"
-                r.designMomentX?.let { ResultRow(designMomentLabelX, "%.1f kN.m".format(it), bold = true) }
-                r.designMomentY?.let { ResultRow(designMomentLabelY, "%.1f kN.m".format(it), bold = true) }
+                // Gated on the stability flag rather than on the null: a result saved before the refusal existed
+                // carries a non-null design moment beside secondOrderStable = false, and it must read as refused
+                // rather than print the number the flag has just disowned.
+                if (r.secondOrderStable) {
+                    r.designMomentX?.let { ResultRow(designMomentLabelX, "%.1f kN.m".format(it), bold = true) }
+                    r.designMomentY?.let { ResultRow(designMomentLabelY, "%.1f kN.m".format(it), bold = true) }
+                }
+
             }
         }
-        item {
+        // No bars on a refused design: they would be sized on the ten-times marker the status row has just refused.
+        if (r.secondOrderStable) item {
             ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
