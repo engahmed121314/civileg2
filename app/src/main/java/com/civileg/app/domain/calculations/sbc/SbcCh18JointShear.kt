@@ -28,9 +28,13 @@ import kotlin.math.sqrt
  *  - The demand is the joint free body: the beam steel in tension on one side plus the beam steel in compression on
  *    the other, at 1.25 fy, less the column shear at the joint from the same combination. Both directions of lateral
  *    force are formed and the larger demand governs, because which beam face is in tension reverses with the sway.
- *  - Aj is the column section area, width times depth. That is the value 18.8.4.3 gives for a beam whose axis meets
- *    the column at its centre, and the app models no eccentricity; the commentary's cap at the column area is
- *    therefore met by construction, and a beam wider than the column is noted on the row rather than modelled.
+ *  - Aj is joint depth times effective joint width, per 18.8.4.3. Joint depth is the overall column depth. The
+ *    effective joint width is the overall column width, except where a beam frames into a wider column, where it
+ *    shall not exceed the lesser of beam width plus joint depth and twice the smaller perpendicular distance from
+ *    the beam axis to the column side. No eccentricity is modelled, so the beam axis is taken at the column centre
+ *    and that second term equals the column width, which leaves beam width plus joint depth as the binding cap. On
+ *    a narrow beam into a wide column the cap is below the column width and Aj is smaller than the column section;
+ *    the row says so, with both numbers. A beam wider than the column is noted rather than modelled.
  *  - Out-of-plane beams are an input, not something a plane model can know. Only the ones entered are counted, so a
  *    joint with none entered is counted as confined on two opposite faces at most, and the row says so.
  *  - f'c is taken as 0.8 fcu, the conversion this app uses for cylinder strength, and lambda is 1.0: the app does not
@@ -150,7 +154,15 @@ object SbcCh18JointShear {
             val column = columnDesigns.minByOrNull { it.section.width * it.section.depth } ?: continue
             val outOfPlaneWidth = column.section.width
             val inPlaneDepth = column.section.depth
-            val jointArea = outOfPlaneWidth * inPlaneDepth
+            // 18.8.4.3: the effective joint width is the overall width of the column, except where a beam frames into
+            // a wider column, where it shall not exceed the lesser of (a) beam width plus joint depth and (b) twice
+            // the smaller perpendicular distance from the beam axis to the column side. With no eccentricity
+            // modelled the axis is at the column centre, so (b) equals the column width and (a) is what binds.
+            val narrowestCap = beams.mapNotNull { it.concreteSection?.width }
+                .filter { it > 0.0 && it < outOfPlaneWidth - 1e-9 }
+                .minOfOrNull { it + inPlaneDepth }
+            val effectiveWidth = if (narrowestCap == null) outOfPlaneWidth else minOf(outOfPlaneWidth, narrowestCap)
+            val jointArea = effectiveWidth * inPlaneDepth
             val fc = 0.8 * column.section.fcu
             if (jointArea <= 0.0 || fc <= 0.0) {
                 notFormedJoints += "joint ${node.id}: the column section or its concrete strength is not entered"
@@ -227,6 +239,10 @@ object SbcCh18JointShear {
                 "are counted as unconfined"
             if (beams.any { (it.concreteSection?.width ?: 0.0) > outOfPlaneWidth }) notFormed +=
                 "a beam is wider than the column: the effective joint width of 18.8.4.3 is capped at the column width"
+            if (effectiveWidth < outOfPlaneWidth - 1e-9) notFormed +=
+                "a beam narrower than the column frames into it, so the effective joint width of 18.8.4.3 is capped " +
+                    "at beam width plus joint depth: $effectiveWidth mm against the column width of " +
+                    "$outOfPlaneWidth mm, and Aj is $jointArea mm2 instead of the column section area"
             notFormed += "f'c is taken as 0.8 fcu, the conversion this app uses for cylinder strength, and lambda is " +
                 "1.0 because lightweight concrete is not modelled"
 
