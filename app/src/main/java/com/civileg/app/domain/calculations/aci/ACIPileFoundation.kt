@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.*
 import com.civileg.app.domain.SoilType
@@ -55,7 +57,7 @@ class ACIPileFoundation : PileFoundationDesign {
         private const val MAX_TIE_SPACING = 300.0      // mm
 
         // Available bar diameters (mm)
-        private val BAR_DIAMETERS = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
+        private val BAR_DIAMETERS = RebarSubsets.BARS_12_TO_32.diameters
     }
 
     // ══════════════════════════════════════════════════════════════

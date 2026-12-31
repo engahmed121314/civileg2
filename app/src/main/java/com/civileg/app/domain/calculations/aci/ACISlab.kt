@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -84,7 +86,7 @@ class ACISlab : SlabDesign {
         val asRequired = max(rhoFinal, rhoMin) * b * effectiveDepth  // As = ρ × b × d
 
         // 2. اختيار القضبان والمسافات
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        val availableBars = RebarSubsets.BARS_10_TO_20.diameters
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val spacing = area * 1000.0 / asRequired

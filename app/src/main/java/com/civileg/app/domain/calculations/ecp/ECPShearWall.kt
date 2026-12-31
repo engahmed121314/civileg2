@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.CodeReference
@@ -56,9 +58,9 @@ class ECPShearWall : ShearWallDesign {
         private const val FY_WEB_MAX = 420.0
 
         // Available bar diameters (mm)
-        private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
+        private val BAR_DIAMETERS = RebarSubsets.BARS_10_TO_32.diameters
         // Distributed bars >= 10 mm: ECP 203 6-8-3-3-1 (b) and 6-8-3-3-2 (b)
-        private val SMALL_BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0)
+        private val SMALL_BAR_DIAMETERS = RebarSubsets.BARS_10_TO_16.diameters
     }
 
     // ══════════════════════════════════════════════════════════════════

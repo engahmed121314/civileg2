@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.BarBondClass
@@ -163,7 +165,7 @@ class ACIJoistSlab : HordiSlabDesign {
         // same assumption the SBC rib already makes. A rib is one layer here — the effective depth
         // above is measured to a single layer — so an arrangement that needs a second row is not
         // taken and a larger diameter is tried instead.
-        val barDias = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val barDias = RebarSubsets.BARS_12_TO_25.diameters
         var chosenDia = 0.0
         var chosenCount = 0
         var asProvided = 0.0

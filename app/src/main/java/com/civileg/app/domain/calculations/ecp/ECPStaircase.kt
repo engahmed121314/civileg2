@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.StairQuantityReviewer
 import com.civileg.app.domain.calculations.base.*
@@ -773,7 +775,7 @@ class ECPStaircase : StaircaseDesign {
         // The main steel's spacing follows this lane's own clause, ECP 203-2025 §6-2-1-2-3 item 4: 200 mm in the moment zones.
         // The count floor below is that cap expressed as bars per metre, not a fixed five.
         val maxSpacing = 200.0
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val availableBars = RebarSubsets.BARS_10_TO_25.diameters
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
             val numBars = ceil(requiredArea / area).toInt()
@@ -810,7 +812,7 @@ class ECPStaircase : StaircaseDesign {
      * The spec is per metre of flight length; bars run across the stair width.
      */
     private fun pickDistBars(requiredAreaPerM: Double): BarPick {
-        val availableBars = listOf(8.0, 10.0, 12.0)
+        val availableBars = RebarSubsets.BARS_8_TO_12.diameters
         for (d in availableBars) {
             val area = PI * d * d / 4
             val spacingRaw = floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0

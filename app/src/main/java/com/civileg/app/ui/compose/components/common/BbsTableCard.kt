@@ -130,12 +130,22 @@ fun BbsTableCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Cell(entry.barMark, 0.5f, TextAlign.Start)
-                    Cell("Ø${entry.diameter}", 0.6f)
+                    // A saved bar outside the current catalog keeps its diameter and carries a star; the note under
+                    // the table says what the star means, in the app's language, once rather than on every row.
+                    Cell("Ø${entry.diameter}" + if (entry.catalogMarker != null) " *" else "", 0.6f)
                     Cell("%02d".format(entry.shapeCode), 0.5f)
                     Cell("${entry.count}", 0.5f, TextAlign.Center)
                     Cell("${format(entry.totalLengthPerBar / 1000.0)} m", 0.9f, TextAlign.Center)
                     Cell("${format(entry.totalWeightKg)} kg", 1.0f)
                 }
+            }
+            val catalogNote = entries.mapNotNull { it.catalogMarker }.firstOrNull()
+            if (catalogNote != null) {
+                AppText(
+                    text = "* $catalogNote",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
             }
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp),

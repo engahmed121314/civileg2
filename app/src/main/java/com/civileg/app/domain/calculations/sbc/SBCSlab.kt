@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -68,7 +70,7 @@ class SBCSlab : SlabDesign {
         val asRequired = max(asFlexural, rhoMinTable * b * slabThickness)
 
         // 2. اختيار القضبان
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        val availableBars = RebarSubsets.SBC_SLAB_BARS.diameters
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val spacing = area * 1000.0 / asRequired

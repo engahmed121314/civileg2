@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.ecp.EcpMinSteel
@@ -405,7 +407,7 @@ object ConcreteFrameDesign {
         }
 
         // Try bars from 12mm to 25mm — الخلوص يقاس من الغطاء الخرساني لكل كود
-        val barDias = listOf(12.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val barDias = RebarSubsets.FRAME_BARS.diameters
         val areaPerBar = REBAR_AREAS
 
         var selectedDia = 16.0

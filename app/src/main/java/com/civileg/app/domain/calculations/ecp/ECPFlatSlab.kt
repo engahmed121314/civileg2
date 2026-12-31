@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.*
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
@@ -1215,7 +1217,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val nPerLine = ceil(bo / s).toInt()
         var dia = 0.0
         var qsupProv = 0.0
-        for (cand in listOf(8.0, 10.0, 12.0, 14.0, 16.0)) {
+        for (cand in RebarSubsets.BARS_8_TO_16.diameters) {
             val ast = nPerLine * PI * cand * cand / 4.0
             val qs = ast * fyS / (s * bo * GAMMA_S)                        // Eq 4-47-b
             if (qs >= qsupReq) { dia = cand; qsupProv = qs; break }
@@ -1280,7 +1282,7 @@ class ECPFlatSlab : FlatSlabDesign {
         }
         // Pick the smallest bar with spacing >= 100 mm (selection practice, not a code value); d reduced for the bar actually chosen.
         var chosen = 8.0; var asReq = 0.0; var asDes = 0.0; var spacing = getMaxBarSpacing(); var isMin = false
-        for (dia in listOf(8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0)) {
+        for (dia in RebarSubsets.BARS_8_TO_20.diameters) {
             val d = effectiveDepth + ASSUMED_BAR_DIA / 2.0 - dia / 2.0
             val req = asFor(d)
             val des = max(req, minAs)

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import kotlin.math.max
 
 /** Positive-moment, singly reinforced T-rib section check, ECP 203-2025.
@@ -46,7 +48,7 @@ object ECP2020JoistSection {
         require(p.effectiveFlangeWidthMm >= p.webWidthMm && p.toppingMm < p.totalDepthMm)
         require(p.coverToLinkOutsideMm.isFinite() && p.coverToLinkOutsideMm >= 0)
         require(p.linkDiameterMm.isFinite() && p.linkDiameterMm >= 0)
-        require(p.mainBarDiameterMm in setOf(8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32))
+        require(p.mainBarDiameterMm in RebarSubsets.BARS_8_TO_32.diametersIn)
         require(p.barsPerRib > 0)
         require(p.ultimatePositiveMomentKnM.isFinite() && p.ultimatePositiveMomentKnM >= 0)
         val d = p.totalDepthMm - p.coverToLinkOutsideMm - p.linkDiameterMm - p.mainBarDiameterMm / 2.0

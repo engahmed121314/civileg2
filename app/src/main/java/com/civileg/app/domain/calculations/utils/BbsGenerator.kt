@@ -38,7 +38,8 @@ object BbsGenerator {
                 diameter = group.diameterMm, shapeCode = 0,
                 count = group.totalCount, lengthA = group.bodyLengthMm,
                 lengthB = group.startExtensionMm, lengthC = group.endExtensionMm,
-                totalLengthPerBar = group.cutLengthMm, totalWeightKg = group.totalWeightKg
+                totalLengthPerBar = group.cutLengthMm, totalWeightKg = group.totalWeightKg,
+                catalogMarker = group.catalogMarker
             )
         }
     }

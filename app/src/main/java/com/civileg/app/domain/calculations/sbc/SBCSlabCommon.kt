@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.calculations.warn
@@ -21,7 +23,7 @@ import kotlin.math.sqrt
 internal object SBCSlabCommon {
     const val B = SbcSolidSlab.B
     const val ES = 200000.0
-    val BARS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+    val BARS = RebarSubsets.SBC_SLAB_BARS.diameters
     /** Bar spacing is rounded down to a multiple of this (mm) and never below [MIN_SPACING]. */
     const val SPACING_STEP = 25.0
     const val MIN_SPACING = 100.0

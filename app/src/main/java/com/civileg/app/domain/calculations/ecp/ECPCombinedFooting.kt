@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.base.FootingServiceLoads
 import com.civileg.app.domain.calculations.InputGuard
@@ -148,7 +150,7 @@ class ECPCombinedFooting {
          * largest of them, because Table 4-13's footnote makes the cover not less than the bar diameter, so the
          * selector below and the cover resolution in CalculatorEngine read one list and cannot drift apart.
          */
-        val AVAILABLE_BARS_MM = listOf(12, 14, 16, 18, 20, 22, 25)
+        val AVAILABLE_BARS_MM = RebarSubsets.BARS_12_TO_25.diametersIn
         /** The largest bar this design can choose, mm: the floor its cover is read against. */
         val LARGEST_BAR_MM: Double = AVAILABLE_BARS_MM.max().toDouble()
     }

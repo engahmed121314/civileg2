@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.*
@@ -740,7 +742,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val ratio = ECP2025FootingRules.minSteelSectionRatio(fcu, fy)
         val asReq = maxOf(ratio * width * t, 5.0 * PI * 100.0 / 4.0 * width / 1000.0)
         var barDia = 25.0
-        for (cand in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
+        for (cand in RebarSubsets.BARS_12_TO_25.diameters) {
             val a1 = PI * cand * cand / 4.0
             val nb = ceil(asReq / a1).toInt().coerceAtLeast(2)
             if (width / nb >= 100.0) { barDia = cand; break }
@@ -789,7 +791,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // Smallest diameter that fits at >= 100 mm spacing across the width; spacing capped at 250 mm
         var barDia = 32.0
-        for (cand in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)) {
+        for (cand in RebarSubsets.BARS_12_TO_32.diameters) {
             val a1 = PI * cand * cand / 4.0
             val nb = ceil(asFinal / a1).toInt().coerceAtLeast(2)
             if (width / nb >= 100.0) { barDia = cand; break }
@@ -1181,7 +1183,7 @@ class ECPPileFoundation : PileFoundationDesign {
      * Select bar diameter for pile cap reinforcement.
      */
     private fun selectBarDiameter(asRequired: Double): Double {
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val availableBars = RebarSubsets.BARS_12_TO_25.diameters
         return availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4
             val barsPerMeter = ceil(asRequired / area).toInt()
@@ -1193,7 +1195,7 @@ class ECPPileFoundation : PileFoundationDesign {
      * Select bar diameter for pile longitudinal reinforcement.
      */
     private fun selectPileBarDiameter(asRequired: Double, pileDia: Double): Double {
-        val availableBars = listOf(16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
+        val availableBars = RebarSubsets.BARS_16_TO_32.diameters
         val maxBars = (pileDia - 2 * PILE_COVER) / (3.0 * availableBars.first())  // min 3x bar spacing
         return availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4
@@ -1206,7 +1208,7 @@ class ECPPileFoundation : PileFoundationDesign {
      * Select links diameter for punching shear reinforcement.
      */
     private fun selectLinksDiameter(asvRequired: Double): Int {
-        val available = listOf(8, 10, 12, 14, 16)
+        val available = RebarSubsets.BARS_8_TO_16.diametersIn
         return available.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             area * 4 >= asvRequired  // minimum 4 legs

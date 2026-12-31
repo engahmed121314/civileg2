@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
@@ -90,7 +92,7 @@ class ACIBeam : BeamDesign {
         }
         
         // Choose bar diameter مع بدائل اقتصادية وآمنة
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)  // No.4 to No.10
+        val availableBars = RebarSubsets.ACI_BEAM_BARS.diameters  // No.4 to No.10
         // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
@@ -681,7 +683,7 @@ class ACIBeam : BeamDesign {
     private fun selectACIBars(requiredArea: Double, width: Double, firstCentreMm: Double, preferredDia: Double? = null): String {
         // Available bar sizes (app list), NOT a code value. Bars go by the section width in rows (BeamBarLayout), no count cap;
         // when nothing fits in 3 rows the fewest-bar choice is returned and the caller's layout check fails it ("section too small").
-        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: listOf(12, 16, 19, 22, 25, 29, 32)
+        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: RebarSubsets.ACI_BEAM_BARS.diametersIn
         val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, requiredArea, 0.0, dias, 6, firstCentreMm)
         return "${pick.count}Ø${pick.dia}"
     }

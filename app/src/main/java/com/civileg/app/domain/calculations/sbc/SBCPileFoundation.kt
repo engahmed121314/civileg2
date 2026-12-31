@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
@@ -60,7 +62,7 @@ class SBCPileFoundation : PileFoundationDesign {
         private const val MAX_TIE_SPACING = 400.0      // mm: an app cap, stricter than the clause below
 
         // Available bar diameters (mm)
-        private val BAR_DIAMETERS = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
+        private val BAR_DIAMETERS = RebarSubsets.SBC_PILE_BARS.diameters
     }
 
     // ══════════════════════════════════════════════════════════════

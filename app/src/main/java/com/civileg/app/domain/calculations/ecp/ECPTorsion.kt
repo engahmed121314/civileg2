@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -88,7 +90,7 @@ object ECPTorsion {
         val minEq462 = (0.4 * b / fyst - astShearPerS) / 2.0
         val floorB6 = b / (6.0 * fyst)
         val astrOverS = max(req, max(minEq462, floorB6))
-        val dias = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
+        val dias = RebarSubsets.BARS_8_TO_16.diameters
         var dia = dias.last()
         for (d in dias) {
             val s = Math.PI * d * d / 4.0 / astrOverS
@@ -102,7 +104,7 @@ object ECPTorsion {
         val aslDesign = max(asl, aslMin)
         val minDia = max(s / 15.0, 12.0)
         val perimeterBars = max(4, ceil(g.ph / 300.0).toInt())
-        val longDias = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
+        val longDias = RebarSubsets.BARS_12_TO_32.diameters
         var ld = longDias.last()
         for (d in longDias) {
             if (d < minDia) continue

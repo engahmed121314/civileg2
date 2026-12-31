@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
@@ -415,7 +417,7 @@ class ECPColumn(
         codeNotes.add("ECP 203: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
-        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
+        val availableBars = RebarSubsets.ECP_COLUMN_BARS.diameters
         // Design rule: bars even in number, symmetric, at least 70 mm between
         // consecutive bars, on the outer perimeter only. Pick the smallest diameter whose even bar count fits on the perimeter.
         // ECP 203-2025 6-4-7 (و): not fewer than six longitudinal bars in a circular section;

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
@@ -534,7 +536,7 @@ class SBCFooting : FootingDesign {
         // اختيار القضبان: التدرج لأعلى في القطر حتى يقع التباعد داخل [100, maxSpacing]؛ قفل التباعد
         // عند 100 مم مع قطر صغير كان يوفر تسليحاً أقل من المطلوب بينما يبقي isSafe=true
         // (نسبة الاستغلال ρ/ρFinal لا ترى القفل). نفس علاج محرك ECP.
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val availableBars = RebarSubsets.SBC_FOOTING_BARS.diameters
         // ACI 318 7.7.2.3 through SBC 304 13.3.2.1 and 13.3.3.1: the lesser of 3h and 450 mm, with h the footing
         // thickness (hGross above). The 750 the old expression carried never governed and is in no clause.
         val maxSpacing = FootingBarSpacingCeiling.of(DesignCode.SBC, hGross).limitMm

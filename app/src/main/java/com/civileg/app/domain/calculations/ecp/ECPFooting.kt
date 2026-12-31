@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
@@ -545,7 +547,7 @@ class ECPFooting : FootingDesign {
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
         var barDiameter = selectBarDiameter(asFinal)
-        for (cand in listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)) {
+        for (cand in RebarSubsets.BARS_10_TO_32.diameters) {
             if (cand < barDiameter) continue
             barDiameter = cand
             val a1 = PI * cand * cand / 4.0
@@ -918,7 +920,7 @@ class ECPFooting : FootingDesign {
     )
 
     private fun selectBarDiameter(asRequired: Double): Double {
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val availableBars = RebarSubsets.BARS_12_TO_25.diameters
         return availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4
             val barsPerMeter = ceil(asRequired / area).toInt()

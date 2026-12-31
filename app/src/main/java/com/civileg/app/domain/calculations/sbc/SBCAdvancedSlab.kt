@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
@@ -42,7 +44,7 @@ class SBCAdvancedSlab {
         private const val GAMMA_C = 1.5
 
         // Saudi market bar diameters (mm) — standard in Saudi construction
-        val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
+        val SAUDI_BAR_DIAMETERS = RebarSubsets.SBC_ADVANCED_SLAB_BARS.diameters
 
         // Hot climate factors — SBC modification for Saudi environment
         /** Hot-climate deflection multiplier, an engineer's choice with no clause behind it. The page starts its
