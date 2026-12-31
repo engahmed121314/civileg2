@@ -262,6 +262,13 @@ fun SoilStructureScreen(
                                 columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
                                 columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
                                 waterTableDepthM = gwtDepthM.toDoubleOrNull(),
+                                // The engine's own eccentricity, kern limit, contact state, bearing flag and verdict.
+                                // The drawing prints these instead of dividing the inputs itself.
+                                eccentricityMm = res.eccentricityMm,
+                                kernLimitMm = res.kernLimitMm,
+                                fullContact = res.fullContact,
+                                bearingChecksPass = res.bearingChecksPass,
+                                verdict = res.verdict,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
