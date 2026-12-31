@@ -311,6 +311,38 @@ def boxes_path_for(dxf):
     return dxf.with_name(dxf.stem + "-boxes.txt")
 
 
+def boxes_header(boxes):
+    """The declaration and the counts a boxes file carries in its header.
+
+    A page that composes no DxfSheetView declares it here - "sheet surface: none - <why>" - and the counts beside it
+    say whether the export's own recorder fired. Reading both is what lets this checker tell a page that drew no text
+    from a page whose recorder was never open, which the counts alone cannot: before the export counted its skips, all
+    nine declared-none pages read offered=0 written=0 missed=0 sinkless=0 beside a DXF full of TEXT.
+    """
+    out = {}
+    try:
+        for line in boxes.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.startswith("#"):
+                break
+            body = line[1:].strip()
+            if body.startswith("sheet surface:"):
+                value = body[len("sheet surface:"):].strip()
+                surface, _, why = value.partition(" - ")
+                out["sheet surface"] = surface.strip()
+                out["sheet surface why"] = why.strip()
+            elif body.startswith("offered="):
+                for field in body.split():
+                    k, _, v = field.partition("=")
+                    out[k] = v
+    except OSError:
+        return out
+    return out
+
+
+def boxes_counts(header):
+    return " ".join(f"{k}={header[k]}" for k in ("offered", "written", "missed", "sinkless") if k in header)
+
+
 def boxes_dxf_sha(boxes):
     """The sha256 the recorder wrote into its header, or None when the file does not say what it measured."""
     # Anywhere in the file, not only at the top: a page's boxes are written before its drawing is exported, so the
@@ -628,15 +660,33 @@ def report(path):
         if untied is not None:
             print(f"== {path.name}: NOT MEASURED - {untied}")
             return NOT_MEASURED
+        header = boxes_header(bp)
         items = boxes_items(bp)
         if not items:
-            print(f"== {path.name}: NOT MEASURED - {bp.name} carries no box, so nothing was compared.")
+            if header.get("sheet surface") == "none":
+                # Declared none: this page composes no sheet view, so the paint loop never writes a box for it. What
+                # was missing was the export's own recorder, and the counts say which way it failed - sinkless means no
+                # sink was installed when the export drew, and zeros on every count mean nothing was offered at all.
+                print(f"== {path.name}: NOT MEASURED - the page declares no sheet surface "
+                      f"({header.get('sheet surface why', 'no reason recorded')}) and the export recorded no box "
+                      f"either: header {boxes_counts(header) or 'no counts'}. A declared-none page owes its boxes from "
+                      "the export, not from the screen, so this is the recorder and not the page's text.")
+            else:
+                print(f"== {path.name}: NOT MEASURED - {bp.name} carries no box, so nothing was compared.")
             return NOT_MEASURED
         pairs = findings(items)
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
         totals = [p for p in pairs if p[1].is_total or p[2].is_total]
         print(f"== {path.name}: {len(lines)} text lines, {len(items)} recorded boxes, "
               f"{len(pairs)} overlapping pairs")
+        if header.get("sheet surface") == "none":
+            # The distinction has to survive in the artifact, not only in a reader's head: a page that declared no
+            # sheet surface had no box recorded for it at all before the export began counting its own draws, so
+            # whatever this finds is a first measurement and not a regression introduced by the change that made it
+            # measurable.
+            print(f"newly measured: {path.name} declares no sheet surface, so nothing was measured for it before the "
+                  f"export recorded its own boxes; the {len(pairs)} pairs below are a first measurement, not a "
+                  f"regression. header {boxes_counts(header)}")
         print_groups(notes, totals, items)
         if len(notes) + len(totals) < len(pairs):
             # Pairs that are neither a note nor a schedule total. They are findings like the rest and they decide the

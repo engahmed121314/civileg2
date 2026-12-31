@@ -1201,22 +1201,47 @@ class DxfExporter {
         // every note on these sheets was fitted to; the ink is wider, and a box built on the convention would make
         // every one of those twelve sheets measurable and still blind by the margin the gate already knows about.
         val recorder = com.civileg.app.ui.compose.components.drawings.SheetTextRecorder
-        if (recorder.sink != null && recorder.everWritten == 0) {
-            recorder.path("DxfExporter.addText")
-            val advance = recorder.advance(value, height)
-            // The sheet's own size beside the drawn one. Here they are the same number: this path writes the entity
-            // the sheet asks for, with no fitted view and no legibility floor between the height and the paper, so the
-            // box this records IS the sheet's own. The screen path is the one that needs both, and it passes both.
-            if (kotlin.math.abs(rotation - 90.0) < 1.0)
-                recorder.record(
-                    (textX - height).toFloat(), textY.toFloat(), height.toFloat(), advance,
-                    height.toFloat(), advance, value
+        // The guard this used to be - sink != null && everWritten == 0 - failed silently from both sides: a null sink
+        // wrote no offer, no sinkless and no miss, and a page that had already drawn wrote the same nothing. Nine pages
+        // carried that header beside a DXF full of TEXT - concrete_mix, flat_slab, soil_structure, strap_footing,
+        // steel, wind_load, shear_wall, waffle_slab and seismic, all reading offered=0 written=0 missed=0 sinkless=0
+        // paths= - against tank 187, beam 226, footing and retaining_wall 280 and the other beam 301. The SHEET TEXT
+        // check read those zeros as "the export drew no sheet text" and sent a reader looking for a broken recorder.
+        // The decision is the same decision; it is now recorded, so the header can only read sinkless=N (no sink was
+        // installed when the export drew), written=N (the export measured this page) or missed=N (the sheet had already
+        // drawn it, and the export added no second box for the same string).
+        when {
+            // No sink installed. record() counts the offer and returns before it looks at the box, so nothing here
+            // needs the advance - and that is not tidiness: the advance is a Paint measurement, a JVM unit test has no
+            // Paint, and measuring before this branch is decided made every DXF a unit test builds throw.
+            recorder.sink == null ->
+                recorder.record(0f, 0f, 0f, 0f, 0f, 0f, value)
+            recorder.exportRecords -> {
+                recorder.path("DxfExporter.addText")
+                val advance = recorder.advance(value, height)
+                // The sheet's own size beside the drawn one. Here they are the same number: this path writes the
+                // entity the sheet asks for, with no fitted view and no legibility floor between the height and the
+                // paper, so the box this records IS the sheet's own. The screen path is the one that needs both.
+                if (kotlin.math.abs(rotation - 90.0) < 1.0)
+                    recorder.record(
+                        (textX - height).toFloat(), textY.toFloat(), height.toFloat(), advance,
+                        height.toFloat(), advance, value
+                    )
+                else
+                    recorder.record(
+                        textX.toFloat(), textY.toFloat(), advance, height.toFloat(),
+                        advance, height.toFloat(), value
+                    )
+            }
+            // The sheet on screen already drew this page, and the export must not add a second drawing's boxes to the
+            // same file. The skip is named rather than silent.
+            else -> {
+                recorder.path("DxfExporter.addText")
+                recorder.missed(
+                    value,
+                    "the sheet had already drawn this page, so the export added no second box for this string"
                 )
-            else
-                recorder.record(
-                    textX.toFloat(), textY.toFloat(), advance, height.toFloat(),
-                    advance, height.toFloat(), value
-                )
+            }
         }
     }
 

@@ -26,6 +26,9 @@ object SheetSurfaceDeclaration {
      * A declared-none page writes its reason where a reader of the artifact looks first, so the empty body below it
      * cannot be mistaken for a sheet that carried no text.
      */
+    /** The path the export's own recorder takes. A declared-none page is measured through it and only through it. */
+    const val EXPORT_PATH = "DxfExporter.addText"
+
     fun header(
         offered: Int,
         written: Int,
@@ -52,10 +55,17 @@ object SheetSurfaceDeclaration {
      * [owesDxf] is the contract's answer, not this file's: a page that exports no drawing owes no sheet surface either,
      * and its silence is accounted for elsewhere.
      */
-    fun verdict(offered: Int, noneWhy: String?, owesDxf: Boolean): String? = when {
-        noneWhy != null && offered > 0 ->
+    fun verdict(offered: Int, noneWhy: String?, owesDxf: Boolean, paths: List<String> = emptyList()): String? = when {
+        // A declared-none page is measured by its export, and the export's own recorder is DxfExporter.addText. A
+        // sighting whose only path is that one is the measurement this page owes, not a sheet it has grown. Any other
+        // path - a DxfSheetView, or an instrument that writes a box without naming itself at all - is a suspicion and
+        // goes to a reader, because a rule written as "anything but a sheet view is fine" would make the next
+        // instrument invisible by default.
+        noneWhy != null && offered > 0 && (paths.isEmpty() || paths.any { it != EXPORT_PATH }) ->
             "it declares no sheet surface (" + noneWhy + ") but the sheet recorder saw " + offered +
-                " text(s) - the page has grown a sheet and the declaration is stale"
+                " text(s) through " + (if (paths.isEmpty()) "an instrument that named no path"
+                else paths.filter { it != EXPORT_PATH }.joinToString(", ")) +
+                " - the page has grown a sheet, or something other than the export is writing its boxes"
         noneWhy == null && owesDxf && offered == 0 ->
             "it records no sheet text, declares no sheet surface and owes a drawing - silence is not a declaration"
         else -> null

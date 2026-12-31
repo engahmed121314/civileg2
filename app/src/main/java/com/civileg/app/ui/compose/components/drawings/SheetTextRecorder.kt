@@ -113,9 +113,19 @@ object SheetTextRecorder {
     @Volatile
     var onPassStart: (() -> Unit)? = null
 
-    /** A new pass is beginning: the boxes of the previous one are not on the sheet any more. */
+    /**
+     * A new pass is beginning: the boxes of the previous one are not on the sheet any more.
+     *
+     * It clears the file, so it clears every counter that decides whether a pass may write to that file. It used not
+     * to, and a page that drew its sheet twice in one export was judged against the first pass's drawing: flat_slab
+     * wrote 134 boxes in the first pass, beginExport then read everWritten = 134 and skipped all 134 of the second,
+     * and the file ended with `offered=268 written=134 missed=134` over an empty body. The counters agreed with the
+     * DXF and only the lines were missing, which is the worst shape a wrong file can take.
+     */
     fun beginPass() {
         onPassStart?.invoke()
+        everWrittenCount.set(0)
+        exportRecords = true
     }
 
     /**
@@ -134,8 +144,17 @@ object SheetTextRecorder {
      * and exports still ends with one drawing in the file: the export's, which is the drawing the DXF is.
      */
     fun beginExport() {
+        // Whether this export owns the file is a question about the page, decided once when the export starts: a page
+        // that had already drawn its sheet keeps that drawing, and a page that had not gets the export's. Asking it
+        // again per string - the guard used to read everWritten - made the first string of an export record and every
+        // one after it "already drawn": seismic wrote 1 box and 121 misses for a drawing of 122 texts.
+        exportRecords = everWrittenCount.get() == 0
         everWrittenCount.set(0)
     }
+
+    /** True when the drawing about to be written is the one this recorder should describe. Set by [beginExport]. */
+    @Volatile
+    var exportRecords: Boolean = true
 
     fun install(target: (x: Float, y: Float, w: Float, h: Float, sheetW: Float, sheetH: Float, text: String) -> Unit) {
         misses = mutableListOf()
@@ -144,6 +163,7 @@ object SheetTextRecorder {
         writtenCount.set(0)
         sinklessCount.set(0)
         everWrittenCount.set(0)
+        exportRecords = true
         sink = target
     }
 
