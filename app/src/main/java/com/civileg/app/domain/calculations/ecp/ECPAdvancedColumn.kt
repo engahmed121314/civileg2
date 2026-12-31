@@ -579,12 +579,17 @@ class ECPAdvancedColumn(
         // design places. With the default cover of 40 and 10 mm ties this is the same 50 mm for every ordinary bar, so
         // a design that entered no exposure reads exactly as it did; a design that read a 20 or a 60 mm cover no longer
         // returns the same capacity as one at the other.
-        val coverToBarFace = max(coverMm, reinforcementResult.barDiameter)
+        // The bar is an output of this design, so this pass forms d' at the bar the diagram assumes before one is
+        // chosen - ECPColumn.NOMINAL_BAR_MM - and not at the bar the reinforcement above happens to be. Forming the
+        // capacity at one bar while the steel was sized at another is the false-red shape: a design that satisfies the
+        // clause would print below its own demand. The pass that re-forms d' at the bar this design prints, and sizes
+        // again at it, is the next commit on this branch.
+        val dPrimeCentroid = centroidDepthMm(coverMm, reinforcementResult.tiesDiameter, ECPColumn.NOMINAL_BAR_MM)
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
-        } - (coverToBarFace + reinforcementResult.tiesDiameter)
+        } - dPrimeCentroid
         // The column's fy comes from one definition (EcpColumnRules.columnFy): the code's 420 N/mm2 ceiling on a
         // column's longitudinal steel, the same value the axial capacity and the interaction diagram are formed at.
         val fs = EcpColumnRules.columnFy(fy) / 1.15 // fy / γs
@@ -790,6 +795,19 @@ class ECPAdvancedColumn(
         const val ES      = 200_000.0   // معامل مرونة الحديد (MPa)
         const val COVER   = 40.0        // الغطاء الخرساني (mm)
         const val STIRRUP_DIA = 10.0    // قطر الكانة الافتراضي (mm)
+
+        /**
+         * Depth from the compression face to the centroid of the steel, mm: the cover this design places the bars at,
+         * the tie, and half a bar.
+         *
+         * The steel's contribution to a P-M ordinate acts at the centroid of the bar, so this is where the lever arm is
+         * measured from. It stood as COVER + STIRRUP_DIA, which is the OUTSIDE of the bar: on a 400 mm column at 40 mm
+         * cover that gave d = 350 where the ordinary door forms d = 340 for the same steel, and every ordinate on this
+         * page's diagram sat 10 mm long. [coverMm] is floored at the bar because Table 4-13's footnote puts the cover
+         * not below the largest bar.
+         */
+        fun centroidDepthMm(coverMm: Double, tieMm: Double, barDiameterMm: Double): Double =
+            max(coverMm, barDiameterMm) + tieMm + barDiameterMm / 2.0
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
@@ -819,11 +837,16 @@ class ECPAdvancedColumn(
         width: Double,
         depth: Double,
         totalAs: Double,
-        barConfiguration: BarConfiguration = BarConfiguration.SYMMETRIC
+        barConfiguration: BarConfiguration = BarConfiguration.SYMMETRIC,
+        /**
+         * Depth from the compression face to the steel, mm. The steel acts at the centroid of the bar, not at the face
+         * the tie holds it against, so the default here is the centroid at [ECPColumn.NOMINAL_BAR_MM] - the bar the
+         * ordinary door's diagram assumes before one is chosen. A caller that knows the bar passes the centroid at it.
+         */
+        dPrime: Double = centroidDepthMm(COVER, STIRRUP_DIA, ECPColumn.NOMINAL_BAR_MM)
     ): List<InteractionDiagramPoint> {
         val h = depth
         val b = width
-        val dPrime = COVER + STIRRUP_DIA                            // mm
         val d = h - dPrime                                         // mm to extreme tension steel
         val fsYield = EcpColumnRules.columnFy(fy) / GAMMA_S          // MPa
 
@@ -1459,7 +1482,8 @@ class ECPAdvancedColumn(
         val h = depth
         val Ig = b * h * h * h / 12.0
         val Ec = 4400.0 * sqrt(fcu)
-        val dPrime = COVER + STIRRUP_DIA
+        // The steel's own inertia is taken about the centroid of the bars, the same depth the diagram uses.
+        val dPrime = centroidDepthMm(COVER, STIRRUP_DIA, ECPColumn.NOMINAL_BAR_MM)
         val leverArm = (h / 2.0 - dPrime).coerceAtLeast(0.0)
         val Is = totalAs * leverArm * leverArm
 

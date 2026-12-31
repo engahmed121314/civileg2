@@ -28,7 +28,12 @@ class EcpAdvancedColumnMomentCapacityKTest {
     private val fy = 420.0
     private val b = 300.0
     private val h = 500.0
-    private val d = h - 50.0
+    /**
+     * The depth to the steel, h less the centroid depth: 40 mm cover + 10 mm tie + half a 20 mm bar = 60 mm. It was
+     * h - 50, the outside of the bar, which is where this page used to put the steel; the steel acts at its centroid, so
+     * every expected value below moves with this line and with nothing else.
+     */
+    private val d = h - 60.0
     private val fs = EcpColumnRules.columnFy(fy) / 1.15
 
     /**
