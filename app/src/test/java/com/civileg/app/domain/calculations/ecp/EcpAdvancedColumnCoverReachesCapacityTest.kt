@@ -44,11 +44,19 @@ class EcpAdvancedColumnCoverReachesCapacityTest {
         braced = true
     )
 
-    /** Eq 4-1 and 4-2 at the depth the design used: section, less cover floored at the bar, less ties. */
+    /**
+     * Eq 4-1 and 4-2 at the depth the design used: section, less cover floored at the bar, less ties, less half the bar.
+     *
+     * The half bar is the bar centroid. It was missing here, and that is why these two cases drifted: the test formed
+     * d' = cover + ties while the engine forms d' = cover + ties + bar/2, so the two agreed only while the engine put
+     * the steel at the tie face. With the steel at its centroid the engine's d is smaller and its capacity is less,
+     * and a test that hardcodes a capacity beside a depth it derived separately cannot see that - it just fails.
+     */
     private fun capacityAt(result: AdvancedColumnResult, coverMm: Double): Double {
         val asProvided = result.reinforcementResult.astProvided
         val cover = maxOf(coverMm, result.reinforcementResult.barDiameter)
-        val d = h - (cover + result.reinforcementResult.tiesDiameter)
+        val dPrime = cover + result.reinforcementResult.tiesDiameter + result.reinforcementResult.barDiameter / 2.0
+        val d = h - dPrime
         val fs = EcpColumnRules.columnFy(fy) / 1.15
         val a = asProvided * fs / (0.67 * fcu / ECP2025Flexure.GAMMA_C * b)
         val z = minOf(0.95 * d, d - a / 2.0)
