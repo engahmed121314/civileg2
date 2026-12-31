@@ -36,12 +36,15 @@ concurrency:
   # not been produced yet. Cancelling is right for a pull-request ref because a superseded commit's checks can never
   # be used for a merge - there is nothing to lose and a queue slot to gain.
   #
-  # Master keeps what it had, by a different means. `queue: max` cannot be combined with a cancel-in-progress that is
-  # ever true, so the master group is the COMMIT rather than the branch: every master commit gets a group of its own,
-  # nothing cancels anything, and a merge sprint still keeps one run per commit - which is what the old block was
-  # written to protect after 19 of 20 master runs were cancelled by the next merge.
-  group: android-ci-${{ github.event_name == 'pull_request' && github.ref || format('master-{0}', github.sha) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Master cancels its superseded runs too, and for the same reason. The old block protected a merge's run because 19
+  # of 20 master runs had been cancelled by the next merge and a commit's evidence went with them; what that produced
+  # instead, on 31 Dec, was ten pending master runs in one group, the tip tenth behind nine commits nobody would ever
+  # merge again - four to six hours before the only commit that matters got a runner. A superseded master run cannot
+  # tell anyone anything the tip's run will not: if the tip is green, every run behind it was green, and if the tip is
+  # red the bisect costs minutes rather than hours. So the group is the ref on both sides and a superseded run is
+  # cancelled, which is one run at the tip, always - and that is what "master is green" is able to mean.
+  group: android-ci-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
+  cancel-in-progress: true
 
 env:
   JAVA_VERSION: '17'
