@@ -351,9 +351,12 @@ class BeamViewModel @Inject constructor(
         sectionCut: com.civileg.app.utils.BeamSectionCut = com.civileg.app.utils.BeamSectionCut.A
     ): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        // The file export is issued once every numeric check passes. While the code review still lists unresolved
-        // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
-        if (!res.isSafe && !forScreen) return null
+        // What withholds the sheet from a file export is a check that FAILED. A check that could not be assessed -
+        // the crack width with no exposure class entered, the review's own open items - is stamped PRELIMINARY on the
+        // sheet and printed on the card, and it does not take the drawing away: withholding it told a reader nothing
+        // about the open item while it removed the one file they asked for. The beam's page-artifact run found exactly
+        // that: no DXF on any beam page, because a field nobody had entered read as a failed design.
+        if (!forScreen && res.safetyChecks.any { !it.isSafe && !it.notAssessed }) return null
         // Why no sheet can be drawn, in one place: the page prints the same answer instead of falling back to a
         // second drawing that would be a sheet the export does not have.
         if (sheetUnavailableReason() != null) return null
@@ -429,8 +432,11 @@ class BeamViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
-        if (_result.value?.isSafe != true) {
-            // The refusal names the field that would establish the design; the gate itself does not move.
+        // The same rule as the drawing: a failed check withholds the file, an unassessed one does not. The open
+        // items still reach the page - the results card lists them and the sheet is stamped PRELIMINARY - so nothing
+        // is being hidden by issuing the drawing here.
+        val current = _result.value ?: run { onComplete(null); return }
+        if (current.safetyChecks.any { !it.isSafe && !it.notAssessed }) {
             _error.value = dxfRefusalMessage()
             onComplete(null)
             return
@@ -636,6 +642,10 @@ class BeamViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
+                    // The drawing the DXF is written from. This call site passed none, so ExportManager wrote the PDF,
+                    // skipped the DXF and logged it - the beam's DXF button worked while its report came back without
+                    // one. The same drawing the button uses, so the two files cannot differ.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 
