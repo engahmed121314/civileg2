@@ -481,11 +481,20 @@ object ShearWallNoteArabic {
 
     fun notes(english: List<String>): List<String> = english.mapNotNull { note(it) }
 
-    /** A safety check's name. The page prints these on their own row, so an English name is a visible defect. */
-    fun checkName(english: String): String = note(english) ?: english.trim()
+    /**
+     * A safety check's name, in the language the page is drawing in.
+     *
+     * [arabic] is that language, and it is a parameter rather than a lookup because this object is domain code and
+     * has no business reading a UI locale. It used to have no parameter at all, and every call site passed the engine's
+     * English through the Arabic rules unconditionally: the wall's safety card printed Arabic row names on an English
+     * run. A name the page prints on its own row has to be in the page's language, whichever that is.
+     */
+    fun checkName(english: String, arabic: Boolean): String =
+        if (arabic) note(english) ?: english.trim() else english.trim()
 
-    /** An unassessed reason. Same rule as a note: it is read as part of the result. */
-    fun reason(english: String): String = note(english) ?: english.trim()
+    /** An unassessed reason, in the language the page is drawing in. Same rule as a note: it is read as part of the result. */
+    fun reason(english: String, arabic: Boolean): String =
+        if (arabic) note(english) ?: english.trim() else english.trim()
 
     private fun wallType(display: String): String = when (display.trim()) {
         "Ordinary Shear Wall" -> "حائط قص عادي"

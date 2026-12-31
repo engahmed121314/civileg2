@@ -50,7 +50,7 @@ class ECPWallAxialBasisNoteTest {
     @Test
     fun thePageCanWordItInArabic() {
         val note = theSentence()
-        val arabic = ShearWallNoteArabic.reason(note)
+        val arabic = ShearWallNoteArabic.reason(note, arabic = true)
         assertFalse("left in English on an Arabic page: $arabic", arabic == note)
         assertTrue("no Arabic script: $arabic", arabic.any { it in '\u0600'..'\u06FF' })
         assertTrue("lost the clause: $arabic", arabic.contains("6-8-3-5"))

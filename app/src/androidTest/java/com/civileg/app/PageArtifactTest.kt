@@ -3258,12 +3258,17 @@ class PageArtifactTest {
             //   end-zone steel    1244.07 -> 1539.38 mm2 (rises: As,req follows the axial load over a wider zone)
             // The two bar-spacing rows print 200 mm at both thicknesses, so they are deliberately not named: a row
             // named here must move, and one that cannot would fail the page for being right.
+            // Named through the page's own translator rather than in English: the row a reader sees is the one
+            // ShearWallNoteArabic.checkName produces for the language the run is drawing in, so this list is the
+            // engine's four names put through that same function. Hardcoding either language here is how this pair
+            // stopped measuring anything - the English literals it used to carry could not match the Arabic the page
+            // printed, and every one of the four was reported absent while its value moved on the page.
             changeMustMoveText = listOf(
                 "Horizontal steel, both faces (6-8-3-3-1/2)",
                 "Wall shear qu <= qumax (Eq 6-65)",
                 "Vertical steel, total of both faces (6-8-3-3-1)",
                 "End-zone vertical steel (As,req <= As,prov)"
-            ),
+            ).map { com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic.checkName(it, pageIsArabic()) },
             // The calculation-steps title, printed in both branches of that block - beside "not built" when the
             // steps are empty, as the card's title when they are not (ShearWallScreen.kt:515 and :523) - so the
             // case reaches it whether or not this wall produced steps.
