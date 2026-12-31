@@ -184,15 +184,28 @@ jobs:
         if: always()
         run: |
           FILE="app/build/page-artifacts/${{ matrix.page }}/result.txt"
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
           CODE=$(sed -n 's/^exit=//p' "$FILE" 2>/dev/null | head -1)
           echo "code=${CODE:-3}" >> "$GITHUB_OUTPUT"
-          echo "page ${{ matrix.page }} exit=${CODE:-3}"
+          # Whether the device ever came up, which is a different fact from what the page did. The script
+          # writes logcat.txt from the running device, so its absence means the emulator never booted and
+          # the page was never asked anything; its presence means the case ran and its exit code is about
+          # the page. Run 53011150444 and 53008068435 are the second kind: the case ran, the checker gave
+          # no verdict, and the retry re-ran the whole emulator for 37 minutes to learn the same thing.
+          if [ -s "$OUT/logcat.txt" ]; then echo "device=booted" >> "$GITHUB_OUTPUT"
+          else echo "device=absent" >> "$GITHUB_OUTPUT"; fi
+          echo "page ${{ matrix.page }} exit=${CODE:-3} device=$( [ -s "$OUT/logcat.txt" ] && echo booted || echo absent )"
 
       # The emulator job has failed on an SDK zip read error and on a refused connection to 5554,
       # producing no samples at all. That is worth one clean retry; a page that genuinely fails is
       # not retried, so a real defect still costs one run.
+      #
+      # The condition is the device, not the exit code. An exit code of 3 means "nothing came back", and
+      # that is true both when the emulator never booted and when the case ran on a healthy device and
+      # its checker gave no verdict. Only the first can be fixed by running it again: runs 53008068435 and
+      # 53011150444 (page frame) spent 37 minutes each, twice, because the second kind was retried too.
       - name: Retry once when the emulator produced nothing
-        if: steps.result.outputs.code == '3'
+        if: steps.result.outputs.code == '3' && steps.result.outputs.device == 'absent'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
