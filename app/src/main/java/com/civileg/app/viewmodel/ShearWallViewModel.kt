@@ -511,7 +511,10 @@ class ShearWallViewModel @Inject constructor(
                 (if (tieDrawn) ". DRAWN OVER THE LOWER 0.3 H AT THAT PITCH. " else ". NOT DRAWN. ") +
                 "BOUNDARY ELEMENT AND COUPLING BEAM BAR SCHEDULES NOT DRAWN."
         )
-        lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318 EVALUATED FROM SBC 304 TEXT)" else ""))
+        // The code itself is printed in the title block beside the scale, which is where a sheet states its basis. What
+        // stays here is the qualifier: on ACI the clauses are SBC 304's text read as ACI, and that sentence is a warning
+        // about the numbers rather than the name of the code.
+        if (snap.designCode == "ACI") lines.add("ACI 318 EVALUATED FROM SBC 304 TEXT")
         lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE)
             DesignVerdict.text(isSafe = true, basis = shearWallIncompleteBasis(res)) else res.verdict.name)
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
@@ -526,7 +529,8 @@ class ShearWallViewModel @Inject constructor(
             verticalSpacingMm = res.verticalReinforcement.spacing.toDouble(),
             horizontalBarDiaMm = res.horizontalReinforcement.diameter.toDouble(),
             horizontalSpacingMm = res.horizontalReinforcement.spacing.toDouble(),
-            tieSpacingMm = tieS ?: 0.0
+            tieSpacingMm = tieS ?: 0.0,
+            codeLabel = snap.designCode
         )
     }
 

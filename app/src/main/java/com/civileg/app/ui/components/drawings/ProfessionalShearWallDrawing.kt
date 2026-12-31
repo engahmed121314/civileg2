@@ -21,7 +21,9 @@ import com.civileg.app.domain.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.ui.compose.components.drawings.DrawingColors
 import com.civileg.app.ui.compose.components.drawings.DrawingColorDefaults
+import com.civileg.app.ui.compose.components.drawings.DrawingDimensionsConfig
 import com.civileg.app.ui.compose.components.drawings.DrawingResultSummary
+import com.civileg.app.ui.compose.components.drawings.drawMeasuredSheetBlock
 import kotlin.math.*
 
 // ─── Color Palette ───────────────────────────────────────────────
@@ -75,6 +77,8 @@ fun ProfessionalShearWallDrawing(
     shearForce: Double,
     bendingMoment: Double,
     resultSummary: DrawingResultSummary? = null,
+    /** The code the design was computed to, printed in the sheet block. Blank prints no code row. */
+    designCode: String = "",
     modifier: Modifier = Modifier
 ) {
     // ── InputGuard: validate key dimensions before drawing ─────────────────
@@ -133,6 +137,26 @@ fun ProfessionalShearWallDrawing(
             C.White, 18f, center = true, bold = true)
         drawTextAnnotated("SECTION A-A", sectionLeft + halfW / 2f, pad + 16f,
             C.White, 18f, center = true, bold = true)
+
+        // ═══ RESPONSIVE TITLE BLOCK ═══
+        // The block the beam, column, slab and footing sheets already carry, called here for the same reason: a sheet
+        // that leaves the app has to say what it is, what code it was computed to and at what scale. This drawing had
+        // none of it - the elevation and section floated on the canvas with two labels and nothing else.
+        //
+        // No scale bar: this drawing is not drawn to a scale. The elevation's width is a fixed fraction of the canvas
+        // and the story height is divided to fit, so a bar would state a scale the geometry does not have - the block
+        // says SCALE: NTS, which is the truth. No north arrow either: an elevation and a section have no bearing.
+        val cfg = DrawingDimensionsConfig.fromMetrics(
+            widthPx = w, heightPx = h, density = density, screenWidthDp = w / density
+        )
+        drawMeasuredSheetBlock(
+            summary = resultSummary,
+            drawingTitle = "Shear Wall Detail",
+            designCode = designCode,
+            right = w - cfg.margin * 0.3f,
+            bottom = h - cfg.margin * 0.3f,
+            cfg = cfg
+        )
     }
 }
 

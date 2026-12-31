@@ -1991,7 +1991,9 @@ object ElementDxfDrawings {
         /** s0 of the boundary-element ties; 0 or negative draws none, which is what a refused s0 means. */
         tieSpacingMm: Double = 0.0,
         thicknessMm: Double = 0.0,
-        summaryLines: List<String> = emptyList()
+        summaryLines: List<String> = emptyList(),
+        /** The design code the sheet was computed to, printed in the title block beside the scale. Blank prints none. */
+        codeLabel: String = ""
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "WALLS")
@@ -2023,13 +2025,30 @@ object ElementDxfDrawings {
             }
         }
         dimensionOutline(ex, widthMm, heightMm)
+        // The two bar lines state what their count is, because the block is what a detailer orders from. The vertical
+        // run is ONE FACE of a two-face layout: "VERT 15Ø10" alone reads as fifteen bars in the member where the
+        // calculation places thirty, and half the vertical steel gets ordered off it. The horizontal count is the bars
+        // over the storey height at that spacing, not the design's horizontal bar set, and the line says so rather than
+        // leaving the two numbers looking like one.
+        val vCount = SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm)
+        val hCount = SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm)
+        val vLine = "VERT " + SheetBarCallout.of(vCount, verticalBarDiaMm, verticalSpacingMm) +
+            (if (vCount > 0) " EACH FACE (${2 * vCount})" else "")
+        val hLine = "HORZ " + SheetBarCallout.of(hCount, horizontalBarDiaMm, horizontalSpacingMm) +
+            (if (hCount > 0) " OVER THE STOREY HEIGHT" else "")
         ex.notes(
             title,
             widthMm,
             heightMm,
-            "VERT " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm), verticalBarDiaMm, verticalSpacingMm),
-            "HORZ " + SheetBarCallout.spacingText(SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm), horizontalBarDiaMm, horizontalSpacingMm),
-            (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) + summaryLines
+            vLine,
+            hLine,
+            (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) + summaryLines,
+            codeLabel = codeLabel,
+            // This sheet's left column carries the two bar statements, and the vertical one is 34 characters. At the
+            // shared 90 mm block split 0.55 that prints at 1.80 mm on the paper, under the 2.0 the block's other rows
+            // sit at, so the block gains 10 mm and the split moves to 0.59: both cells then set at 2.0 mm or more.
+            blockWidthPaperMm = 100.0,
+            blockLeftShare = 0.59
         )
     }
 
@@ -5162,10 +5181,15 @@ object ElementDxfDrawings {
         titleBelowNotes: Boolean = false,
         drawingShareOfWidth: Double = 0.5,
         bandShareOfPaper: Double = 0.5,
-        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." },
+        /** The design code the sheet was computed to, printed in the title block beside the scale. Blank prints none. */
+        codeLabel: String = "",
+        blockWidthPaperMm: Double = 90.0,
+        blockLeftShare: Double = 0.55
     ): Int? = ex.notes(
         title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
-        drawingShareOfWidth, bandShareOfPaper, overflowLine
+        drawingShareOfWidth, bandShareOfPaper, overflowLine, codeLabel = codeLabel,
+        blockWidthPaperMm = blockWidthPaperMm, blockLeftShare = blockLeftShare
     )
 
     private fun DxfExporter.notes(
@@ -5211,7 +5235,17 @@ object ElementDxfDrawings {
          * the panel is inside that extent its width and the scale that decides its width feed back into each other, and
          * a caption can be set for a scale the sheet does not print at.
          */
-        drawPanel: ((DxfExporter, Int, Double, Double) -> Unit)? = null
+        drawPanel: ((DxfExporter, Int, Double, Double) -> Unit)? = null,
+        /** The design code the sheet was computed to. Blank leaves the block's scale row as it was. */
+        codeLabel: String = "",
+        /**
+         * The title block's paper width, and the share of it the left column takes. The defaults are the block every
+         * sheet prints - 90 mm wide, split 0.55 - and a sheet whose left column carries a longer line than the block
+         * can set at the paper's body size passes its own, so the other sheets do not move. The split is not free: the
+         * two cells share one 90 mm block, and widening the left takes from the right.
+         */
+        blockWidthPaperMm: Double = 90.0,
+        blockLeftShare: Double = 0.55
     ): Int? {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
@@ -5260,7 +5294,7 @@ object ElementDxfDrawings {
         // and a 15 m plan print the same block. It used to be 0.55 x the drawing's width, which made it a 165 x 46 mm
         // stub on a small sheet (16 x 5 paper mm at 1:10, holding six lines of text) and a 4455 mm billboard on a
         // large one.
-        val blockPaperW = 90.0
+        val blockPaperW = blockWidthPaperMm
         val blockPaperH = 25.0
 
         val availableHeightMm = SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
@@ -5468,10 +5502,10 @@ object ElementDxfDrawings {
             val bx = paperRight - edge - bw
             val by = paperBottom + edge
             addPolyline(listOf(bx to by, bx + bw to by, bx + bw to by + bh, bx to by + bh), "TITLE", closed = true)
-            addLine2D(bx + bw * 0.55, by, bx + bw * 0.55, by + bh, "TITLE")
+            addLine2D(bx + bw * blockLeftShare, by, bx + bw * blockLeftShare, by + bh, "TITLE")
             // The row divider stops at the column split. Run the full width it crosses the right column's text - on
             // the column sheet it drew a line straight through DATE.
-            addLine2D(bx, by + bh * 0.42, bx + bw * 0.55, by + bh * 0.42, "TITLE")
+            addLine2D(bx, by + bh * 0.42, bx + bw * blockLeftShare, by + bh * 0.42, "TITLE")
             val paperMm = fit.denominator.toDouble()
             fun cell(text: String, x: Double, y: Double, paperHeightMm: Double, cellWidth: Double) {
                 if (text.isBlank()) return
@@ -5479,25 +5513,33 @@ object ElementDxfDrawings {
                 val h = minOf(wanted, cellWidth * 0.94 / (text.length.coerceAtLeast(1) * TITLE_ADVANCE))
                 addText(x, y, text, h, "TITLE")
             }
-            val leftCol = bw * 0.55
-            val rightCol = bw * 0.42
+            // The split and the block's width are the caller's when it passes them; the defaults are the block every
+            // other sheet prints, unchanged. The right column's width is whatever the split leaves less the 0.03 the
+            // block has always kept clear at its right edge, so 0.55 gives the 0.42 it has always been.
+            val leftCol = bw * blockLeftShare
+            val rightCol = bw * (0.97 - blockLeftShare)
             cell(title, bx + bw * 0.02, by + bh * 0.70, 3.5, leftCol * 0.96)
             cell(line1, bx + bw * 0.02, by + bh * 0.50, 2.5, leftCol * 0.96)
             cell("PROJECT: $sheetProject", bx + bw * 0.02, by + bh * 0.30, 2.0, leftCol * 0.96)
             cell("ENGINEER: $sheetEngineer", bx + bw * 0.02, by + bh * 0.12, 2.0, leftCol * 0.96)
-            cell("SCALE: ${fit.scaleLabel}", bx + bw * 0.57, by + bh * 0.70, 2.5, rightCol)
+            // The code belongs in the block, not in the notes: it is the basis of every number on the sheet, and a
+            // reader looks for it beside the scale, not among the warnings. One row, the shape SheetComposer prints
+            // ("CODE: x | SCALE: y"), so a sheet that leaves the app states both.
+            val codeAndScale = if (codeLabel.isNotBlank()) "CODE: $codeLabel | SCALE: ${fit.scaleLabel}"
+                else "SCALE: ${fit.scaleLabel}"
+            cell(codeAndScale, bx + bw * (blockLeftShare + 0.02), by + bh * 0.70, 2.5, rightCol)
             // EXPORTED, not DATE. This is the day the file was written, and a date on a drawing reads as the date of
             // the thing drawn: the design may be months old, and a reader has no way to tell the two apart. The label
             // says which one it is, and there is no design date to print instead - nothing in the app records one.
             cell("EXPORTED: ${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}",
-                bx + bw * 0.57, by + bh * 0.50, 2.0, rightCol)
+                bx + bw * (blockLeftShare + 0.02), by + bh * 0.50, 2.0, rightCol)
             // The units note stays on the sheet: it is title-block furniture, not a note under the drawing, and it is
             // the one line that stops a reader misreading every number on a printed sheet. "DO NOT SCALE FROM
             // DRAWING" was the duplicate copy - the report states it - so the paper takes that cell instead.
             // 2.0 mm, and short enough for the cell to print it: 29 characters in a 37.8 mm column cap at 1.678 mm,
             // which is the number that sat under the floor while every other string on the sheet converted correctly.
-            cell("ALL DIMENSIONS IN mm", bx + bw * 0.57, by + bh * 0.30, 2.0, rightCol)
-            cell("PAPER: ${fit.paper.name.uppercase()}", bx + bw * 0.57, by + bh * 0.12, 2.0, rightCol)
+            cell("ALL DIMENSIONS IN mm", bx + bw * (blockLeftShare + 0.02), by + bh * 0.30, 2.0, rightCol)
+            cell("PAPER: ${fit.paper.name.uppercase()}", bx + bw * (blockLeftShare + 0.02), by + bh * 0.12, 2.0, rightCol)
         }
         var y = written.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")

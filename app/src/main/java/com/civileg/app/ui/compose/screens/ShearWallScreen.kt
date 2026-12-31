@@ -787,6 +787,7 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             axialLoad = inp.axialLoad,
             shearForce = inp.shearForce,
             bendingMoment = inp.bendingMoment,
+            designCode = uiState.designCode,
             modifier = Modifier.fillMaxWidth()
         )
     }
