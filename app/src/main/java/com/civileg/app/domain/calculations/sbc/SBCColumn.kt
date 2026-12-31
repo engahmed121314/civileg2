@@ -90,6 +90,25 @@ class SBCColumn : ColumnDesign {
         momentX: Double,
         momentY: Double,
         loadCombination: LoadCombination
+    ): ReinforcementResult = calculateReinforcement(
+        fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination, specialMomentFrame = false
+    )
+
+    /**
+     * The same design at the ceiling the member's frame gives it. SBC 304-CR-18 18.7.4.1 caps a special moment frame
+     * column at 0.06Ag where 10.6.1.1 allows 0.08, and this page's own seismic switch says which the column is. The
+     * delegate is the ACI engine's frame-aware path, because SBC 304 follows ACI for column strength.
+     */
+    fun calculateReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        specialMomentFrame: Boolean
     ): ReinforcementResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -109,7 +128,7 @@ class SBCColumn : ColumnDesign {
         return sbcPath.calculateReinforcement(
             fcu = fcu, fy = fy, width = width, depth = depth,
             axialLoad = axialLoad, momentX = momentX, momentY = momentY,
-            loadCombination = loadCombination
+            loadCombination = loadCombination, specialMomentFrame = specialMomentFrame
         )
     }
 

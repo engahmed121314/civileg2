@@ -18,6 +18,29 @@ import kotlin.math.*
  */
 class ACIAdvancedColumn : ColumnDesign {
 
+    /**
+     * The longitudinal-steel row: the ratio the design reached, the ceiling it was held to, and whether it clears it.
+     *
+     * ACI 318M-14 10.6.1.1 caps every column at 0.08Ag and 18.7.4.1 caps a special moment frame column at 0.06Ag - "Ast
+     * shall be at least 0.01Ag and shall not exceed 0.06Ag" - so the same section can pass on one page and fail on another
+     * unless both read the mode the same way. The ceiling printed is the one the design was formed at, not a constant:
+     * this engine passes its frame flag into the design itself.
+     */
+    internal fun steelRatioCheck(agMm2: Double, astProvidedMm2: Double, isSeismicZone: Boolean): SteelRatioCheck {
+        val limit = if (isSeismicZone) 0.06 else 0.08
+        val clause = if (isSeismicZone)
+            "ACI 318M-14 18.7.4.1, column of a special moment frame: Ast at least 0.01Ag and not more than 0.06Ag"
+        else
+            "ACI 318M-14 10.6.1.1: Ast at least 0.01Ag and not more than 0.08Ag"
+        val ratio = if (agMm2 > 0.0) astProvidedMm2 / agMm2 else 0.0
+        return SteelRatioCheck(
+            ratioPercent = ratio * 100.0,
+            limitPercent = limit * 100.0,
+            clause = clause,
+            isSafe = ratio <= limit + 1e-9
+        )
+    }
+
     companion object {
         /**
          * ACI 318M-14 18.7.5.1: the length lo over which the closely spaced transverse reinforcement is required at each
@@ -255,7 +278,7 @@ class ACIAdvancedColumn : ColumnDesign {
         // contour needs 7854, and the biaxial check below then called that section unsafe while this result called it
         // safe. Passing fcu, not fcPrime: the base engine makes the cube-to-cylinder conversion itself (R3).
         val reinforcementResult = baseDesign.calculateReinforcement(
-            fcu, fy, b, h, Pu, MxDesign, MyDesign, loadCombination
+            fcu, fy, b, h, Pu, MxDesign, MyDesign, loadCombination, specialMomentFrame = isSeismicZone
         )
 
         // ── Step 4: Capacity calculations ──
@@ -382,6 +405,7 @@ class ACIAdvancedColumn : ColumnDesign {
             isSlender = !short,
             effectiveLength = KLu * 1000.0, // mm
             reinforcementResult = reinforcementResult,
+            longitudinalSteelCheck = steelRatioCheck(Ag, reinforcementResult.astProvided, isSeismicZone),
             inventoryAnalysis = inventoryAnalysis,
             biaxialCheck = biaxialCheck,
             punchingCheck = punchingCheck,

@@ -2321,6 +2321,21 @@ class CalculatorEngine @Inject constructor(
                     slenderLambdaB = if (isSlender && slendernessFormed) slenderness else null,
                     section = section
                 )
+            // ACI's ceiling depends on the frame: 18.7.4.1 caps a special moment frame column at 0.06Ag where 10.6.1.1
+            // allows 0.08, and the flag is on this page already. Passed through the concrete type because the interface
+            // has no frame argument and giving it one would touch every caller on all three codes.
+            ?: (engine as? com.civileg.app.domain.calculations.aci.ACIColumn)?.calculateReinforcement(
+                fcu = fcu, fy = fy, width = width, depth = depth,
+                axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
+                loadCombination = LoadCombination.DEAD_LIVE,
+                specialMomentFrame = domainCode == DesignCode.ACI && isSeismic
+            )
+            ?: (engine as? com.civileg.app.domain.calculations.sbc.SBCColumn)?.calculateReinforcement(
+                fcu = fcu, fy = fy, width = width, depth = depth,
+                axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
+                loadCombination = LoadCombination.DEAD_LIVE,
+                specialMomentFrame = domainCode == DesignCode.SBC && isSeismic
+            )
             ?: engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,
                 axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
