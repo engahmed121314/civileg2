@@ -435,15 +435,49 @@ class ECPColumn(
             return 2 * (kx + ky)
         }
         val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
-        val barDiameter = fitting ?: availableBars.last()
+        var barDiameter = fitting ?: availableBars.last()
         chosenBarDiameterMm = barDiameter
-        val barArea = PI * barDiameter * barDiameter / 4
+        var barArea = PI * barDiameter * barDiameter / 4
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
-        val numberOfBars = evenCount(barDiameter)
+        var numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
         }
         val barsFit = fitting != null
+        // The set the card prints has to be one the section can legally hold. The even count above rounds the area UP,
+        // which can push it over the 6-4-7 (ب) ceiling - on the 300 x 300 at fcu 25 it is 8 D25 = 3927 mm2 against a
+        // 4.0 per cent ceiling of 3600 - so the set reported is the largest even count inside the ceiling that the
+        // perimeter rule also allows, at the largest diameter that gives one. If no diameter gives one, four bars of the
+        // smallest diameter are shown only so the card has a row, and the sentence says so.
+        var placeholderNoLegalSet = false
+        if (numberOfBars * barArea > maxSteel + 1e-9) {
+            // The largest AREA the section can hold inside the ceiling, not the largest diameter: a small bar at a high
+            // count can be the most steel a section legally takes, and stopping at the first diameter that gives any set
+            // would report a smaller one.
+            var found = false
+            var bestArea = 0.0
+            for (dia in availableBars) {
+                val a = PI * dia * dia / 4
+                var n = kotlin.math.min(kotlin.math.floor(maxSteel / a).toInt(), maxFitOnPerimeter(dia))
+                if (n % 2 == 1) n -= 1
+                if (n < minBars) continue
+                if (n * a > bestArea) {
+                    bestArea = n * a
+                    barDiameter = dia
+                    chosenBarDiameterMm = dia
+                    barArea = a
+                    numberOfBars = n
+                    found = true
+                }
+            }
+            if (!found) {
+                placeholderNoLegalSet = true
+                barDiameter = availableBars.first()
+                chosenBarDiameterMm = barDiameter
+                barArea = PI * barDiameter * barDiameter / 4
+                numberOfBars = minBars
+            }
+        }
         val astProvided = numberOfBars * barArea
         
         // حساب الكانات
@@ -474,8 +508,25 @@ class ECPColumn(
         // here is a compile-time visible omission, not a silent verdict.
         val axialCapacityKnown = capacity > 0
         val failReasons = mutableListOf<String>()
+        // The two sentences below are composed as a pair - Arabic for the card, English for the export - instead of going
+        // through warnEn, which puts an English sentence into the Arabic list. They still enter failReasons, because the
+        // verdict is the absence of reasons.
+        var barsFitReasonAr: String? = null
+        var barsFitReasonEn: String? = null
+        var overCapReasonAr: String? = null
+        var overCapReasonEn: String? = null
         if (!barsFit) {
-            failReasons += "FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section."
+            barsFitReasonAr = String.format(
+                java.util.Locale.ROOT,
+                "فشل: لا يوجد قطر من 12 إلى 25 مم يعطي التسليح المطلوب داخل حد عدد الأسياخ (70 مم صافية على محيط %.0f × %.0f مم). الأسياخ المعروضة هي أقرب ترتيب وصله البحث وليست تصميماً يستوفي هذا الحد: يجب تكبير المقطع.",
+                width, depth
+            )
+            barsFitReasonEn = String.format(
+                java.util.Locale.ROOT,
+                "FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of %.0f x %.0f mm). The bar set shown is the nearest arrangement the search reached, not a design that satisfies that limit: the section has to grow.",
+                width, depth
+            )
+            failReasons += barsFitReasonAr
         }
         if (!pmFound) {
             failReasons += "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% steel limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
@@ -495,8 +546,48 @@ class ECPColumn(
         } else if (axialUtilization > 1.0) {
             failReasons += "Axial demand Pu=${"%.0f".format(axialLoad)} kN exceeds the axial capacity ${"%.0f".format(capacity)} kN (utilisation ${"%.3f".format(axialUtilization)}): increase the section"
         }
-        if (astProvided > maxSteel + 1e-9) {
-            failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
+        if (placeholderNoLegalSet || astProvided < requiredSteelArea - 1e-9) {
+            // The set printed beside this sentence is the largest one the section legally holds, and it is still not
+            // enough. Both facts are in the sentence, so a reader is never left taking a rejected trial for the design.
+            val capPercent = String.format(java.util.Locale.ROOT, "%.1f", EcpColumnRules.maxSteelRatio(position) * 100)
+            // The Arabic sentence names the position in Arabic: positionLabel answers in English, and an English noun in
+            // the middle of an Arabic sentence is the same fault as an English sentence in the Arabic list.
+            val positionAr = when (position) {
+                EcpColumnRules.Position.EDGE -> "عمود طرفي"
+                EcpColumnRules.Position.CORNER -> "عمود ركني"
+                else -> "عمود داخلي"
+            }
+            val demandAr = if (abs(momentY) > 0.1)
+                String.format(java.util.Locale.ROOT, "قوة محورية %.0f ك.نيوتن مع عزم %.1f ك.نيوتن.م في X و%.1f في Y", axialLoad, momentX, designMomentKnm)
+            else String.format(java.util.Locale.ROOT, "قوة محورية %.0f ك.نيوتن مع عزم %.1f ك.نيوتن.م", axialLoad, designMomentKnm)
+            val demandEn = if (abs(momentY) > 0.1)
+                String.format(java.util.Locale.ROOT, "Pu = %.0f kN with Mx = %.1f and My = %.1f kN.m", axialLoad, momentX, designMomentKnm)
+            else String.format(java.util.Locale.ROOT, "Pu = %.0f kN with M = %.1f kN.m", axialLoad, designMomentKnm)
+            if (placeholderNoLegalSet) {
+                overCapReasonAr = String.format(
+                    java.util.Locale.ROOT,
+                    "فشل: لا يوجد أي ترتيب أسياخ على هذا المقطع يحقق حد التسليح %s%% لعمود %s وشرط التباعد الصافي 70 مم معاً، ولا يحمل %s. الأسياخ الأربعة المعروضة (قطر %.0f مم) هي أصغر ترتيب ممكن وليست تصميماً: المقطع لا يمكن تسليحه كما هو مدخل ويجب تكبيره.",
+                    capPercent, positionAr, demandAr, barDiameter
+                )
+                overCapReasonEn = String.format(
+                    java.util.Locale.ROOT,
+                    "FAIL: no arrangement of bars on this section clears both the %s per cent steel limit of %s and the 70 mm clear-spacing rule, and none carries %s. Four bars of the smallest diameter (%.0f mm) are shown only so the card has a row to print; they are not a design, and the section cannot be reinforced as entered.",
+                    capPercent, EcpColumnRules.positionLabel(position), demandEn, barDiameter
+                )
+            } else {
+                overCapReasonAr = String.format(
+                    java.util.Locale.ROOT,
+                    "فشل: لا يوجد ترتيب أسياخ داخل حد التسليح %s%% لعمود %s يحمل %s. وأكبر ترتيب داخل هذا الحد هو %d × قطر %.0f مم = %.0f مم2 (%.2f%% من Ag)، وهو أكبر ما يحمله المقطع وليس تصميماً كافياً: يجب تكبير المقطع.",
+                    capPercent, positionAr, demandAr, numberOfBars, barDiameter, astProvided, 100.0 * astProvided / Ag
+                )
+                overCapReasonEn = String.format(
+                    java.util.Locale.ROOT,
+                    "FAIL: no bar arrangement inside the %s per cent steel limit of %s carries %s. The largest set inside that limit is %d x D%.0f = %.0f mm2 (%.2f per cent of Ag): it is the most the section holds and it is not a sufficient design. Increase the section.",
+                    capPercent, EcpColumnRules.positionLabel(position), demandEn, numberOfBars, barDiameter, astProvided,
+                    100.0 * astProvided / Ag
+                )
+            }
+            failReasons += overCapReasonAr
         }
         // ECP 203-2025 6-4-6, Eq 6-47: a section carrying a moment about BOTH axes is checked on both, at the steel this
         // page has just selected. The sizing above takes the resultant moment about one bending depth and cannot see a
@@ -517,7 +608,13 @@ class ECPColumn(
             }
             codeNotes.add(biaxial.formula)
         }
-        failReasons.forEach { warnEn(warn, it) }
+        failReasons.forEach { reason ->
+            when (reason) {
+                barsFitReasonAr -> warn(warn, reason, barsFitReasonEn ?: reason)
+                overCapReasonAr -> warn(warn, reason, overCapReasonEn ?: reason)
+                else -> warnEn(warn, reason)
+            }
+        }
 
         val isSafe = failReasons.isEmpty()
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
