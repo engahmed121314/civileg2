@@ -391,6 +391,13 @@ object ShearWallNoteArabic {
         rule("""^Boundary elements \(18\.10\.6\.4\): none is designed or reported on this page, because the ACI text for the zone, its longitudinal steel and its confinement is not held in the tree; the model's own bound is stated here when the block has no depth for the demand$""") {
             "العناصر الحدية (18.10.6.4): لا يُصمَّم ولا يُعرض أي عنصر في هذه الصفحة، لأن نص ACI للمنطقة وتسليحها الطولي وتفاصيلها غير متوفر؛ ويُذكر هنا حد النموذج نفسه عندما لا يكون لكتلة الانضغاط عمق للطلب"
         },
+        rule("""^Boundary element \(18\.10\.6\.4\): ACI 318 18\.10\.6\.4 sets how far the boundary element extends from the extreme compression fibre; this build holds no print of that clause, so the length is entered on the page and the element is designed on it$""") {
+            "عنصر حدي (18.10.6.4): البند \u200e18.10.6.4\u200e يحدد امتداد العنصر الحدي من ليف الضغط الأقصى؛ وهذه النسخة لا تحتفظ بنسخة مطبوعة من هذا البند، " +
+                "فطول المنطقة يُدخل في الصفحة ويُصمم العنصر عليه"
+        },
+        rule("""^Boundary element \(18\.10\.6\.4\): the zone is not sized and no reason was recorded$""") {
+            "عنصر حدي (18.10.6.4): المنطقة لا تُحدد، ولم يُسجل سبب"
+        },
         rule("""^Boundary element longitudinal steel \(18\.10\.6\.4\): the print sets no minimum for the zone, so none is designed here and the zone carries the distributed vertical steel$""") {
             "التسليح الطولي للعنصر الحدي (18.10.6.4): لا تحدد الطبعة حدًا أدنى للمنطقة، فلا يُصمَّم هنا، وتحمل المنطقة التسليح الرأسي الموزع"
         },

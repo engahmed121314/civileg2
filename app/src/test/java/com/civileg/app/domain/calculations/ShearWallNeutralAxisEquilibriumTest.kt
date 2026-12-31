@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.aci.ACIShearWall
 import com.civileg.app.domain.calculations.sbc.SBCShearWall
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -66,9 +67,13 @@ class ShearWallNeutralAxisEquilibriumTest {
     }
 
     @Test
-    fun `ACI flexure equilibrium gives c = 785_5 mm`() {
-        val (_, be) = ACIShearWall().designBoundaryElements(input(10000.0, 500.0))
-        assertNotNull(be)
-        assertEquals("0.01 x 785.46 x 300", 2356.38, be!!.requiredArea, 0.5)
+    fun `the ACI boundary element is not sized from a length nobody sourced`() {
+        // This case used to read the required area back out of the length the engine invented, max(c, Lw/6), and so
+        // pinned the fabricated number instead of the equilibrium. The element is now reported as not assessed until
+        // the engineer enters the zone length (see ACIShearWallBoundaryElementNotAssessedTest), so what is asserted
+        // here is that no area is claimed without one.
+        val (type, be) = ACIShearWall().designBoundaryElements(input(10000.0, 500.0))
+        assertNull("no element steel without an entered zone", be)
+        assertNotNull("the type is still decided", type)
     }
 }
