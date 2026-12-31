@@ -54,6 +54,14 @@ class ECPBeam : BeamDesign {
         // Ec = 4400 * sqrt(fcu) per ECP 203 (MPa, fcu in MPa)
         private fun ec(fcu: Double) = 4400.0 * sqrt(fcu)
         private const val E_S = 200000.0     // معامل مرونة الحديد
+        /** ECP 203 6-3-1-9 item 5: a beam deeper than 600 mm takes side shrinkage bars. */
+        private const val ECP_SKIN_DEPTH_MM = 600.0
+        /** ECP 203 6-3-1-9 item 5: spacing of the side shrinkage bars not more than 300 mm. */
+        private const val ECP_SKIN_SPACING_MM = 300.0
+        /** ECP 203 6-3-1-9 item 5: area not less than 8 per cent of the tension steel area. */
+        private const val ECP_SKIN_AREA_RATIO = 0.08
+        /** The clause fixes no bar size, so the app issues the smallest commercial bar. */
+        private const val ECP_SKIN_BAR_MM = 10
     }
 
     override fun calculateFlexureReinforcement(
@@ -873,4 +881,59 @@ class ECPBeam : BeamDesign {
             return 0.0
         }
     }
+
+    /**
+     * ECP side (skin) bars, clause 6-3-1-9 item 5: a beam deeper than 600 mm, the depth taken other than the slab
+     * thickness, takes side shrinkage bars with area not less than 8 per cent of the tension steel area and spacing not
+     * more than 300 mm.
+     *
+     * What the clause fixes: the 600 mm threshold, the 8 per cent and the 300 mm. What it does not fix, and where the
+     * app decides and says so in the note the page prints: the extent along the face (the clear side face between the
+     * top and bottom cover), the bar size (the smallest commercial bar), and whether the 8 per cent is one face or both
+     * (it is measured on both faces together, and the note says the clause does not settle it).
+     *
+     * The 2025 print carries a second tier above 900 mm with a diameter of at least sqrt(Sb x b / fy). It is not
+     * applied here: the app cannot say which print of this code it is on, so it claims only what both prints agree on,
+     * and a beam over 900 mm therefore gets item 5's bars and no diameter rule.
+     */
+    override fun sideReinforcement(
+        width: Double,
+        totalDepth: Double,
+        effectiveDepth: Double,
+        tensionSteelArea: Double,
+        crackSpacingLimitMm: Double?
+    ): SideReinforcementAnswer {
+        if (totalDepth <= ECP_SKIN_DEPTH_MM) {
+            return SideReinforcementAnswer.NoneRequired(
+                clause = "ECP 203 §6-3-1-9 item 5",
+                basisNote = "ECP 203 §6-3-1-9 item 5 asks for side shrinkage bars only where the beam is deeper than " +
+                    "600 mm, the depth taken other than the slab, so at this depth the clause asks for none."
+            )
+        }
+        val cover = getMinCover()
+        val extent = (totalDepth - 2.0 * cover).coerceAtLeast(1.0)
+        val barsForSpacing = maxOf(1, ceil(extent / ECP_SKIN_SPACING_MM).toInt() - 1)
+        val requiredPerFace = ECP_SKIN_AREA_RATIO * tensionSteelArea.coerceAtLeast(0.0) / 2.0
+        val barsForArea = ceil(requiredPerFace / RebarCatalog.areaMm2(ECP_SKIN_BAR_MM)).toInt()
+        val barsPerFace = maxOf(barsForSpacing, barsForArea, 1)
+        val spacing = extent / (barsPerFace + 1)
+        return SideReinforcementAnswer.Issued(
+            SideReinforcement(
+                barsPerFace = barsPerFace,
+                diameterMm = ECP_SKIN_BAR_MM,
+                spacingMm = spacing,
+                extentMm = extent,
+                areaPerFaceMm2 = RebarCatalog.totalAreaMm2(barsPerFace, ECP_SKIN_BAR_MM),
+                clause = "ECP 203 §6-3-1-9 item 5",
+                basisNote = "ECP 203 §6-3-1-9 item 5: a beam deeper than 600 mm, the depth other than the slab, takes " +
+                    "side shrinkage bars with area not less than 8 per cent of the tension steel area, spacing not more " +
+                    "than 300 mm. The clause prints no bar size and no extent, so the app issues " +
+                    ECP_SKIN_BAR_MM + " mm bars over the clear side face between the covers, and it measures the 8 per " +
+                    "cent on both faces together; the clause does not say per face, so that reading is open. No " +
+                    "diameter rule is claimed: the app cannot say which print of this code it is on, so it claims only " +
+                    "what both prints agree on."
+            )
+        )
+    }
+
 }

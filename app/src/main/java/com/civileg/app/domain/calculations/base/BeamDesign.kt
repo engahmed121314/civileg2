@@ -68,6 +68,25 @@ interface BeamDesign {
     fun getMaxShearSpacing(): Double
     fun getMinCover(): Double
     fun getDeflectionLimit(span: Double): Double  // mm
+
+    /**
+     * Side (skin) reinforcement for this section, or the reason none is issued.
+     *
+     * Each code prints its own depth threshold, its own extent, its own spacing cap and its own area rule, and this
+     * answer comes from the clause that code prints, never from another code's clause. A code that asks for bars but
+     * needs a printed number the caller has not computed answers [SideReinforcementAnswer.NotIssued] and says which
+     * number is missing, rather than spacing bars at a number nobody printed.
+     *
+     * @param crackSpacingLimitMm the code's own crack-control spacing cap for bonded longitudinal bars, when its side
+     *   bar clause defers to it. Null when the caller has not computed it.
+     */
+    fun sideReinforcement(
+        width: Double,
+        totalDepth: Double,
+        effectiveDepth: Double,
+        tensionSteelArea: Double,
+        crackSpacingLimitMm: Double?
+    ): SideReinforcementAnswer
 }
 
 /**
@@ -87,4 +106,48 @@ object BeamSteelBasis {
     val NOTE: String = "designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each " +
         "max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is " +
         "issued; no anchorage, laps or bends; full-span top steel)"
+}
+
+
+/**
+ * Side (skin) reinforcement for a deep beam, as one code prints it.
+ *
+ * Every number here is either printed by [clause] or is an app decision named in [basisNote]. The page prints
+ * [basisNote] beside the bars, so a reader can tell which number came from the code and which the app chose where the
+ * code is silent.
+ */
+data class SideReinforcement(
+    /** Bars on ONE side face. The same count goes on the other face. */
+    val barsPerFace: Int,
+    val diameterMm: Int,
+    /** Centre-to-centre spacing along the face. */
+    val spacingMm: Double,
+    /** The length of side face the bars are spread over, measured from the tension face. */
+    val extentMm: Double,
+    /** Steel area on one face. */
+    val areaPerFaceMm2: Double,
+    /** Clause and item this answer comes from. */
+    val clause: String,
+    /** What the clause fixes, and what the app decided where the clause is silent. */
+    val basisNote: String
+) {
+    val areaBothFacesMm2: Double get() = 2.0 * areaPerFaceMm2
+}
+
+/**
+ * The answer to [BeamDesign.sideReinforcement]. Four states, because "no bars are required", "bars are required but a
+ * printed number is missing" and "nobody asked the code" must not look the same on a page.
+ */
+sealed class SideReinforcementAnswer {
+    /**
+     * The code asks for no side reinforcement at this depth. It carries the clause that exempts the beam: a verdict
+     * without its clause is one a reader can only trust or doubt.
+     */
+    data class NoneRequired(val clause: String, val basisNote: String) : SideReinforcementAnswer()
+
+    /** The code asks for side bars and these are they. */
+    data class Issued(val bars: SideReinforcement) : SideReinforcementAnswer()
+
+    /** The code asks for side bars, but a printed input is missing, so no number is issued. */
+    data class NotIssued(val reason: String) : SideReinforcementAnswer()
 }

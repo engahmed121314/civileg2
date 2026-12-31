@@ -40,7 +40,11 @@ class SBCBeam : BeamDesign {
 
     companion object {
         // ── SBC 304 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
-        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
+        private const val PHI_FLEXURE
+        /** 9.7.2.3: skin reinforcement is required when h exceeds 900 mm. */
+        private const val SBC_SKIN_DEPTH_MM = 900.0
+        /** R9.7.2.3: No. 10 to No. 16 are typically provided; the app issues the smallest of that range. */
+        private const val SBC_SKIN_BAR_MM = 10 = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
         private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear
         private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other")
 
@@ -973,4 +977,55 @@ class SBCBeam : BeamDesign {
             return 0.0
         }
     }
+
+    /**
+     * Skin reinforcement, clause 9.7.2.3: a beam with h exceeding 900 mm takes longitudinal skin reinforcement
+     * uniformly distributed on both side faces for a distance h/2 from the tension face, spaced not more than s of
+     * 24.3.2 with cc taken to the skin bar.
+     *
+     * The clause prints no area minimum and no bar size: R9.7.2.3 puts the size at No. 10 to No. 16 and records that
+     * the spacing, not the bar size, is what research ties to crack width. So the app issues the smallest bar of that
+     * range and claims no area minimum, and it takes the 24.3.2 spacing cap from the caller rather than computing a
+     * second copy of the table here. With no cap it issues no number and says which one is missing.
+     */
+    override fun sideReinforcement(
+        width: Double,
+        totalDepth: Double,
+        effectiveDepth: Double,
+        tensionSteelArea: Double,
+        crackSpacingLimitMm: Double?
+    ): SideReinforcementAnswer {
+        if (totalDepth <= SBC_SKIN_DEPTH_MM) {
+            return SideReinforcementAnswer.NoneRequired(
+                clause = "SBC 304 §9.7.2.3",
+                basisNote = "SBC 304 §9.7.2.3 asks for skin reinforcement only where h exceeds 900 mm, so at this depth the " +
+                    "clause asks for none."
+            )
+        }
+        val extent = totalDepth / 2.0
+        if (crackSpacingLimitMm == null || crackSpacingLimitMm <= 0.0) {
+            return SideReinforcementAnswer.NotIssued(
+                "SBC 304 §9.7.2.3 spaces the skin bars at s of 24.3.2, and that cap has not been computed for this section, " +
+                    "so no spacing is issued rather than one nobody printed."
+            )
+        }
+        val barsPerFace = maxOf(1, ceil(extent / crackSpacingLimitMm).toInt() - 1)
+        val spacing = extent / (barsPerFace + 1)
+        return SideReinforcementAnswer.Issued(
+            SideReinforcement(
+                barsPerFace = barsPerFace,
+                diameterMm = SBC_SKIN_BAR_MM,
+                spacingMm = spacing,
+                extentMm = extent,
+                areaPerFaceMm2 = RebarCatalog.totalAreaMm2(barsPerFace, SBC_SKIN_BAR_MM),
+                clause = "SBC 304 §9.7.2.3",
+                basisNote = "SBC 304 §9.7.2.3: a beam with h exceeding 900 mm takes longitudinal skin reinforcement " +
+                    "uniformly distributed on both side faces for a distance h/2 from the tension face, spaced not " +
+                    "more than s of 24.3.2 with cc taken to the skin bar. The clause prints no area minimum, so none " +
+                    "is claimed; R9.7.2.3 puts the size at No. 10 to No. 16, so the app issues " +
+                    SBC_SKIN_BAR_MM + " mm."
+            )
+        )
+    }
+
 }
