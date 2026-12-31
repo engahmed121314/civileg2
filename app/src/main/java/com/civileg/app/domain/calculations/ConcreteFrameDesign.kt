@@ -299,11 +299,22 @@ object ConcreteFrameDesign {
         // A member whose analysis shear is zero has no shear check to run: demand 0 over no capacity is not a failed
         // check and not a ratio. designShear returns capacity 0.0 for Vu <= 0, so the old line printed 99900%. The
         // reason travels with the result and the card prints it in place of the row.
-        val shearNotAssessed = if (maxV <= 0.0)
-            "لا يوجد قص تصميمي على هذا العضو: القوة القصوى من التحليل صفر، فلا فحص قص / no shear demand on this " +
-                "member (the analysis gives zero shear), so no shear check runs and there is no ratio to show"
-        else null
-        val shearUtil = if (shearNotAssessed != null) 0.0 else if (vuCap > 0) maxV / vuCap else 999.0
+        val shearNotAssessed = when {
+            maxV <= 0.0 ->
+                "لا يوجد قص تصميمي على هذا العضو: القوة القصوى من التحليل صفر، فلا فحص قص / no shear demand on this " +
+                    "member (the analysis gives zero shear), so no shear check runs and there is no ratio to show"
+            // The same rule one case over, and the case the 999.0 stood in for: a design shear above zero with no
+            // capacity to divide it by is not a ratio of 99900 per cent, it is a ratio that was not formed. The reason
+            // travels with the result and the card prints it in place of the bar, as the moment half already does.
+            vuCap <= 0.0 ->
+                "لم تُشكَّل نسبة قص لهذا العضو: سعة القص صفر عند قوة قص تصميمية موجبة، فالقسمة ليست رقماً / no shear " +
+                    "ratio is formed for this member: the shear capacity is zero at a non-zero design shear, so demand " +
+                    "over capacity is not a number to print"
+            else -> null
+        }
+        // NaN, not a number: a ratio that was not formed must not read as zero (which a reader takes for a pass) and
+        // must not read as 999.0 (which the card printed as 99900%). The reason above is what the surface shows.
+        val shearUtil = if (shearNotAssessed != null) Double.NaN else maxV / vuCap
 
         return ConcreteMemberDesignResult(
             memberId = member.id,

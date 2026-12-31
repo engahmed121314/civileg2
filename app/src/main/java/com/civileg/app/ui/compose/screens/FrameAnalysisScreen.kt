@@ -3090,9 +3090,16 @@ private fun ConcreteBeamResultCard(
                             }
                         }
                         Spacer(Modifier.height(2.dp))
-                        Row {
-                            AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
-                            UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
+                        val shearReason = cr.shearNotAssessedReason
+                        if (shearReason != null) {
+                            // The same rule the moment row above follows: a check that was not formed says so in
+                            // words, and never prints a ratio - this row used to draw a bar from the 999.0 sentinel.
+                            AppText(shearReason, fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Row {
+                                AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
+                                UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
+                            }
                         }
 
                         if (cr.warnings.isNotEmpty()) {

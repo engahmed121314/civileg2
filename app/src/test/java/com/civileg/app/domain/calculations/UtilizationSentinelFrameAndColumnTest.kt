@@ -57,7 +57,10 @@ class UtilizationSentinelFrameAndColumnTest {
         val r = concreteBeam(MemberEndForces(memberId = 1, mi_z = 150.0, mj_z = -120.0, fi_y = 0.0)).single()
         val reason = r.shearNotAssessedReason
         assertNotNull("a member with zero shear must say so, not print 99900%", reason)
-        assertEquals("no ratio is reported for a check that did not run", 0.0, r.shearUtilization, 0.0)
+        // Not 0.0: a zero in the ratio field reads as a pass for a check that never ran, which is the defect this
+        // row is about. The field carries no number at all and the reason above says why.
+        assertTrue("no ratio is reported for a check that did not run", r.shearUtilization.isNaN())
+        assertTrue("the sentinel is gone", r.shearUtilization != 999.0)
         assertTrue("the reason says what happened: $reason", reason != null && reason.contains("no shear demand"))
         assertTrue("the member is still designed in flexure", r.momentUtilization > 0.0)
     }
