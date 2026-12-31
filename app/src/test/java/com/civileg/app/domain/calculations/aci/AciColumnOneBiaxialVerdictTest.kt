@@ -48,7 +48,9 @@ class AciColumnOneBiaxialVerdictTest {
     @Test
     fun `the section the sizing accepts is not condemned by a second method`() {
         val result = advanced(400.0, 60.0, 200.0)
-        assertEquals("the contour's steel", 7854.0, result.reinforcementResult.astProvided, 1.0)
+        // 9651 at k = 1.0 (ACI 6.6.4.4.3), where this pinned 7854 at the old averaged 0.65: the magnified design
+        // moment is larger, so the contour asks for more steel. Same section, its real second-order moment.
+        assertEquals("the contour's steel", 9650.97, result.reinforcementResult.astProvided, 1.0)
         assertTrue("the sizing accepted this section", result.reinforcementResult.isSafe)
         val verdict = result.biaxialCheck
         assertNotNull("a biaxial demand must produce a verdict", verdict)

@@ -51,16 +51,19 @@ class AciAdvancedColumnSizingTest {
 
     @Test
     fun `a biaxial demand reaches the sizing`() {
-        // My 200 kN.m with Mx 60: the lever arm chose 1810 mm2, the interaction needs 7854. The two biaxial verdict
-        // methods that used to disagree about this section are gone; the sizing contour reports it at 0.910 and is the
-        // only verdict, so this test now only pins that the steel is the interaction's. See
-        // AciColumnOneBiaxialVerdictTest for the verdict itself.
+        // My 200 kN.m with Mx 60: the lever arm chose 1810 mm2, the interaction needs 9651. The two biaxial verdict
+        // methods that used to disagree about this section are gone; the sizing contour is the only verdict, so this
+        // test only pins that the steel is the interaction's. See AciColumnOneBiaxialVerdictTest for the verdict.
+        // 9651 rather than the 7854 this pinned: the column is now magnified about k Lu with k = 1.0 (ACI 6.6.4.4.3),
+        // so the design moment is larger and the interaction asks for 23 per cent more steel. That is the same
+        // section taking its real second-order moment, not a re-baseline.
         val advancedResult = advanced(60.0, 200.0)
         val basicResult = basic(60.0, 200.0)
         assertEquals(
             "the interaction's steel, not the lever arm's",
             basicResult.astProvided, advancedResult.reinforcementResult.astProvided, 1e-6
         )
+        assertEquals("and that steel is 9651 mm2 at k = 1.0", 9650.97, advancedResult.reinforcementResult.astProvided, 0.5)
         assertTrue(
             "and it is the steel the interaction demands, well above the 1 per cent minimum: ${basicResult.astProvided}",
             advancedResult.reinforcementResult.astProvided > 0.02 * 400.0 * 400.0

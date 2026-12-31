@@ -94,9 +94,9 @@ class ColumnEffectiveLengthTest {
         assertEquals(7000.0, ecp(EndCondition.FREE, EndCondition.FIXED), 1e-6)
     }
 
-    // ── ACI: unchanged, and an open item in the engine ──
-    @Test fun `ACI braced fixed-fixed averages to 0_65`() {
-        assertEquals(2275.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
+    // ── ACI: k = 1.0 on a nonsway member (6.6.4.4.3), the same length the columns page uses ──
+    @Test fun `ACI braced fixed-fixed takes k = 1_0 and He = the full length`() {
+        assertEquals(3500.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
     }
 
     @Test fun `ACI pinned-pinned is sway so k is not below 1_00`() {
