@@ -45,7 +45,7 @@ data class DoublyReinforcedBeamResult(
 
 class SBCDoublyReinforcedBeam {
 
-    private val engine = ACIDoublyReinforcedBeam()
+    private val engine = ACIDoublyReinforcedBeam(codeName = "SBC 304-CR")
 
     /**
      * K at the tension-controlled limit (largest K of a singly reinforced section, phi included), in the same units as the result's K:

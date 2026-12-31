@@ -270,6 +270,20 @@ class ECPDoublyReinforcedBeam {
         // ========== DOUBLY REINFORCED DESIGN ==========
         warnings.add("K > K_bal: Compression steel required per ECP 203 4-2-1-2-d")
 
+        // ECP 203 4-2-1-2-4-د conditions 2 and 3 restrain the compression bars: "وضع كانت على مسافات لا تزيد على 15 مرة قطر
+        // السيخ المضغوط وذلك لضمان عدم انبعاج الأسياخ المضغوطة" - stirrups at spacings not more than 15 times the compression bar
+        // diameter, so the bars do not buckle - and the buckling and bracing conditions. Neither is a property of the section:
+        // the stirrup spacing and the bracing are in the drawing, and this result holds neither, so the page states the limit
+        // and says it is not evaluated. A numeric check here would compare the wrong distance; silence would read as compliance.
+        // The print itself reads «كانت» at that point, which is not a noun; the noun the sentence needs is كانتات, stirrups -
+        // that is why the statement below says stirrups and not the spacing of the bars, and it is not a typo in either place.
+        warnings.add(
+            "ECP 203 4-2-1-2-4-د conditions 2 and 3 require the compression bars to be restrained: stirrups at spacings not " +
+                "more than 15 times the compression bar diameter (15 x $compBarDia = ${15 * compBarDia} mm here), and the " +
+                "buckling and bracing conditions satisfied. This app does not evaluate either: the stirrup spacing and the " +
+                "bracing are in the drawing, not in this result. Verify them there; this design does not check them."
+        )
+
         // Check d - d' for effective compression steel action
         val leverArmExcess = d - dPrime
         if (leverArmExcess < 40.0) {
@@ -294,16 +308,70 @@ class ECPDoublyReinforcedBeam {
         // Compression steel stress by strain compatibility at the balanced neutral axis (c = naBalanced):
         // eps's = eps_cu (c - d')/c; fs' = min(fs, Es * eps's). The old form assumed fs' = fs (yield) with no check,
         // which overstates the capacity when d' is large (false SAFE). Not an ECP page citation: standard plane-section statics.
-        val epsCompSteel = EPSILON_CU * (naBalanced - dPrime) / naBalanced
-        val fsComp = (E_S * epsCompSteel).coerceIn(0.0, fs)
-        if (fsComp < fs) warnings.add("Compression steel does not yield at balance (d'/c too large): stress used ${String.format("%.0f", fsComp)} MPa instead of ${String.format("%.0f", fs)} MPa")
-        // fs' under half of fs: the section is too small, not a design (app rule); stop here so As' does not grow without limit
-        val compIneffective = fsComp < fs / 2.0
-        if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${String.format("%.0f", fsComp)} MPa is under half of ${String.format("%.0f", fs)} MPa at c = ${String.format("%.0f", naBalanced)} mm (d' = ${String.format("%.0f", dPrime)} mm). Make the section deeper or d' smaller.")
-        val asCompressionValue = if (leverArmExcess > 0 && fsComp > 0 && !compIneffective) {
+        // ECP 203 4-2-1-2-4-د condition 1: the strain at the compression steel must show fs' >= fy/gamma_s. The clause waives
+        // that demonstration where d'/d is under the printed threshold for the grade - 0.20 for 240 steel, 0.15 for 350, 0.10 for
+        // 400 and 420 - and outside those conditions the strain route fixes the section's maximum resistance. So the strain is
+        // the default and the waiver is the exception, as printed, and the waiver is only available for a grade the clause prints.
+        val dPrimeOverD = dPrime / d
+        val waiverThreshold: Double? = when (fy) {
+            240.0 -> 0.20
+            350.0 -> 0.15
+            400.0, 420.0 -> 0.10
+            else -> null   // no printed threshold for this grade, so there is no waiver to take
+        }
+        val waiverApplies = waiverThreshold != null && dPrimeOverD < waiverThreshold
+        val fsComp = if (waiverApplies) {
+            warnings.add(
+                "Compression steel stress taken as fy/gamma_s = ${String.format("%.0f", fs)} MPa: ECP 203 4-2-1-2-4-د condition 1 " +
+                    "waives the strain demonstration where d'/d < ${waiverThreshold}, the printed threshold for fy = " +
+                    "${String.format("%.0f", fy)} MPa. Here d'/d = ${String.format("%.3f", dPrimeOverD)}."
+            )
+            fs
+        } else {
+            val epsCompSteel = EPSILON_CU * (naBalanced - dPrime) / naBalanced
+            val fsFromStrain = (E_S * epsCompSteel).coerceIn(0.0, fs)
+            if (fsFromStrain < fs) {
+                val thresholdText = if (waiverThreshold != null) {
+                    "d'/d = ${String.format("%.3f", dPrimeOverD)} is at or above the printed threshold $waiverThreshold for this grade"
+                } else {
+                    "d'/d = ${String.format("%.3f", dPrimeOverD)} and the clause prints no threshold for fy = ${String.format("%.0f", fy)} MPa"
+                }
+                warnings.add(
+                    "Compression steel does not satisfy ECP 203 4-2-1-2-4-د condition 1: the strain at its level gives fs' = " +
+                        "${String.format("%.0f", fsFromStrain)} MPa against fy/gamma_s = ${String.format("%.0f", fs)} MPa, and " +
+                        "$thresholdText, so the demonstration is not waived."
+                )
+            }
+            fsFromStrain
+        }
+        // Condition 1 as printed decides whether the section may be designed with Eqs [4-6] and [4-7] at all: where the
+        // demonstration is required and fs' falls short, the clause is not satisfied. There is no half-of-fs threshold here:
+        // that number was never the clause's, and a number the code does not print must not decide whether a section exists.
+        val compIneffective = !waiverApplies && fsComp < fs
+        if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${String.format("%.0f", fsComp)} MPa is below fy/gamma_s = ${String.format("%.0f", fs)} MPa at c = ${String.format("%.0f", naBalanced)} mm (d' = ${String.format("%.0f", dPrime)} mm), so ECP 203 4-2-1-2-4-د condition 1 is not satisfied and the demonstration is not waived at this d'/d. Make the section deeper or d' smaller.")
+        val asCompressionFromMoment = if (leverArmExcess > 0 && fsComp > 0 && !compIneffective) {
             MuExcess / (fsComp * leverArmExcess)
         } else {
             0.0
+        }
+
+        // ECP 203 4-2-1-2-4-د, the conditions printed under Eqs [4-6] and [4-7]: in beams the compression-side steel is
+        // not less than 1% of the tension steel. A's and the tension steel that balances it move together
+        // (As2 = A's fs'/fs), so the floor is solved and not tested: A's >= 0.01 (As1 + A's fs'/fs), i.e.
+        // A's >= 0.01 As1 / (1 - 0.01 fs'/fs). Only where compression steel is used and the section is a design.
+        val compressionFloorValue = if (fsComp > 0 && !compIneffective) {
+            0.01 * asTensionConcrete / (1.0 - 0.01 * (fsComp / fs))
+        } else {
+            0.0
+        }
+        val compressionFloorGoverns = compressionFloorValue > 0.0 && asCompressionFromMoment < compressionFloorValue
+        val asCompressionValue = if (compressionFloorGoverns) compressionFloorValue else asCompressionFromMoment
+        if (compressionFloorGoverns) {
+            warnings.add(
+                "Compression steel raised from ${String.format("%.2f", asCompressionFromMoment / 100.0)} cm2, the moment's requirement, " +
+                    "to ${String.format("%.2f", asCompressionValue / 100.0)} cm2: ECP 203 4-2-1-2-4-د requires compression-side steel of " +
+                    "at least 1% of the tension steel, so the minimum governs here and not the moment."
+            )
         }
 
         // Additional tension steel to balance the compression force: As2 * fs = As' * fs'
@@ -321,6 +389,16 @@ class ECPDoublyReinforcedBeam {
         // Maximum steel check
         if (asTotal > asMaxValue) {
             warnings.add("Total steel ratio exceeds 4% per ECP 203 - consider increasing section")
+        }
+
+        // ECP 203 4-2-1-2-4-د, condition 4: it is PREFERRED that A's for moment not exceed 4% of As. A preference, so this is a
+        // warning and not a refusal: the clause discourages the section, it does not forbid it, and a refusal would claim it does.
+        if (asCompressionValue > 0.0 && asCompressionValue > 0.04 * asTotal) {
+            warnings.add(
+                "Compression steel A's = ${String.format("%.2f", asCompressionValue / 100.0)} cm2 is more than 4% of the tension steel " +
+                    "As = ${String.format("%.2f", asTotal / 100.0)} cm2. ECP 203 4-2-1-2-4-د prefers that A's not exceed 4% of As; " +
+                    "the clause states it as a preference, not a limit."
+            )
         }
 
         // ===== Select Bar Combinations =====
