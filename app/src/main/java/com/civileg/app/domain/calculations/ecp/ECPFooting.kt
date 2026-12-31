@@ -324,6 +324,45 @@ class ECPFooting : FootingDesign {
         val mainBarCount = if (mainReinf === reinfX) shortRowCount else longRowCount
         val secondaryBarCount = if (mainReinf === reinfX) longRowCount else shortRowCount
 
+        // A section that cannot be singly reinforced is not a design with a warning beside it. ECP 203-2025 Eq 4-4 /
+        // Table 4-1 caps K, and past that cap the areas below are the arithmetic of a section that does not exist: the
+        // engine used to warn and carry on, and a 7350 mm pad came out as 951 dia 16 at a 7.7 mm spacing - a mesh the
+        // page, the PDF, the BOQ and the saved record all printed as a quantity. The refusal is the answer, and the
+        // adapter turns it into a result with no bar count and no steel weight, so nothing downstream can price it.
+        val flexurePastLimit = reinfX.singlyReinforcedLimitExceeded || reinfY.singlyReinforcedLimitExceeded
+        val flexureNonFinite = !reinfX.astRequired.isFinite() || !reinfY.astRequired.isFinite() ||
+            !reinfX.astProvided.isFinite() || !reinfY.astProvided.isFinite() ||
+            !reinfX.spacing.isFinite() || !reinfY.spacing.isFinite()
+        val flexureRefusalEn: String? = when {
+            flexurePastLimit -> String.format(
+                "Flexure is past the singly reinforced limit of ECP 203 Eq 4-4 / Table 4-1, so this is not a design: " +
+                    "the %s direction needs As = %.0f mm2/m over b x d = 1000 x %.0f mm, and a section that size cannot " +
+                    "carry it without compression steel. The mesh the engine would draw (%d dia %d @ %.0f mm) is the " +
+                    "arithmetic of a section that does not exist. Increase the footing thickness or the plan area, raise " +
+                    "the concrete grade, or reduce the load, and design again.",
+                if (reinfX.singlyReinforcedLimitExceeded) "short" else "long",
+                if (reinfX.singlyReinforcedLimitExceeded) reinfX.astRequired else reinfY.astRequired,
+                d,
+                if (reinfX.singlyReinforcedLimitExceeded) reinfX.numberOfBars else reinfY.numberOfBars,
+                (if (reinfX.singlyReinforcedLimitExceeded) reinfX.barDiameter else reinfY.barDiameter).toInt(),
+                if (reinfX.singlyReinforcedLimitExceeded) reinfX.spacing else reinfY.spacing
+            )
+            flexureNonFinite -> "Flexure did not produce a finite answer for this footing: one of the required or " +
+                "provided areas, or one of the spacings, is not a number. A design that cannot be stated is refused " +
+                "rather than printed. Increase the footing thickness or the plan area, raise the concrete grade, or " +
+                "reduce the load, and design again."
+            else -> null
+        }
+        val flexureRefusalAr: String? = when {
+            flexurePastLimit -> "الانحناء يتجاوز حد المقطع المسلح تسليحاً بسيطاً وفق ECP 203 معادلة 4-4 وجدول 4-1، " +
+                "ولذلك لا يمثل هذا تصميماً: الاتجاه يحتاج مساحة تسليح أكبر مما يحتمله المقطع بعمقه الفعال. " +
+                "زد سمك القاعدة أو مساحة القاعدة، أو ارفع رتبة الخرسانة، أو قلل الحمل، ثم أعد التصميم."
+            flexureNonFinite -> "لم يعطِ الانحناء نتيجة منتهية لهذه القاعدة: إحدى المساحات أو المسافات ليست رقماً. " +
+                "التصميم الذي لا يمكن التعبير عنه يُرفض ولا يُطبع. زد سمك القاعدة أو مساحتها، أو ارفع رتبة الخرسانة، " +
+                "أو قلل الحمل، ثم أعد التصميم."
+            else -> null
+        }
+
         return FootingDesignResult(
             code = DesignCode.ECP,
             requiredWidth = B,
@@ -354,7 +393,7 @@ class ECPFooting : FootingDesign {
             // whether this design is minimum-governed.
             minimumSteel = MinimumSteel.Known(if (mainReinf === reinfX) minX else minY),
             punchingShearCheck = punchingCheck,
-            isSafe = stable && q_max <= soilBearingCapacity
+            isSafe = flexureRefusalEn == null && stable && q_max <= soilBearingCapacity
                 && q_min >= 0
                 && Vu_x <= Vc_x
                 && Vu_y <= Vc_y
@@ -367,12 +406,12 @@ class ECPFooting : FootingDesign {
             // consistent with the layout that would be drawn, so this design is refused rather than returned. A sheet
             // carrying a number the engine cannot stand behind is worse than no sheet, because the sheet gets built.
             // Only the isolated design runs that loop; the raft below has no diameter iteration and sets nothing here.
-            refusalEn = if (stable) null else
+            refusalEn = flexureRefusalEn ?: if (stable) null else
                 "The bar diameter did not settle against the effective depth in five passes: the last pass held " +
                     "D${phiX.toInt()} in the short direction and D${phiY.toInt()} in the long direction, and the " +
                     "flexure result is not consistent with the layout that would be drawn. Increase the footing " +
                     "thickness, or reduce the load or the concrete grade the steel is designed against, and design again.",
-            refusalAr = if (stable) null else
+            refusalAr = flexureRefusalAr ?: if (stable) null else
                 "\u0644\u0645 \u064a\u0633\u062a\u0642\u0631 \u0642\u0637\u0631 \u0627\u0644\u062a\u0633\u0644\u064a\u062d \u0645\u0639 \u0627\u0644\u0639\u0645\u0642 \u0627\u0644\u0641\u0639\u0627\u0644 \u062e\u0644\u0627\u0644 \u062e\u0645\u0633 \u0645\u062d\u0627\u0648\u0644\u0627\u062a: \u0622\u062e\u0631 \u0645\u062d\u0627\u0648\u0644\u0629 \u062b\u0628\u062a\u062a \u0639\u0646\u062f \u00d8${phiX.toInt()} \u0641\u064a \u0627\u0644\u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0642\u0635\u064a\u0631 \u0648\u00d8${phiY.toInt()} \u0641\u064a \u0627\u0644\u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0637\u0648\u064a\u0644\u060c \u0648\u0646\u062a\u064a\u062c\u0629 \u0627\u0644\u0627\u0646\u062d\u0646\u0627\u0621 \u063a\u064a\u0631 \u0645\u062a\u0633\u0642\u0629 \u0645\u0639 \u0627\u0644\u062a\u0648\u0632\u064a\u0639 \u0627\u0644\u0630\u064a \u0633\u064a\u064f\u0631\u0633\u0645. \u0632\u062f \u0633\u0645\u0643 \u0627\u0644\u0642\u0627\u0639\u062f\u0629\u060c \u0623\u0648 \u0642\u0644\u0644 \u0627\u0644\u062d\u0645\u0644 \u0623\u0648 \u0631\u062a\u0628\u0629 \u0627\u0644\u062e\u0631\u0633\u0627\u0646\u0629 \u0627\u0644\u0645\u0635\u0645\u0645 \u0639\u0644\u064a\u0647\u0627 \u0627\u0644\u062a\u0633\u0644\u064a\u062d\u060c \u062b\u0645 \u0623\u0639\u062f \u0627\u0644\u062a\u0635\u0645\u064a\u0645.",
             // The punching row reads as a verdict for any column, and the check behind it is the interior perimeter. A
             // column at an edge or a corner needs a shorter section and a different alpha (4-2-2-3), and this page has no
@@ -595,7 +634,10 @@ class ECPFooting : FootingDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             minimumMm2 = asMin,
-            minimumBasis = minimumBasis
+            minimumBasis = minimumBasis,
+            // The section cannot be singly reinforced at this demand: ECP 203-2025 Eq 4-4 / Table 4-1. The areas above
+            // are still computed so a reader can see how far past the limit the section is, but they are not a design.
+            singlyReinforcedLimitExceeded = K > K_bal || !asFinal.isFinite()
         ) to asMin
     }
 
