@@ -2442,6 +2442,11 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var expandedFabrication by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var bpResult by remember { mutableStateOf<Any?>(null) }
+    // A field the design needs is not answered by a fallback. An empty Pu used to become 500 kN and the plate was
+    // designed on a load nobody entered; an empty bf became a 300 mm flange. Empty, unreadable and non-positive all
+    // refuse here, in the inline shape the anchor bolt count already uses, and the design stops until it is answered.
+    val bpNumberMissing: (String) -> Boolean = { raw -> (raw.trim().toDoubleOrNull() ?: 0.0) <= 0.0 }
+    val bpMomentMissing = basePlateType != 0 && bpNumberMissing(momentM)
 
     val boltGradeOptions = SteelBasePlateDesign.Companion.BoltGrade.entries.map { it.getGradeName() }
 
@@ -2491,6 +2496,12 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                         SteelInputField(bf, stringResource(R.string.steel_flange_width_hint), { bf = it }, Modifier.weight(1f))
                         SteelInputField(dc, stringResource(R.string.steel_column_depth_hint), { dc = it }, Modifier.weight(1f))
                     }
+                    if (bpNumberMissing(bf)) {
+                        AppText(stringResource(R.string.steel_bp_required_bf), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                    }
+                    if (bpNumberMissing(dc)) {
+                        AppText(stringResource(R.string.steel_bp_required_dc), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                    }
                 }
             }
         }
@@ -2502,6 +2513,12 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(axialLoad, stringResource(R.string.steel_axial_force_hint), { axialLoad = it }, Modifier.weight(1f))
                         SteelInputField(momentM, stringResource(R.string.steel_moment_hint), { momentM = it }, Modifier.weight(1f))
+                    }
+                    if (bpNumberMissing(axialLoad)) {
+                        AppText(stringResource(R.string.steel_bp_required_pu), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                    }
+                    if (bpMomentMissing) {
+                        AppText(stringResource(R.string.steel_bp_required_moment), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
                     }
                 }
             }
@@ -2515,8 +2532,21 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                         SteelInputField(fpc, stringResource(R.string.steel_fcu_mpa), { fpc = it }, Modifier.weight(1f))
                         SteelInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
                     }
+                    if (bpNumberMissing(fpc)) {
+                        AppText(stringResource(R.string.steel_bp_required_fpc), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                    }
+                    if (bpNumberMissing(fy)) {
+                        AppText(stringResource(R.string.steel_bp_required_fy), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f))
+                    }
+                    if (bpNumberMissing(a2OverA1)) {
+                        AppText(stringResource(R.string.steel_bp_required_a2_over_a1), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                    } else if ((a2OverA1.trim().toDoubleOrNull() ?: 1.0) < 1.0) {
+                        // The engine's A2/A1 >= 1 is the condition under which the bearing check means anything, so the
+                        // field says the requirement rather than letting a 0.5 reach the engine.
+                        AppText(stringResource(R.string.steel_bp_a2_over_a1_at_least_one), fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(
@@ -2619,6 +2649,23 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 label = stringResource(R.string.steel_design_baseplate),
                 onClick = {
                 val designer = SteelBasePlateDesign()
+                // The design does not run on a number the engineer did not enter: these are read once, refused once,
+                // and handed to all three input builders, so no builder can fall back to a value of its own.
+                val puValue = axialLoad.trim().toDoubleOrNull()
+                val bfValue = bf.trim().toDoubleOrNull()
+                val dcValue = dc.trim().toDoubleOrNull()
+                val fpcValue = fpc.trim().toDoubleOrNull()
+                val fyValue = fy.trim().toDoubleOrNull()
+                val a2Value = a2OverA1.trim().toDoubleOrNull()
+                val muxValue = momentM.trim().toDoubleOrNull() ?: 0.0
+                if (puValue == null || puValue <= 0.0 || bfValue == null || bfValue <= 0.0 ||
+                    dcValue == null || dcValue <= 0.0 || fpcValue == null || fpcValue <= 0.0 ||
+                    fyValue == null || fyValue <= 0.0 || a2Value == null || a2Value < 1.0 ||
+                    (basePlateType != 0 && muxValue <= 0.0)
+                ) {
+                    bpResult = null
+                    return@AppButton
+                }
                 // The diameter and the hole are typed. An empty one stops the design here rather
                 // than being replaced by a typical bolt the engineer did not choose.
                 val boltDiav = anchorBoltDia.trim().toDoubleOrNull()
@@ -2633,16 +2680,16 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     0 -> {
                         // Concentric
                         val input = SteelBasePlateDesign.ConcentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = puValue,
+                            Mux = muxValue,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            bf = bfValue,
+                            dc = dcValue,
+                            Fy = fyValue,
+                            fpc = fpcValue,
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            a2OverA1 = a2Value,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
                             boltGrade = boltGrade,
@@ -2653,16 +2700,16 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     1 -> {
                         // Eccentric
                         val input = SteelBasePlateDesign.EccentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = puValue,
+                            Mux = muxValue,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            bf = bfValue,
+                            dc = dcValue,
+                            Fy = fyValue,
+                            fpc = fpcValue,
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            a2OverA1 = a2Value,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
                             boltGrade = boltGrade,
@@ -2673,14 +2720,14 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     2 -> {
                         // Pocket
                         val input = SteelBasePlateDesign.PocketInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = puValue,
+                            Mux = muxValue,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            bf = bfValue,
+                            dc = dcValue,
+                            Fy = fyValue,
+                            fpc = fpcValue,
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,

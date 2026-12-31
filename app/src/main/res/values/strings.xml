@@ -1084,6 +1084,14 @@
     <string name="steel_fy_mpa">Steel fy (MPa)</string>
     <string name="steel_anchor_bolt_grade">Anchor Grade</string>
     <string name="steel_design_baseplate">Design Baseplate</string>
+    <string name="steel_bp_required_pu">Required: the axial load Pu is empty, not a number, or not greater than zero. A base plate is not designed on a load that was not entered.</string>
+    <string name="steel_bp_required_moment">Required: an eccentric or pocket base plate is designed on a moment, and Mux is empty or zero. The concentric type is the axial-only plate.</string>
+    <string name="steel_bp_required_bf">Required: the flange width bf is empty, not a number, or not greater than zero.</string>
+    <string name="steel_bp_required_dc">Required: the column depth dc is empty, not a number, or not greater than zero.</string>
+    <string name="steel_bp_required_fpc">Required: the concrete strength fcu is empty, not a number, or not greater than zero.</string>
+    <string name="steel_bp_required_fy">Required: the steel yield strength Fy is empty, not a number, or not greater than zero.</string>
+    <string name="steel_bp_required_a2_over_a1">Required: the ratio A2/A1 is empty, not a number, or not greater than zero.</string>
+    <string name="steel_bp_a2_over_a1_at_least_one">A2/A1 must be at least 1. The bearing check works on the ratio of the concrete area under the plate to the plate area, and below 1 there is no bearing increase to apply.</string>
     <string name="steel_design_safe">BASEPLATE IS SAFE ✓</string>
     <string name="steel_design_unsafe_full">BASEPLATE IS UNSAFE ✗</string>
     <string name="steel_plate_dims">Plate Dims (B × N)</string>
