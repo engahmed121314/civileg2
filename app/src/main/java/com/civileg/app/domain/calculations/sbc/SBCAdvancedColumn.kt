@@ -60,8 +60,19 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
         private const val EPSILON_CU = 0.003
-        private const val NS_LIMIT = 22.0              // حد النحافة - non-sway, tied
-        private const val NS_LIMIT_SPIRAL = 28.0       // حد النحافة - non-sway, spiral
+        /**
+         * SBC 304 6.2.5(a): a column not braced against sidesway may neglect slenderness while k lu / r is not
+         * over 22. The clause's braced branch, 6.2.5(b), permits 34 + 12(M1/M2) up to 40, and this page takes neither
+         * of those numbers: it forms no M1/M2 (its moments are an envelope, not a load case) and it holds no flag
+         * saying the frame is braced, so 22 is the only limit it can defend for every column.
+         *
+         * The limits were 22 "non-sway, tied" and 28 "non-sway, spiral". SBC 6.2.5 reads exactly as ACI 318M-14
+         * 6.2.5 does - (a) 22, (b) 34 + 12(M1/M2) - and has no spiral branch, so the 28 was unsupported and in the
+         * unconservative direction: a column the code calls slender was treated as short and skipped the second-order
+         * check. The 0.85 of Table 22.4.2.1 is the spiral factor on the axial cap Pn; it is not a slenderness
+         * allowance, and the two must not be read as one.
+         */
+        private const val SLENDERNESS_LIMIT = 22.0
         private const val ES = 200000.0                // معامل مرونة الحديد (MPa)
 
         // أقطار الحديد المتاحة في السوق السعودي
@@ -163,7 +174,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 2. حساب النحافة والتأثيرات من الدرجة الثانية =====
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
-        val slendernessLimit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
+        val slendernessLimit = SLENDERNESS_LIMIT
         // Cover. SBC 304 Table 20.6.1.3.1 sets it by exposure and bar size and never by seismicity: 40 mm for the
         // primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
         // member exposed to weather carrying Dia 18 through Dia 50 bars, 75 mm cast against and permanently in contact
@@ -185,7 +196,12 @@ class SBCAdvancedColumn : ColumnDesign {
 
         if (isSlender) {
             warnings.add("⚠️ عمود نحيف! يجب مراعاة التأثيرات من الدرجة الثانية (P-Delta)")
-            codeNotes.add(String.format("SBC 304: Section 6.2.5/6.2.6 — نسبة النحافة λ = %.1f > %.0f", slendernessRatio, slendernessLimit))
+            codeNotes.add(String.format(
+                "SBC 304 6.2.5(a): k lu / r = %.1f > %.0f, so second-order effects are considered under 6.2.6. " +
+                    "The clause's braced branch, 6.2.5(b), permits 34 + 12(M1/M2) up to 40; this page forms no M1/M2 " +
+                    "and holds no braced-frame flag, so it takes 22 for every column. 6.2.5 has no spiral branch: a " +
+                    "spiral column's 0.85 is the axial-cap factor of Table 22.4.2.1, not a slenderness allowance",
+                slendernessRatio, slendernessLimit))
         }
 
         // ===== 2b. العزم من الدرجة الثانية — SBC 304 6.6.4.5 =====
