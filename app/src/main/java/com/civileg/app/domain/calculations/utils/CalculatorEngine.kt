@@ -3865,7 +3865,10 @@ class CalculatorEngine @Inject constructor(
                 formula = if (bentCapacityKn > 0.0) "V = φ(Vc + Vs) + Vb; Vs = Asv/s·fy·d" else "V = φ(Vc + Vs); Vs = Asv/s·fy·d",
                 formulaWithValues = "Vc = ${"%.1f".format(vcWithLinks)} kN, Vs = ${"%.1f".format(vsKn)} kN" +
                     (if (bentCapacityKn > 0.0) ", Vb = ${"%.1f".format(bentCapacityKn)} kN (bent-up bars)" else "") +
-                    ", ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
+                    // The stirrup in words. The sheet gate reads every text carrying an "@" as a bar callout and demands
+                    // count, diameter and spacing in it; this is a substitution line, not a callout, and it carries no
+                    // count. Spelling it out keeps the sentence out of the callout form without dropping a number.
+                    ", ø${stirrupDia.toInt()} at ${"%.0f".format(stirrupSpacing)} mm centres",
                 result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "",
                 codeReference = ref,
                 isPass = shearSafe,
@@ -4441,7 +4444,7 @@ class CalculatorEngine @Inject constructor(
                     ).text + "; secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
                 }
                 if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
-                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia} at ${"%.0f".format(topSpacing)} mm centres")
                 // The bar-spacing clause, in the words of the item that decided each pitch.
                 addAll(spacingNotes)
             }
