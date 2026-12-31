@@ -116,11 +116,23 @@ object BeamBentUpBars {
     data class BentBar(
         /** 1 = nearest the support. */
         val index: Int,
-        /** Distance of the start of the incline (leaves the bottom layer) from the support axis, mm. */
+        /**
+         * Distance where the incline starts, from the support axis, mm: the point where the bar LEAVES THE BOTTOM LAYER,
+         * which is the FARTHER of the two ends. A bar bent up at a support is at the top over that support, where the
+         * hogging it was bent up for is, and descends as it moves away: so [endMm] < [midDepthMm] < [startMm] for a bar
+         * bent up at that support. A drawing that reads the two the other way round draws the bar climbing away from the
+         * support and doubling back along the top above its own incline.
+         */
         val startMm: Double,
-        /** Distance where the incline crosses mid-depth, mm. */
+        /**
+         * Distance where the incline crosses mid-depth, mm: between [endMm] and [startMm], and the distance the code's
+         * crossing rule (ECP 4-2-2-1-6 item z) is measured at.
+         */
         val midDepthMm: Double,
-        /** Distance where the incline reaches the top bar level, mm. */
+        /**
+         * Distance where the incline reaches the top bar level, mm: the NEARER of the two ends, over the support, and
+         * always less than [startMm] for a bar bent up at that support.
+         */
         val endMm: Double,
         /** Farthest the bend may start from the support for the bars left to carry the moment, mm. */
         val latestStartForFlexureMm: Double
