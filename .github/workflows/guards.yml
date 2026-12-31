@@ -175,6 +175,18 @@ jobs:
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py
 
+      # The manifest ends with a gate that compiles the Kotlin, so this job needs the toolchain the build asks
+      # for. Before that gate existed, the guards proved the text and never the build: a branch whose Kotlin did
+      # not compile passed every gate and went to CI to be caught.
+      - name: Set up the JDK the compile gate needs
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
       # The gates in tools/guards/gates.txt. One line there wires a new guard; this
       # step is the only thing that has to exist in the workflow.
       - name: Run the guards listed in gates.txt
