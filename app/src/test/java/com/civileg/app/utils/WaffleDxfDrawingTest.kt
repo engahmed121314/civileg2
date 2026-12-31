@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.aci.ACIWaffleSlabDesign
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
 import com.civileg.app.domain.calculations.sbc.SBCWaffleSlabDesign
+import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -110,5 +111,90 @@ class WaffleDxfDrawingTest {
         val inside = SBCWaffleSlabDesign().design(base.copy(designCode = DesignCode.SBC))
         assertFalse("a section inside the limits must not carry the 8.8.1.8 sentence, got: ${inside.warnings}",
             inside.warnings.any { it.contains("8.8.1.8") })
+    }
+
+    /** Every TEXT entity on the sheet: the string and the height it prints at, in model millimetres. */
+    private fun textsWithHeights(dxf: String): List<Pair<String, Double>> {
+        val out = ArrayList<Pair<String, Double>>()
+        val lines = dxf.replace("\r\n", "\n").split('\n')
+        var entity = ""
+        var h = 0.0
+        var text = ""
+        var i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim()
+            val value = lines[i + 1].trim()
+            i += 2
+            when (code) {
+                "0" -> {
+                    if ((entity == "TEXT" || entity == "MTEXT") && text.isNotEmpty()) out.add(text to h)
+                    entity = value; h = 0.0; text = ""
+                }
+                "40" -> h = value.toDoubleOrNull() ?: 0.0
+                "1" -> text = value
+            }
+        }
+        return out
+    }
+
+    /** The drawing extent the DXF header declares: minX, minY, maxX, maxY. */
+    private fun extent(dxf: String): DoubleArray {
+        val tokens = dxf.replace("\r\n", "\n").split('\n').map { it.trim() }
+        fun after(name: String, code: String): Double {
+            val at = tokens.indexOf(name)
+            require(at >= 0) { "$name is in the header" }
+            var i = at + 1
+            while (i + 1 < tokens.size) {
+                if (tokens[i] == code) return tokens[i + 1].toDouble()
+                i += 2
+            }
+            return Double.NaN
+        }
+        return doubleArrayOf(
+            after("\$EXTMIN", "10"), after("\$EXTMIN", "20"),
+            after("\$EXTMAX", "10"), after("\$EXTMAX", "20")
+        )
+    }
+
+    /**
+     * The frame is the paper's and the notes are the band's, and neither is the builder's own.
+     *
+     * The sheet used to call addSheetFrame, which drew a border sized to the drawing and a title block of its own, and
+     * to wrap and stack its notes by hand at a fraction of the drawing's size. Every string above still appears either
+     * way, so nothing in this file pinned the frame: the swap to the shared paper could be reverted and every test
+     * would still pass. These two assertions are what notice that.
+     *
+     * The first is the border: the shared paper draws it at the paper's own edges, so the DXF's declared extent is the
+     * paper at the stated scale - 420 by 297 millimetres times the denominator. A private frame sized to the content
+     * gives a different rectangle, whatever the content is. It asserts the extent the exporter DECLARES, which is
+     * computed from everything the sheet emits, so a failure here is one of two things and the message names both: a
+     * frame that is not the paper's, or an extent that is not the frame's - an exporter convention that declares more
+     * than the border, which is a different defect in a different place.
+     *
+     * The second is the band: the shared paper prints the notes at the paper's body height, which at the stated scale
+     * is 2.5 millimetres times the denominator. The builder printed them at th * 0.7 of a height that was itself a
+     * fraction of the drawing, which on this sheet was about a fifth of that.
+     */
+    @Test fun `the frame is the paper and the notes are the band's`() {
+        val s = sheet(base)
+        val scale = textsWithHeights(s).firstOrNull { it.first.startsWith("SCALE: 1:") }
+            ?.first?.removePrefix("SCALE: 1:")?.trim()?.toIntOrNull()
+        assertNotNull("the sheet states its scale", scale)
+        val n = scale ?: return
+        val e = extent(s)
+        assertEquals(
+            "the frame is the paper's width at 1:$n",
+            SheetPaper.SHEET.widthMm * n, e[2] - e[0], 0.5 * n
+        )
+        assertEquals(
+            "the frame is the paper's height at 1:$n",
+            SheetPaper.SHEET.heightMm * n, e[3] - e[1], 0.5 * n
+        )
+        val note = textsWithHeights(s).firstOrNull { it.first.startsWith("STATUS:") }
+        assertNotNull("the status note is on the sheet", note)
+        assertEquals(
+            "the band draws the notes at the paper's body height",
+            SheetPaper.BODY_TEXT_MM * n, note!!.second, 0.01 * n
+        )
     }
 }
