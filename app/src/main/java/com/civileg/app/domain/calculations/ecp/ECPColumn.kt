@@ -73,13 +73,44 @@ class ECPColumn(
         reinforcementArea: Double,
         loadCombination: LoadCombination,
         position: com.civileg.app.domain.calculations.ColumnPosition
+    ): Double = calculateAxialCapacity(fcu, fy, width, depth, reinforcementArea, loadCombination, position, section = null)
+
+    /**
+     * Eq 4-12-a's capacity on the section the column actually has.
+     *
+     * The override above forms the concrete area as [width] x [depth], which is the rectangle. For a T or an L that is
+     * the BOUNDING BOX, not the section: the page passes the flange width and the flange thickness plus the web depth as
+     * width and depth, so the box is larger than the concrete and the capacity comes out above the section's. On the T
+     * this file's own comment names - 315,000 mm2 of concrete inside a 700 x 650 box - Eq 4-12-a gives 5,014 kN on the
+     * section and 6,484 kN on the box at fcu 30, fy 420 and 2 per cent steel, which is 29 per cent unconservative.
+     *
+     * The steel was already right: [calculateReinforcement] takes the same section and forms `Ag = section?.areaMm2 ?:
+     * (width * depth)` from it, so a T's minimum and maximum steel are percentages of the section's area. Only the
+     * capacity printed beside that steel was formed on the box. This overload is that same expression, and the steel
+     * limits below stay on the same area for the same reason.
+     *
+     * Null keeps the rectangle, so every caller that has no section - which is every caller that has not asked the
+     * engine for a T or an L - gets the number it got before, to the digit.
+     */
+    fun calculateAxialCapacity(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        reinforcementArea: Double,
+        loadCombination: LoadCombination,
+        position: com.civileg.app.domain.calculations.ColumnPosition,
+        section: ColumnSectionGeometry?
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
 
-        val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
+        // The section's own area when the page knows it: a T's gross area is not width x depth, and Eq 4-12-a's capacity
+        // is not the capacity of the box drawn around the section. The same expression calculateReinforcement uses, so
+        // one column's steel and its capacity are formed on one area.
+        val Ag = section?.areaMm2 ?: (width * depth)    // مساحة المقطع الكلية (mm²)
         // ECP 203 6-4-7 (ب): max 4% middle / 5% edge / 6% corner / 8% only at laps. The ceiling is the position's, which
         // the caller now has to name. It was the interior 4 per cent for every column, so a corner column designed at 5.5
         // per cent had its capacity formed on 4 per cent of steel. That error runs the safe way - it understates the

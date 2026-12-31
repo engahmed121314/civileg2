@@ -2473,11 +2473,19 @@ class CalculatorEngine @Inject constructor(
             (ecpEccentricityXMm <= ecpMinEccentricityX + 1e-9 && ecpEccentricityYMm <= ecpMinEccentricityY + 1e-9)
         // The position the design was sized at, not the interior column's: the capacity counts the same steel the
         // design was allowed to use, so the two cannot be formed on two different positions.
-        val axialCapacity = if (!axialAssessed) 0.0 else engine.calculateAxialCapacity(
-            fcu = fcu, fy = fy, width = width, depth = axialDepth,
-            reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE,
-            position = EcpColumnRules.columnPosition(ecpSteelPosition)
-        )
+        // The section the steel was sized on, when the page gave one: a T's or an L's capacity is the section's, not
+        // the bounding box's. The ECP engine carries the overload that takes it; every other code and every caller with
+        // no section goes through the interface as before, so their numbers do not move.
+        val axialCapacity = if (!axialAssessed) 0.0 else
+            (engine as? com.civileg.app.domain.calculations.ecp.ECPColumn)?.calculateAxialCapacity(
+                fcu = fcu, fy = fy, width = width, depth = axialDepth,
+                reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE,
+                position = EcpColumnRules.columnPosition(ecpSteelPosition), section = section
+            ) ?: engine.calculateAxialCapacity(
+                fcu = fcu, fy = fy, width = width, depth = axialDepth,
+                reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE,
+                position = EcpColumnRules.columnPosition(ecpSteelPosition)
+            )
         // A capacity that is not above zero cannot give a Pu / phiPn ratio. With fcu, fy, width and depth guarded
         // positive and the steel area clamped below the gross area this is not reachable, so it refuses with the
         // cause instead of printing an invented ratio.
