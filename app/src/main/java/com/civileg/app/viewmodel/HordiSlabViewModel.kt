@@ -122,6 +122,17 @@ class HordiSlabViewModel @Inject constructor(
                 InputGuard.nonNegative("designShear", designShear)
                 require(!coverMm.isNaN()) { LocaleHelper.text("أدخل الغطاء الفعلي لأبعد تسليح (مم)، من 10 إلى 75", "Enter the actual cover to the outermost reinforcement (mm), 10 to 75") }
                 InputGuard.inRange("cover", coverMm, 10.0, 75.0)
+                // The demand on this page is typed and the page collects no loads, so it reports what the typed
+                // demand implies and refuses one the member cannot carry. The self-weight floor is applied only where
+                // the support condition fixes the shape of the demand; see HordiDemandBasis for why the other
+                // conditions are left alone rather than guessed at.
+                val demandBasis = com.civileg.app.domain.calculations.utils.HordiDemandBasis.of(
+                    ribWidthMm = ribWidth, ribSpacingMm = ribSpacing,
+                    totalThicknessMm = totalThickness, toppingThicknessMm = toppingThickness,
+                    spanMm = span, momentKnMPerRib = designMoment, shearKnPerRib = designShear,
+                    support = supportCondition
+                )
+                require(!demandBasis.refused) { LocaleHelper.text(demandBasis.refusalAr, demandBasis.refusalEn) }
                 val bindingConflicts = com.civileg.app.domain.calculations.utils.HordiCaseBinding.conflicts(
                     detailCase, span, designMoment, designShear, coverMm)
                 require(bindingConflicts.isEmpty()) { bindingConflicts.joinToString("; ") }
@@ -179,7 +190,8 @@ class HordiSlabViewModel @Inject constructor(
                     supportCondition = supportCondition,
                     loadingApplicability = loadingApplicability
                 ) }
-                val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList() + diaNote)
+                val demandNote = LocaleHelper.text(demandBasis.noteAr, demandBasis.noteEn)
+                val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList() + diaNote + demandNote)
                 if (calculatedCase.complete(ticket, input, frozenResult)) _result.value = frozenResult
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
