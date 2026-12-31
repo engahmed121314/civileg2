@@ -100,14 +100,12 @@ class ECPRetainingWall : RetainingWallDesign {
         val momentResisting = stemWeight * stemArm + baseWeight * baseArm + soilOnHeel * heelSoilArm
         val overturningFS = momentResisting / momentOverturning
 
-        // Sliding check. Passive resistance in front of the toe: Rankine Pp = 0.5*Kp*gamma*d^2
-        // with Kp = tan^2(45+phi/2), d = footing thickness (embedment in front of toe).
-        // The 0.5 factor is an APP VALUE: FS = 2.0 on passive resistance (conservative practice;
-        // many designs ignore passive entirely since the soil in front may later be excavated).
-        // Submerged unit weight when the water table is above base level.
-        val gammaPassive = if (zwt < H) gammaSub else gamma
-        val passivePressure = 0.5 * gammaPassive * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
-        val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
+        // Sliding check. ECP 202 7/2/4/3 names the resisting forces: cohesion or friction between the wall base and
+        // the soil, and between the stem and the base or the shear resistance of a key joining them. Passive
+        // resistance in front of the toe is not on that list, so it is not credited here: the engine used to add half
+        // of a Rankine passive at the footing thickness, which made the factor of safety depend on a resistance the
+        // clause does not name and on soil that may be excavated before the wall has to work.
+        val slidingFS = mu * totalWeight / totalPa
 
         // ECP 202 7/2/4/2 and 7/2/4/3: one number each, whatever the backfill.
         val otLimit = OT_FS
@@ -309,7 +307,7 @@ class ECPRetainingWall : RetainingWallDesign {
             WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
                 "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (ECP 202 7/2/4/2)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
-                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (ECP 202 7/2/4/3; passive resistance halved, an app value)", direction = CheckDirection.MINIMUM),
+                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (ECP 202 7/2/4/3: base friction; passive resistance at the toe not credited)", direction = CheckDirection.MINIMUM),
             if (resultantOutsideBase)
                 WallSafetyCheck("Bearing", false, 0.0, input.soilBearingCapacity,
                     "No bearing pressure: the resultant falls ${"%.2f".format(e - B / 2.0)} m outside the base " +
