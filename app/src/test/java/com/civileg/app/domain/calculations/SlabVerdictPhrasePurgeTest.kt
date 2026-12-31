@@ -60,12 +60,12 @@ class SlabVerdictPhrasePurgeTest {
             assertTrue("$code step 3 must name the clause that follows: ${step.result}", step.result.contains("7.3.2"))
         }
         val ecp = slab(DesignCode.ECP)
-        // This pinned "4-3-1-3-1" while the note carried the number. The number came out of the note
-        // because the held print is a scan with no text layer and the clause could not be read, so the
-        // pin moves to the topic it now names. The requirement - the note says what it stands on - is
-        // the same one, and it still fails if the note names nothing.
-        assertTrue("the ECP note must name the code and the topic it stands on",
-            ecp.suggestions.any { it.startsWith("Deflection: ") && it.contains("ECP 203 deflection exemption") })
+        // This pinned "4-3-1-3-1" while the note carried the number, then the topic once the number came
+        // out because the held print's clause numbers could not be read. The exemption's own table is
+        // read in the print, so the pin is the table now: the note says what it stands on, and it still
+        // fails if the note names nothing.
+        assertTrue("the ECP note must name the table the exemption stands on",
+            ecp.suggestions.any { it.startsWith("Deflection: ") && it.contains("ECP 203 Table 4-10") })
     }
 
     @Test
