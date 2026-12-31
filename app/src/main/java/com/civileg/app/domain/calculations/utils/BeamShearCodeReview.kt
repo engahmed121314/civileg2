@@ -18,7 +18,16 @@ object BeamShearCodeReview {
          * checked by the section-maximum and the adopted-link rows, and a third verdict on the same number with a
          * different limit is how a correct design gets failed.
          */
-        val informational: Boolean = false): Serializable {
+        val informational: Boolean = false,
+        /**
+         * True when the row could not be assessed. It is neither a pass nor a fail, and it must not leave the list:
+         * dropped, a check that never ran reads as one the design passed. Encoded as a failure it lies the other way,
+         * and a reader redraws a section that was never judged. The same two flags and the same [reason] field the
+         * shared check types carry, so the page, the card and the report have one shape to read.
+         */
+        val notAssessed: Boolean = false,
+        /** Why the row did not run: the input that is missing or the clause that could not be read. Null when it ran. */
+        val reason: String? = null): Serializable {
         /**
          * The two numbers this row is a verdict on, in the row's own unit: what the design used and the limit it was
          * checked against. A row that prints PASS with neither is a verdict the reader cannot check, and on the
@@ -31,6 +40,7 @@ object BeamShearCodeReview {
                 else String.format(java.util.Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
             // A statement has no limit to print: it reports where the section is, and the rows that compare the
             // demand carry the limits. Printing a NaN limit beside the number would read as a check that broke.
+            if (notAssessed) return ""
             if (informational) return fmt(value) + " " + unit
             return fmt(value) + " " + unit + " / " + fmt(limit) + " " + unit
         }
@@ -43,7 +53,25 @@ object BeamShearCodeReview {
          * unresolved: nothing here is waiting on an answer - the design stands on them, and the report says so.
          */
         val assumptions: List<String> = emptyList()): Serializable {
-        val numericChecksPass: Boolean get()=checks.all { it.informational || it.passed }
+        /**
+         * True when every row that was judged passed, and at least one row was judged.
+         *
+         * The empty half is not pedantry: `all` over an empty list is true, so a review that produced no rows read as a
+         * design that passed every check it was judged on, when it was judged on none. Informational and not-assessed
+         * rows are excluded from both halves - they are not verdicts - which is why the first term exists.
+         */
+        val numericChecksPass: Boolean get()=
+            checks.any { !it.informational && !it.notAssessed } &&
+                checks.all { it.informational || it.notAssessed || it.passed }
+        /**
+         * The rows that were judged and did not pass. A not-assessed row is not a failure - it was never judged -
+         * and asking that question with `filterNot { it.passed }` gets it wrong, because a not-assessed row carries
+         * `passed = false`. That is why this accessor exists rather than a convention: a consumer that has to know
+         * about a second field to ask "did anything fail" is a consumer that will eventually forget.
+         */
+        val failedChecks: List<Check> get()=checks.filter { !it.informational && !it.notAssessed && !it.passed }
+        /** The rows that could not be judged, each carrying the input or clause that stopped it. */
+        val notAssessedChecks: List<Check> get()=checks.filter { it.notAssessed }
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
@@ -136,7 +164,13 @@ object BeamShearCodeReview {
         // The hook the sheet states - 135 degrees, a 4 db bend and an extension of max(6 db, 75 mm) - turns inward
         // across the section. If it does not fit the clear width inside the links, the sheet is drawing a detail the
         // bar cannot make, and that is a fact about this section, not about case data.
-        if (coverMm > 0.0) {
+        if (coverMm <= 0.0) {
+            // Without the cover this row cannot run, and it used to disappear - which on the page reads as a check
+            // nothing contradicted. It stays in the list as a third state, with the input it is missing.
+            checks.add(Check("Link closure inside the section", 0.0, Double.NaN, "", false, "", "",
+                notAssessed = true,
+                reason = "The link closure cannot be checked without the section's cover, and this page supplied none"))
+        } else {
             val bendMm = 4.0 * diameterMm
             val extensionMm = maxOf(6.0 * diameterMm, 75.0)
             val clearInsideMm = width - 2.0 * coverMm - 2.0 * diameterMm

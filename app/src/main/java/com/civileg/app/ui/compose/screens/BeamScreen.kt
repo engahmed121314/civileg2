@@ -952,6 +952,12 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                         AppText(stringResource(R.string.beam_shear_statement_row_format, BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (check.redesign.isNotBlank()) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (check.notAssessed) {
+                        // A row that could not run is neither a pass nor a fail: it prints the state and the reason
+                        // instead of a verdict, and it stays out of the tally below.
+                        AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(R.string.common_not_assessed), BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        check.reason?.let { AppText(it, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else {
                         AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
                             color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)

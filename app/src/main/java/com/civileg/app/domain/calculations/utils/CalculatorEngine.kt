@@ -3652,7 +3652,9 @@ class CalculatorEngine @Inject constructor(
         // note beside it: a hook that does not fit inside the section is a design that cannot be built.
         val sectionRowsSafe = shearReview.checks
             .filter { it.name == "Link closure inside the section" }
-            .all { it.passed }
+            // A row that could not run is not a row that failed: it is neither, and failing a design on it redraws a
+            // section nothing judged.
+            .all { it.notAssessed || it.passed }
 
         // ── Moment capacity from the provided steel (engine's own capacity) ──
         fun capacityOf(res: com.civileg.app.domain.entities.ReinforcementResult, moment: Double, d: Double): Double {
@@ -3787,11 +3789,12 @@ class CalculatorEngine @Inject constructor(
             "Shear at the support face",
             "Link closure inside the section"
         ).mapNotNull { name -> shearReview.checks.firstOrNull { it.name == name } }
-            .map { DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.passed, informational = it.informational) }
+            .map { DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.passed,
+                notAssessed = it.notAssessed, reason = it.reason, informational = it.informational) }
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
-            shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
+            shearReview.failedChecks.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
             shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
         // The moment coefficients are the elastic ones for the declared support, and the card says so. A reader who
         // takes the hogging number for a support that cannot restrain rotation is designing a different beam from the
