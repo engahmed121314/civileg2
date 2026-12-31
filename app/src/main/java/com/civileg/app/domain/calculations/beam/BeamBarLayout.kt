@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.beam
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import kotlin.math.PI
 import kotlin.math.floor
 
@@ -25,7 +27,7 @@ object BeamBarLayout {
 
     // An app list, not a code list: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 diameters (printed 8) and 18
     // and 22 mm are permitted by agreement under clause 5, which prints no nominal diameter for them.
-    val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
+    val DIAMETERS = RebarSubsets.FRAME_BARS.diametersIn
     const val MAX_ROWS = 3                            // the design reference
     /** The hard stop on the bar count, behind the layout rules: more bars than this is not a section this app places.
      *  Enforced in [layout], so every caller - the flexure search, the doubly reinforced paths and the ribs - gets the

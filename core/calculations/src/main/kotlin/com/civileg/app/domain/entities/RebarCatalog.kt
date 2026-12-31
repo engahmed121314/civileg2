@@ -10,7 +10,11 @@ import kotlin.math.PI
  * sized, so there is one table and not two that can disagree.
  */
 object RebarCatalog {
-    val COMMERCIAL_DIAMETERS_MM = listOf(8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32)
+    /** The market this app designs for. A saved design may hold a diameter outside it; that design keeps its bar and is marked, see [isValidDiameter]. */
+    val MARKET: RebarMarket = RebarMarket.EGYPT
+
+    /** What [MARKET] sells, from [RebarMarketSets]. */
+    val COMMERCIAL_DIAMETERS_MM: List<Int> = RebarMarketSets.of(MARKET)
     const val STOCK_BAR_LENGTH_M = 12.0
 
     /**
@@ -42,10 +46,8 @@ object RebarCatalog {
         return diameterMm in COMMERCIAL_DIAMETERS_MM
     }
 
-    /**
-     * Finds the closest standard commercial diameter for a given target diameter.
-     */
-    fun closestCatalogDiameter(targetDiameterMm: Double): Int {
-        return COMMERCIAL_DIAMETERS_MM.minByOrNull { kotlin.math.abs(it - targetDiameterMm) } ?: 12
-    }
+    // closestCatalogDiameter was deleted here. Its only caller was a test, and it answered with the market's range,
+    // so above 32 mm it would have returned 30, 36 or 40 to whoever wired it up next - a ceiling nobody chose. A
+    // caller that needs to snap a typed diameter should name the set it snaps to (RebarSubsets.BARS_8_TO_32, say),
+    // because the set a design adopts is not the set a market sells.
 }

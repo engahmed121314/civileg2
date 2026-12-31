@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
@@ -483,7 +485,7 @@ barNotes = barNotes,
      * needed (spacing clamped up to 100mm).
      */
     private fun selectBarsSafeSBC(asRequired: Double): Pair<Double, Double> {
-        val availableBars = listOf(12.0, 14.0, 16.0, 20.0, 25.0, 32.0)
+        val availableBars = RebarSubsets.SBC_TANK_BARS.diameters
         for (dia in availableBars) {
             val area = PI * dia * dia / 4.0
             val n = ceil(asRequired / area).toInt()

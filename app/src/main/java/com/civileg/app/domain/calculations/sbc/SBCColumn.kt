@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.CodeReference
@@ -224,7 +226,7 @@ class SBCColumn : ColumnDesign {
         val designAsvPerS = max(requiredAsvPerS, if (needsStirrups) minAsvPerS else 0.0)
 
         // Select stirrup diameter and spacing
-        val availableTies = listOf(10.0, 12.0, 14.0, 16.0)  // Metric sizes common in KSA
+        val availableTies = RebarSubsets.SBC_TIES.diameters  // Metric sizes common in KSA
         var selectedDia = 10.0
         var selectedSpacing = maxSpacing
 

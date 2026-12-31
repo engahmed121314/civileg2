@@ -25,7 +25,10 @@ data class AdoptedBarGroup(
 ) {
     init {
         require(mark.isNotBlank() && role.isNotBlank() && code.isNotBlank())
-        require(RebarCatalog.isValidDiameter(diameterMm))
+        // A bar outside the current catalog is kept, not refused: a project saved before the catalog changed holds
+        // a diameter nobody sells here any more, and opening that project must not throw. The marker below is what
+        // tells the reader; re-mapping the bar would change a design he already signed.
+        require(diameterMm > 0)
         require(barsPerMember > 0 && membersCount > 0)
         require(barsPerMember.toLong() * membersCount <= Int.MAX_VALUE)
         require(bodyLengthMm.isFinite() && bodyLengthMm > 0)
@@ -37,6 +40,16 @@ data class AdoptedBarGroup(
         require(shapeDescription.isNotBlank())
         require(!verified || (!edition.isNullOrBlank() && !clause.isNullOrBlank()))
     }
+    /** True when this bar is sold in the catalog the app designs for now. */
+    val inCurrentCatalog: Boolean get() = RebarCatalog.isValidDiameter(diameterMm)
+
+    /**
+     * The mark a saved bar outside the current catalog carries on the card, in the schedule and on the drawing, in
+     * the app's language. Null when the bar is sold. The diameter itself is never re-mapped.
+     */
+    val catalogMarker: String? get() = if (inCurrentCatalog) null else
+        com.civileg.app.utils.LocaleHelper.text("غير متوفر في السوق الحالي", "not in the current catalog")
+
     val totalCount: Int get() = barsPerMember * membersCount
     val cutLengthMm: Double get() = bodyLengthMm + startExtensionMm + endExtensionMm
     val totalLengthM: Double get() = cutLengthMm / 1000 * totalCount

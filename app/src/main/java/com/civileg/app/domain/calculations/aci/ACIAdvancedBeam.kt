@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
@@ -34,7 +36,7 @@ class ACIAdvancedBeam {
 
         // أقطار الأسياخ المتاحة حسب ACI (النظام الأمريكي: No.4 إلى No.10)
         // Available bar sizes (app list), NOT a code value; 12 kept as listed (ACI metric size would be 13, no source in the app). Single place to edit.
-        private val ACI_BAR_DIAMETERS = listOf(10.0, 12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0, 36.0)
+        private val ACI_BAR_DIAMETERS = RebarSubsets.ACI_ADVANCED_BEAM_BARS.diameters
 
         // الغطاء الخرساني الافتراضي - ACI 20.6.1
         private const val DEFAULT_COVER = 40.0  // mm

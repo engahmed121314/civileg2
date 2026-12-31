@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import kotlin.math.PI
@@ -25,7 +27,7 @@ object ColumnBarFit {
     enum class Code { ECP, SBC_ACI }
 
     /** Diameters allowed by the design reference. */
-    val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
+    val DIAMETERS = RebarSubsets.FRAME_BARS.diametersIn
 
     data class Input(
         val code: Code,

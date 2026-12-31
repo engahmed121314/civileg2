@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.utils.WaffleFormwork
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
@@ -41,7 +43,7 @@ class ACIAdvancedSlab {
         const val MIN_REIN_RATIO = 0.0018
 
         // أقطار السيخ المتاحة (مم) - قياس متري
-        val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val BAR_DIAMETERS = RebarSubsets.BARS_10_TO_25.diameters
     }
 
     // ============================================================
@@ -536,7 +538,7 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("ρ=%.5f, ρ_min=%.5f, As_rib=%.1f mm²", rho, rhoMin, asRequired))
 
         // اختيار التسليح للكمريتة (عدد أسياخ)
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        val availableBars = RebarSubsets.BARS_10_TO_20.diameters
         val barResult = availableBars.map { dia ->
             val area = PI * dia * dia / 4.0
             val numBars = max(ceil(asRequired / area).toInt(), 1)

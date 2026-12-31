@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.stair.StairStaticsAnalysis
@@ -518,7 +520,7 @@ class ACIStaircase : StaircaseDesign {
         // this path: the stair's temperature steel is its distribution steel, selected by pickDistBars, which
         // already caps its spacing at the lesser of 5h and 450 mm (ACI 318-14 24.4.3.3), and this selection never sees it.
         val maxSpacing = minOf(3.0 * hMm, 450.0)
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
+        val availableBars = RebarSubsets.ACI_BEAM_BARS.diameters
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
             val numBars = ceil(requiredArea / area).toInt()
@@ -566,7 +568,7 @@ class ACIStaircase : StaircaseDesign {
      */
     internal fun pickDistBars(requiredAreaPerM: Double, hMm: Double): BarPick {
         val maxSpacing = min(5.0 * hMm, 450.0)
-        for (d in listOf(10.0, 12.0, 16.0)) {
+        for (d in RebarSubsets.BARS_10_12_16.diameters) {
             val area = PI * d * d / 4
             val spacing = min(floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0, floor(maxSpacing / 10.0) * 10.0)
             if (spacing >= 100.0) return BarPick("${Math.round(1000.0 / spacing).toInt()} Ø${d.toInt()} @ ${spacing.toInt()} mm", Math.round(1000.0 / spacing).toInt())

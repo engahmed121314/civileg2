@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.Warn
 
 import com.civileg.app.domain.calculations.InputGuard
@@ -201,7 +203,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // 4. Bar Selection (Saudi market sizes: 12, 14, 16, 20, 25, 32)
         // ══════════════════════════════════════════════════════════════════
-        val availableBars = listOf(12.0, 14.0, 16.0, 20.0, 25.0, 32.0)
+        val availableBars = RebarSubsets.SBC_HORDI_BARS.diameters
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val numBars = ceil(asRequired / area).toInt()

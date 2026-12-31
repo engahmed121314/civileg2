@@ -1,5 +1,7 @@
 package com.civileg.core.calculations.entities
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 enum class CodeFamily { ECP_203, ACI_318, SBC_304 }
 
 data class ConcreteCodeParams(
@@ -22,7 +24,7 @@ data class ConcreteCodeParams(
     val retainingWallShearPhi: Double = 0.75
     val phiFlexure: Double = 0.9
     fun retainingWallMinSteelRatioNote(): String = "Min Steel applied"
-    fun retainingWallBarMenuMm(): List<Double> = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+    fun retainingWallBarMenuMm(): List<Double> = RebarSubsets.BARS_10_TO_25.diameters
 }
 
 data class CodeFactors(val gammaC: Double, val gammaS: Double)

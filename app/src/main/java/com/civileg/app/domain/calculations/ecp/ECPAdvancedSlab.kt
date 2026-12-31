@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.utils.WaffleFormwork
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
@@ -667,7 +669,7 @@ class ECPAdvancedSlab {
         val asFinal = max(astRequired, asMin)
 
         // اختيار القضبان
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0)
+        val availableBars = RebarSubsets.BARS_10_TO_16.diameters
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val spacing = area * 1000.0 / asFinal

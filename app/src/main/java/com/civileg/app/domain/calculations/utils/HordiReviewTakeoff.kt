@@ -20,8 +20,10 @@ object HordiReviewTakeoff {
         if (!result.isSafe || !HordiBarAdoption.areaIsSufficient(result.requiredReinforcement, result.providedReinforcement)) return null
         val barsPerRib = HordiBarAdoption.adoptedCount(result.providedReinforcement, result.barDiameter) ?: return null
         val diameter = result.barDiameter.toInt()
-        if (diameter.toDouble() != result.barDiameter ||
-            !com.civileg.app.domain.entities.RebarCatalog.isValidDiameter(diameter)) return null
+        // The catalog check is not here on purpose: a panel designed before the catalog changed holds a diameter
+        // nobody sells here now, and dropping its schedule would lose a design he already has. The group carries the
+        // mark instead - see AdoptedBarGroup.catalogMarker.
+        if (diameter.toDouble() != result.barDiameter) return null
         val ribCount = 1 // Actual panel rib count is not an input. Do not fabricate it.
         return AdoptedReinforcementSchedule(code, listOf(AdoptedBarGroup(
             mark = "01", role = "Rib main bottom bar bodies, review only",

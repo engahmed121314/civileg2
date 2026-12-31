@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.calculations.base.TankSheetBarCount
 import com.civileg.app.domain.calculations.base.TankSheetBarNotes
 import com.civileg.app.domain.calculations.base.TankBondLengths
@@ -631,6 +633,9 @@ object ElementDxfDrawings {
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 5 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 5, the detailer adds them"
+        // A bar the catalog no longer sells is named in the report's own notes rather than on the sheet: the sheet
+        // carries at most four short lines by Ahmed's rule, and this sentence is prose, not a dimension.
+        termNotes += catalogNoteLines(bottomDiaMm, topDiaMm, stirrupDiaMm)
         return termNotes
     }
 
@@ -950,7 +955,8 @@ object ElementDxfDrawings {
             diameterMm,
             "TIES Ø${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
-            summaryLines = sectionFactLines(coverMm, fcuMpa, fyMpa, statusWord) + warningLines(warnings),
+            summaryLines = sectionFactLines(coverMm, fcuMpa, fyMpa, statusWord) + warningLines(warnings) +
+                catalogNoteLines(mainBarDiaMm, tieDiaMm),
             topGap = sectionDimBand(diameterMm, diameterMm),
             titleBelowNotes = true
         )
@@ -989,7 +995,8 @@ object ElementDxfDrawings {
             depthMm,
             "TIES Ø${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
-            summaryLines = sectionFactLines(coverMm, fcuMpa, fyMpa, statusWord) + warningLines(warnings),
+            summaryLines = sectionFactLines(coverMm, fcuMpa, fyMpa, statusWord) + warningLines(warnings) +
+                catalogNoteLines(mainBarDiaMm, tieDiaMm),
             topGap = sectionDimBand(widthMm, depthMm),
             titleBelowNotes = true
         )
@@ -1142,7 +1149,7 @@ object ElementDxfDrawings {
             thicknessMm,
             "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(spanMm, coverMm, mainSpacingMm), mainBarDiaMm, mainSpacingMm),
             "T=${fmt(thicknessMm)} mm",
-            summaryLines
+            summaryLines + catalogNoteLines(mainBarDiaMm, temperatureBarDiaMm)
         )
     }
 
@@ -1356,7 +1363,8 @@ object ElementDxfDrawings {
         }
         if (termination != null) slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support $termination"
         ex.notes(
-            title, panelLeft, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes,
+            title, panelLeft, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "",
+            reviewNotes + slabNotes + catalogNoteLines(mainDiaMm, secDiaMm, topDiaMm),
             panelColumnMm = panelColumnMm,
             drawPanel = { panelEx, denominator, columnLeft, columnTop ->
                 // The fifth argument is the frame's HEIGHT, and it used to receive columnTop - the absolute y that
@@ -1441,7 +1449,8 @@ object ElementDxfDrawings {
             thicknessMm + columnStubHeightMm,
             if (hasBottomBars) "BOTTOM " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm)
             else "BOTTOM: NOT DESIGNED (NO BOTTOM BARS IN THE RESULT)",
-            "T=${fmt(thicknessMm)} mm"
+            "T=${fmt(thicknessMm)} mm",
+            summaryLines = catalogNoteLines(barDiaMm)
         )
     }
 
@@ -5109,6 +5118,18 @@ object ElementDxfDrawings {
         val totalText = String.format(java.util.Locale.US, weightFormat, totalKg)
         return ScheduleRows(heads, rowsText, totalText)
     }
+
+    /**
+     * A bar the catalog does not sell, named in the sheet's own notes.
+     *
+     * A design saved before the catalog changed holds a diameter nobody supplies here now. The sheet keeps that bar -
+     * re-mapping it would change a design the engineer already issued - and says in its notes that the bar is not in
+     * the current catalog, so the reader is not told a 19 mm bar can be ordered. One line per such diameter.
+     */
+    private fun catalogNoteLines(vararg diametersMm: Double): List<String> =
+        diametersMm.map { it.toInt() }.distinct()
+            .filter { !RebarCatalog.isValidDiameter(it) }
+            .map { "BAR Ø$it NOT IN THE CURRENT CATALOG" }
 
     /** The WARNINGS block of a sheet's notes: one entry per warning; notes() wraps long lines, never cuts them. */
     private fun warningLines(warnings: List<String>): List<String> =

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.DesignMethod
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
@@ -227,7 +229,7 @@ internal class FlatSlab318Core(
         val fyt = min(fy, FYT_MAX)                                                                 // 22.6.3.2
         val nLine = ceil(s1.bo / (2.0 * d)).toInt()                                                // Table 8.7.7.1.2: <= 2d along the line
         var dia = 0.0; var vsProv = 0.0
-        for (cand in listOf(10.0, 12.0, 14.0, 16.0, 19.0, 22.0)) {
+        for (cand in RebarSubsets.ACI_FLAT_SLAB_STRIP_BARS.diameters) {
             val av = nLine * PI * cand * cand / 4.0
             val vs = av * fyt / (s1.bo * s)                                                        // 22.6.8.2
             val minOk = av / s >= 0.17 * rf * s1.bo / fyt                                          // 22.6.8.3
@@ -336,7 +338,7 @@ internal class FlatSlab318Core(
         }
         val smax = min(2.0 * h, 450.0)                                    // 8.7.2.2 at critical sections
         var chosen = 8.0; var spacing = smax; var asDes = max(asReq, minAs)
-        for (dia in listOf(8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0)) {
+        for (dia in RebarSubsets.BARS_8_TO_20.diameters) {
             val area = PI * dia * dia / 4.0
             val s = min(area * b / asDes, smax)
             chosen = dia; spacing = floor(s / 5.0) * 5.0

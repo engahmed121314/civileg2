@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CalculationStep
@@ -61,8 +63,8 @@ class SBCShearWall : ShearWallDesign {
         private const val RHO_V_MAX = 0.06
 
         // Available bar diameters (mm)
-        private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        private val SMALL_BAR_DIAMETERS = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
+        private val BAR_DIAMETERS = RebarSubsets.SBC_SHEAR_WALL_BARS.diameters
+        private val SMALL_BAR_DIAMETERS = RebarSubsets.SBC_SMALL_BARS.diameters
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -739,7 +741,7 @@ class SBCShearWall : ShearWallDesign {
             val reqPerM = ratioReq * h * 1000.0      // mm2/m, both curtains
             var dia = 16.0; var s = 50.0
             var found = false
-            for (cand in listOf(10.0, 12.0, 14.0, 16.0)) {
+            for (cand in RebarSubsets.SBC_TIES.diameters) {
                 val sc = minOf(sMax, Math.floor(2.0 * PI * cand * cand / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0)
                 if (sc >= 150.0) { dia = cand; s = sc; found = true; break }
             }

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
@@ -238,7 +240,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // at 200 mm and item 5 holds a bottom bar at 3t, whichever is tighter. On a slab of the code's own minimum
         // thickness (80 mm) item 4 is the one that governs; on a thinner panel the 3t term is.
         val mainCeilingMm = SlabBarSpacingCeiling.mainBarsMomentRegion(slabThickness).limitMm
-        val availableBars = listOf(8.0, 10.0, 12.0, 14.0)
+        val availableBars = RebarSubsets.BARS_8_TO_14.diameters
         val barDiameter = availableBars.firstOrNull { 
             val area = PI * it * it / 4
             val spacing = area * 1000 / astRequired
@@ -282,7 +284,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         var secProvided = 0.0; var secDia = 0.0; var secSpacing = 0.0
         if (withSecondary && astRequired > 0) {
             val secRequired = astRequired / 5.0
-            secDia = listOf(8.0, 10.0, 12.0).firstOrNull { PI * it * it / 4 * 4.0 >= secRequired } ?: 12.0
+            secDia = RebarSubsets.BARS_8_TO_12.diameters.firstOrNull { PI * it * it / 4 * 4.0 >= secRequired } ?: 12.0
             val secArea = PI * secDia * secDia / 4
             val secCeilingMm = SlabBarSpacingCeiling.distribution(barSpacing).limitMm
             secSpacing = min(secCeilingMm, secArea * 1000 / secRequired).coerceAtLeast(50.0)

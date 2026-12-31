@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
@@ -196,7 +198,7 @@ class SBCBeam : BeamDesign {
         // Candidates are ES 262-2/2021 Table 2 diameters: 12, 16, 20, 25, 28, 32, plus 22, which
         // clause 5 permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9
         // carried over in millimetres; ES 262 prints neither and no Saudi producer rolls them.
-        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)
+        val availableBars = RebarSubsets.SBC_BEAM_BARS.diameters
         // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
@@ -948,7 +950,7 @@ class SBCBeam : BeamDesign {
     private fun selectSBCBars(requiredArea: Double, width: Double, firstCentreMm: Double, preferredDia: Double? = null): String {
         // Available bar sizes (app list), NOT a code value. Bars go by the section width in rows (BeamBarLayout), no count cap;
         // when nothing fits in 3 rows the fewest-bar choice is returned and the caller's layout check fails it ("section too small").
-        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: listOf(12, 16, 19, 22, 25, 29, 32)
+        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: RebarSubsets.SBC_BEAM_SOFT_METRIC_BARS.diametersIn
         val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, requiredArea, 0.0, dias, 6, firstCentreMm)
         return "${pick.count}Ø${pick.dia}"
     }

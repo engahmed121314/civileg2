@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
@@ -556,7 +558,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         }
         
         // Selection of bar diameters مع بدائل اقتصادية وآمنة
-        val availableBars = listOf(14.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0) // No.4 to No.10
+        val availableBars = RebarSubsets.ACI_COLUMN_BARS.diameters // No.4 to No.10
         var selectedBarDia = availableBars.firstOrNull { 
             val area = PI * it * it / 4
             ceil(astRequired / area) <= 12
@@ -808,7 +810,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val designAsvPerS = max(requiredAsvPerS, if (needsStirrups) minAsvPerS else 0.0)
 
         // Select stirrup diameter and spacing
-        val availableTies = listOf(9.5, 12.7, 15.9, 19.1)  // #3, #4, #5, #6
+        val availableTies = RebarSubsets.ACI_TIES.diameters  // #3, #4, #5, #6
         var selectedDia = 9.5
         var selectedSpacing = maxSpacing
 

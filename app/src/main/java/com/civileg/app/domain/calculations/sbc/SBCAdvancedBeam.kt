@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
@@ -48,7 +50,7 @@ class SBCAdvancedBeam {
 
         // أقطار الأسياخ المتاحة حسب SBC (النظام المتري المعتمد في السعودية)
         // Available bar sizes (app list), NOT a code value. Single place: edit here to set the sizes sold in the user market.
-        private val SBC_BAR_DIAMETERS = listOf(10.0, 12.0, 16.0, 20.0, 25.0, 28.0, 32.0, 36.0, 40.0)
+        private val SBC_BAR_DIAMETERS = RebarSubsets.SBC_ADVANCED_BEAM_BARS.diameters
 
         // معاملات عزم الانحناء للمقاطع الحرجة - SBC 304 §6.5 / ACI 318-6.5
         // للحمل الموزع على كمرات مستمرة متساوية الأبحر

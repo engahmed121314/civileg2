@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
@@ -976,7 +978,7 @@ barNotes = barNotes,
         // floor for tank walls, but no printed basis for it is in the references held
         val fiveBars = 5.0 * PI * 12.0 * 12.0 / 4.0
         var last: FlexureDesign? = null
-        for (dia in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
+        for (dia in RebarSubsets.BARS_12_TO_25.diameters) {
             val d = t - cover - dia / 2.0
             // The three minimums a wall's flexural steel carries, all evaluated: the face ratio on b.t (clause 4-3-2-7's
             // band and Table 6-14's terms), clause 4-2-1-2-ح item 1's Eq [4-9] on b.d, and five 12 mm bars per metre. The
@@ -1069,7 +1071,7 @@ barNotes = barNotes,
      * unchecked.
      */
     private fun selectBarsSafeECP(asRequired: Double): Pair<Double, Double> {
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val availableBars = RebarSubsets.BARS_10_TO_25.diameters
         for (dia in availableBars) {
             val area = PI * dia * dia / 4
             val n = ceil(asRequired / area).toInt()

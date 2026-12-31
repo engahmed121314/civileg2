@@ -58,7 +58,7 @@ object BeamDrawingPackageBuilder {
         val skinDiaFromEq = if (h > 900.0 && result.fy > 0.0) sqrt(skinSpacingMm * minOf(b, 500.0) / result.fy) else 0.0
         val skinDia = if (!hasSkinBars) 10 else RebarCatalog.COMMERCIAL_DIAMETERS_MM.firstOrNull { dia ->
             dia >= skinDiaFromEq && 2 * skinBarsPerFace * RebarCatalog.areaMm2(dia) >= 0.08 * asTensionForSkin
-        } ?: RebarCatalog.COMMERCIAL_DIAMETERS_MM.last()
+        } ?: RebarSubsets.BARS_8_TO_32.diametersIn.last()
 
         val groups = mutableListOf<BarGroup>()
 

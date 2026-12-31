@@ -21,9 +21,9 @@ class BbsEngineTest {
         val w16 = RebarCatalog.unitWeightKgPerM(16)
         assertEquals(1.578, w16, 0.005)
 
-        // Nearest catalog diameter
-        assertEquals(16, RebarCatalog.closestCatalogDiameter(15.2))
-        assertEquals(12, RebarCatalog.closestCatalogDiameter(11.8))
+        // The nearest-catalog-diameter assertions that stood here went with RebarCatalog.closestCatalogDiameter,
+        // which was deleted: its only caller was this test, and it answered with the market's range rather than a
+        // set a design adopts. Nothing else in the tree called it.
     }
 
     @Test

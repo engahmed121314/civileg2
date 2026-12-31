@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
@@ -446,7 +448,7 @@ class ACIFooting : FootingDesign {
         val asRequired = max(rhoCapped * b * d, asMin)
         
         // اختيار القضبان
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val availableBars = RebarSubsets.BARS_12_TO_25.diameters
         // A diameter is accepted only if the area provided at the final spacing is at least the required area
         // (ACI-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than required whenever more than
         // 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m). Spacing is held to 100 mm minimum pitch and to the

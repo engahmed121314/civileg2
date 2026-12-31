@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.CodeReference
@@ -52,7 +54,7 @@ class ACIShearWall : ShearWallDesign {
         private const val RHO_V_MAX = 0.06
 
         // Available bars
-        private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
+        private val BAR_DIAMETERS = RebarSubsets.BARS_10_TO_32.diameters
 
         // Cube to cylinder conversion
         private const val CUBE_TO_CYLINDER = 0.8

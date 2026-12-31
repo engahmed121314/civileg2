@@ -124,7 +124,7 @@ interface RetainingWallDesign {
             // The app's own catalog, from 10 mm up: RebarCatalog is the one list of commercial bars, and
             // isValidDiameter(13) has always been false there. This array used to carry 13 instead of 14, which is a
             // size the app cannot order, and a schedule that printed it was asking for a bar nobody supplies.
-            val diameters = com.civileg.app.domain.entities.RebarCatalog.COMMERCIAL_DIAMETERS_MM
+            val diameters = com.civileg.app.domain.entities.RebarSubsets.BARS_8_TO_32.diametersIn
                 .filter { it >= 10 }.toIntArray()
             // The strip is 1 m wide, so n bars means 1000/n mm on centres. A count below ceil(1000/maxSpacingMm) is a
             // spacing the clause does not allow however small the required area is: the selector used to answer
@@ -136,6 +136,8 @@ interface RetainingWallDesign {
                     if (area >= requiredArea) return Pair(n, d)
                 }
             }
+            // The fallback is the largest bar the selector will adopt, which is the design's ceiling and not the
+            // market's range: the catalog now reaches 40 mm, and an ordinary heel must not silently be offered it.
             return Pair(maxBars, diameters.last())
         }
 

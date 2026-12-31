@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
 import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.PunchingSlabBar
@@ -65,7 +67,7 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val ES = 200000.0                // معامل مرونة الحديد (MPa)
 
         // أقطار الحديد المتاحة في السوق السعودي
-        private val KSA_BAR_DIAMETERS = listOf(12.0, 16.0, 20.0, 25.0, 32.0, 36.0, 40.0)
+        private val KSA_BAR_DIAMETERS = RebarSubsets.SBC_ADVANCED_COLUMN_BARS.diameters
     }
 
     // =========================================================================

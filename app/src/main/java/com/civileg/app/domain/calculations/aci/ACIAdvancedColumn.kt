@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.column.PunchingSlabBar
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
@@ -865,7 +867,7 @@ class ACIAdvancedColumn : ColumnDesign {
         val rhoSRequired = 0.45 * (Ag / Ac - 1.0) * (fcPrime / fy)
 
         // Try standard spiral diameters (8mm to 12mm typical)
-        val spiralDiameters = listOf(8.0, 10.0, 12.0)
+        val spiralDiameters = RebarSubsets.BARS_8_TO_12.diameters
         var bestPitch = 75.0
         var bestDia = 10.0
         var bestRhoS = 0.0

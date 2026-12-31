@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.entities.RebarSubsets
+
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -19,7 +21,7 @@ data class DistributionSteel(val diameter: Double, val barsPerMeter: Int, val sp
     val providedAs: Double get() = (1000.0 / spacing) * PI * diameter * diameter / 4.0
 
     companion object {
-        private val DIAMETERS = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        private val DIAMETERS = RebarSubsets.BARS_12_TO_25.diameters
 
         fun select(distAs: Double, d: Double): DistributionSteel {
             val maxSp = min(450.0, min(3.0 * d, 750.0))
