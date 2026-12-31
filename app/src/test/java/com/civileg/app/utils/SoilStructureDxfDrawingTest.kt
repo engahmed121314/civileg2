@@ -12,7 +12,7 @@ import org.junit.Test
  */
 class SoilStructureDxfDrawingTest {
 
-    private fun result(verdict: String = "SAFE") = SoilStructureInteraction.Result(
+    private fun result(verdictEn: String = "SAFE") = SoilStructureInteraction.Result(
         bearing = SoilStructureInteraction.BearingResult(
             maxPressureKpa = 180.0, minPressureKpa = 120.0, averagePressureKpa = 150.0,
             allowablePressureKpa = 200.0, isSafe = true
@@ -24,17 +24,52 @@ class SoilStructureDxfDrawingTest {
             factorOfSafetyOverturning = 2.5, factorOfSafetySliding = 1.8, factorOfSafetyBearing = 1.1, isSafe = true
         ),
         maxSoilPressureKpa = 180.0, minSoilPressureKpa = 120.0, isSafe = true,
-        bearingChecksPass = true, verdict = verdict
+        bearingChecksPass = true, verdictEn = verdictEn
     )
 
-    private fun render(waterTableM: Double? = 2.0, verdict: String = "SAFE"): String =
+    private fun render(waterTableM: Double? = 2.0, verdictEn: String = "SAFE"): String =
         DxfExporter().renderToString(
             SoilStructureDxfDrawing.build(
                 foundationLengthMm = 3000.0, foundationWidthMm = 2000.0, foundationThicknessMm = 500.0,
                 embedmentDepthMm = 1500.0, waterTableDepthM = waterTableM,
-                result = result(verdict), columnWidthMm = 400.0, columnDepthMm = 600.0
+                result = result(verdictEn), columnWidthMm = 400.0, columnDepthMm = 600.0
             )
         )
+
+    @Test
+    fun `the sheet prints the English verdict, never the Arabic one`() {
+        // The sheet is English throughout. A result that carries both verdicts - which is what the engine returns -
+        // must put the English sentence on it: the Arabic one was printed here until the export guard refused it,
+        // and the guard only sees literals, so the runtime sentence needs its own assertion. The Arabic below is
+        // written as itself, not as an escape: it is a test source, where the guard allows the character, and hiding
+        // it behind escapes would be the very thing the export rule forbids.
+        val both = SoilStructureInteraction.Result(
+            bearing = SoilStructureInteraction.BearingResult(
+                maxPressureKpa = 180.0, minPressureKpa = 120.0, averagePressureKpa = 150.0,
+                allowablePressureKpa = 200.0, isSafe = true
+            ),
+            settlement = SoilStructureInteraction.SettlementResult(
+                totalSettlementMm = Double.NaN, allowableSettlementMm = Double.NaN, isSafe = false
+            ),
+            stability = SoilStructureInteraction.StabilityResult(
+                factorOfSafetyOverturning = 2.5, factorOfSafetySliding = 1.8, factorOfSafetyBearing = 1.1, isSafe = false
+            ),
+            maxSoilPressureKpa = 180.0, minSoilPressureKpa = 120.0, isSafe = false,
+            bearingChecksPass = true,
+            verdict = "تحقق فحص ضغط التربة",
+            verdictEn = "The soil pressure and no-tension checks passed only; overall stability is incomplete"
+        )
+        val dxf = DxfExporter().renderToString(
+            SoilStructureDxfDrawing.build(
+                foundationLengthMm = 3000.0, foundationWidthMm = 2000.0, foundationThicknessMm = 500.0,
+                embedmentDepthMm = 1500.0, waterTableDepthM = 2.0,
+                result = both, columnWidthMm = 400.0, columnDepthMm = 600.0
+            )
+        )
+        assertTrue("the sheet carries the English verdict: missing from the DXF",
+            dxf.contains("overall stability is incomplete"))
+        assertTrue("the sheet must not carry the Arabic verdict", !dxf.contains("تحقق"))
+    }
 
     @Test
     fun `the sheet draws the section, the plan and the pressure diagram`() {
@@ -79,8 +114,8 @@ class SoilStructureDxfDrawingTest {
 
     @Test
     fun `the verdict is printed as the page states it`() {
-        assertTrue(render(verdict = "UNSAFE - bearing exceeded").contains("STATUS: UNSAFE - bearing exceeded"))
-        assertTrue(render(verdict = "").contains("no verdict returned"))
+        assertTrue(render(verdictEn = "UNSAFE - bearing exceeded").contains("STATUS: UNSAFE - bearing exceeded"))
+        assertTrue(render(verdictEn = "").contains("no verdict returned"))
     }
 
     /**
@@ -90,7 +125,7 @@ class SoilStructureDxfDrawingTest {
      */
     @Test
     fun `the verdict is printed once, in the results block`() {
-        val dxf = render(verdict = "UNSAFE - bearing exceeded")
+        val dxf = render(verdictEn = "UNSAFE - bearing exceeded")
         val count = Regex("STATUS: UNSAFE - bearing exceeded").findAll(dxf).count()
         assertTrue("the verdict is on the sheet exactly once, and it is on it $count times", count == 1)
     }

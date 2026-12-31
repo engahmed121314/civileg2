@@ -22,6 +22,7 @@ import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 @HiltViewModel
 class RetainingWallViewModel @Inject constructor(
@@ -365,6 +366,7 @@ class RetainingWallViewModel @Inject constructor(
                         results = resultsMap,
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe,
+                        basis = EcpLoadBasis.EN_ROWS,
                         calculationSteps = currentResult.calculationSteps,
                         // The seven dimensions the app chose, each with the sentence that says so. The report prints
                         // them under the results, from the same object the screen reads.

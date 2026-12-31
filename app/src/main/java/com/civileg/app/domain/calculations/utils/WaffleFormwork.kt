@@ -33,8 +33,8 @@ object WaffleFormwork {
      */
     fun note(shortSpanM: Double, longSpanM: Double, ribDepthMm: Double, ribSpacingMm: Double): String {
         if (ribDepthMm <= 0.0 || ribSpacingMm <= 0.0) {
-            return "Formwork: the rib geometry is incomplete (rib depth %.0f mm, ribs %.0f mm c/c), so no area is formed. " +
-                "Waffle pans and edge forms are not included.".format(ribDepthMm, ribSpacingMm)
+            return ("Formwork: the rib geometry is incomplete (rib depth %.0f mm, ribs %.0f mm c/c), so no area is formed. " +
+                "Waffle pans and edge forms are not included.").format(ribDepthMm, ribSpacingMm)
         }
         val planM2 = shortSpanM * longSpanM
         val perM2 = perM2(ribDepthMm, ribSpacingMm)

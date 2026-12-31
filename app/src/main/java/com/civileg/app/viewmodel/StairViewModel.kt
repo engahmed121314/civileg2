@@ -26,6 +26,7 @@ import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 @HiltViewModel
 class StairViewModel @Inject constructor(
@@ -562,6 +563,7 @@ class StairViewModel @Inject constructor(
                         isSafe = currentResult.isSafe && currentResult.codeAcceptanceComplete,
                         incompleteReview = !currentResult.codeAcceptanceComplete,
                         includeDiagnosticDrawing = hasCapturedScreenDrawing,
+                        basis = EcpLoadBasis.EN_ROWS,
                         calculationSteps = currentResult.calculationSteps,
                         // The stair engine writes its own steps with this run's numbers. There is no
                         // canned stair derivation to fall back to: a run that wrote none prints none.

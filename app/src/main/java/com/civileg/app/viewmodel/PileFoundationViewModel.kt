@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 @HiltViewModel
 class PileFoundationViewModel @Inject constructor(
@@ -322,6 +323,7 @@ class PileFoundationViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     incompleteReview = false,
+                    basis = listOf(EcpLoadBasis.PILE_EN),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generatePileBbs("PG1", res)

@@ -151,9 +151,9 @@ class SBCSlab : SlabDesign {
         // Table B1's lowest printed short/long ratio column is 0.5. Below that the table prints no coefficients
         // (B.2.3.3 only re-divides the strips), so the page refuses instead of reading a column that is not there.
         require(m >= SbcTableB1.LOWEST_M - 1e-9) {
-            "SBC 304 Table B1 prints short/long ratios from 1.0 down to 0.5; m = %.3f is below the lowest printed column, " +
+            ("SBC 304 Table B1 prints short/long ratios from 1.0 down to 0.5; m = %.3f is below the lowest printed column, " +
                 "so no coefficient is read. Design the panel as a One-Way slab across the short span / " +
-                "نسبة البحر القصير إلى الطويل %.3f أقل من أدنى عمود في جدول B1 (0.5): استخدم بلاطة باتجاه واحد".format(m, m)
+                "نسبة البحر القصير إلى الطويل %.3f أقل من أدنى عمود في جدول B1 (0.5): استخدم بلاطة باتجاه واحد").format(m, m)
         }
 
         // B.2.2 also fixes the case: the table's cases are the number of discontinuous edges. On this page an edge
@@ -241,8 +241,8 @@ class SBCSlab : SlabDesign {
         val warnings = mutableListOf<String>()
         if (m < 1.0 && discontinuous == 0) {
             warnings.add(
-                "Rectangular interior panel, m = %.3f: Table B1's short-span coefficients are read at m and the " +
-                    "long-span column is one column for every m, which is the table as printed.".format(m)
+                ("Rectangular interior panel, m = %.3f: Table B1's short-span coefficients are read at m and the " +
+                    "long-span column is one column for every m, which is the table as printed.").format(m)
             )
         }
 

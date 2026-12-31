@@ -427,14 +427,14 @@ class ECPShearWall : ShearWallDesign {
             // input: a pass that does not say which term governed cannot be told from a pass on the other one.
             if (crackingGoverns) {
                 codeNotes.add(
-                    "Flexural strength (6-8-3-4 ج): the cracking resistance governs, Mcr = %.0f kN.m (fctr = %.2f " +
+                    ("Flexural strength (6-8-3-4 ج): the cracking resistance governs, Mcr = %.0f kN.m (fctr = %.2f " +
                         "N/mm2, Eq 4-71-b/c; Ig = bw Lw^3/12, yt = Lw/2), against the entered moment " +
-                        "%.0f kN.m. Mn = %.0f kN.m.".format(mcrKnm, fctr, muKnm, Mn))
+                        "%.0f kN.m. Mn = %.0f kN.m.").format(mcrKnm, fctr, muKnm, Mn))
             } else {
                 codeNotes.add(
-                    "Flexural strength (6-8-3-4 ج): the moment entered by the engineer governs, %.0f kN.m, above the " +
+                    ("Flexural strength (6-8-3-4 ج): the moment entered by the engineer governs, %.0f kN.m, above the " +
                         "cracking resistance Mcr = %.0f kN.m (fctr = %.2f N/mm2, Eq 4-71-b/c). That " +
-                        "moment is the demand supplied on the page, not one this app derived. Mn = %.0f kN.m."
+                        "moment is the demand supplied on the page, not one this app derived. Mn = %.0f kN.m.")
                             .format(muKnm, mcrKnm, fctr, Mn))
             }
         }
@@ -503,8 +503,8 @@ class ECPShearWall : ShearWallDesign {
                             "Coupling beam shear vs Eq 6-66 capacity", demand, vCapKn, "kN",
                             demand <= vCapKn, direction = CheckDirection.CAPACITY))
                         codeNotes.add(
-                            "Coupling beam shear (6-8-3-7 هـ): the demand %.0f kN is the value entered by the engineer, " +
-                                "not one this app derived; Eq 6-66 capacity = %.0f kN.".format(demand, vCapKn))
+                            ("Coupling beam shear (6-8-3-7 هـ): the demand %.0f kN is the value entered by the engineer, " +
+                                "not one this app derived; Eq 6-66 capacity = %.0f kN.").format(demand, vCapKn))
                     }
                 } else {
                     unassessed.add(

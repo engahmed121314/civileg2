@@ -177,6 +177,8 @@ fun SoilStructureScreen(
                                     fy = fy.toDoubleOrNull()!!,
                                     embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 0.0,
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 0.0,
                                     code = selectedCode
                                 )
                             },
@@ -262,6 +264,14 @@ fun SoilStructureScreen(
                                 columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
                                 columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
                                 waterTableDepthM = gwtDepthM.toDoubleOrNull(),
+                                // The engine's own eccentricity, kern limit, contact state, bearing flag and verdict.
+                                // The drawing prints these instead of dividing the inputs itself.
+                                eccentricityMm = res.eccentricityMm,
+                                kernLimitMm = res.kernLimitMm,
+                                fullContact = res.fullContact,
+                                bearingChecksPass = res.bearingChecksPass,
+                                // The sheet is English: it takes the English verdict, not the Arabic one the card prints.
+                                verdictEn = res.verdictEn,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
