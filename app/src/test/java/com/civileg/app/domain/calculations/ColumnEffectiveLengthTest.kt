@@ -28,8 +28,9 @@ import org.junit.Test
  *        FIXED/FIXED   2275 -> 2800 mm   (0.65 Ho -> Eq 6-33a at alpha 1, 1 = 0.80 Ho)
  *        PINNED/PINNED 3500 -> 3500 mm   (Eq 6-33a at alpha 10, 10 is capped at Ho)
  *        FREE/FIXED    7000 -> 7000 mm   (a free end has no alpha, so the end factor stands; see the note below)
- *  - ACI: the average clamped to [0.5, 1.0] when braced and to at least 1.0 when sway is an open item in the
- *    engine: the clause it is supposed to come from has not been read, so the numbers are untouched.
+ *  - ACI: the average clamped to [0.5, 1.0] when braced was the app's own, and 6.6.4.4.3 is now read: k = 1.0 for a
+ *    nonsway member and at least 1.0 for a sway one. One pin moves: FIXED/FIXED 2275 -> 3500 mm (k 0.65 -> 1.00).
+ *    PINNED/PINNED and FIXED/PINNED were already at 1.00 and hold.
  */
 class ColumnEffectiveLengthTest {
 
@@ -95,8 +96,11 @@ class ColumnEffectiveLengthTest {
     }
 
     // ── ACI: unchanged, and an open item in the engine ──
-    @Test fun `ACI braced fixed-fixed averages to 0_65`() {
-        assertEquals(2275.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
+    @Test fun `ACI braced fixed-fixed takes 1_00 per 6_6_4_4_3`() {
+        // ACI 318 6.6.4.4.3: for a nonsway member k shall be permitted to be taken as 1.0. The 0.65 this read before
+        // was the app's own average of the alignment-chart factors clamped to [0.5, 1.0], which is not a route the
+        // clause offers, so k Lu is the unsupported length itself: 3500 mm.
+        assertEquals(3500.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
     }
 
     @Test fun `ACI pinned-pinned is sway so k is not below 1_00`() {
