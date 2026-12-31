@@ -19,11 +19,21 @@ class EcpAdvancedColumnLoadRatioRowTest {
 
     private val engine = ECPAdvancedColumn()
 
-    /** 300 x 600, fixed ends, unbraced: the condition the unbraced row of 6-9-a is written for. */
+    /**
+     * 400 x 800 at fcu 40, fixed ends, unbraced: the condition the unbraced row of 6-9-a is written for.
+     *
+     * The section was 300 x 600 at fcu 30 and is not any more, and the reason is the refusal row rather than this test.
+     * This fixture's nominal column supplies the axial capacity that every load below is a fraction of, and 300 x 600
+     * at fcu 30 is now past the singly reinforced limit at these moments - the page refuses it, its axial capacity is
+     * zero, and every fraction of zero is zero. Raising the grade to 40 let the nominal column design again, but a
+     * design at 0.80 of that column's capacity was refused in turn (1818 kN on a 300 x 600 at fcu 40), so the divisor
+     * of the ratio below was still zero. 400 x 800 at fcu 40 designs at every fraction this test asks for, from 0.30 to
+     * 0.80, which is what a fixture whose whole subject is the ratio needs. The section moved; no assertion did.
+     */
     private fun design(axialLoad: Double) = engine.designAdvancedColumn(
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
-        columnType = ColumnType.Rectangular(300.0, 600.0),
-        fcu = 30.0, fy = 400.0, axialLoad = axialLoad, momentX = 80.0, momentY = 40.0,
+        columnType = ColumnType.Rectangular(400.0, 800.0),
+        fcu = 40.0, fy = 400.0, axialLoad = axialLoad, momentX = 80.0, momentY = 40.0,
         unsupportedLength = 5.0,
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,

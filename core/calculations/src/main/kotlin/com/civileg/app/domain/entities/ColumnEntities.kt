@@ -104,6 +104,13 @@ data class AdvancedColumnResult(
     val axialCapacityClause: String? = null,
     val momentCapacityX: Double,
     val momentCapacityY: Double,
+    /**
+     * Why this page issued no design, in both projections, or null when it issued one. Set where the section is past
+     * its code's singly reinforced limit: the capacity fields are then zero, [biaxialCheck] is null and the
+     * reinforcement result carries no area, because a capacity or an area printed for such a section is a number a
+     * reader takes as a design. A surface prints this sentence and withholds the numbers.
+     */
+    val flexureRefusal: String? = null,
     val slendernessRatio: Double,
     val isSlender: Boolean,
     val effectiveLength: Double,
