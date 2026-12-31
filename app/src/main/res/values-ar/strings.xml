@@ -877,6 +877,7 @@
     <string name="wo_wall_v_mesh">حديد الحائط الرأسي (كل وجه)</string>
     <string name="wo_wall_h_mesh">حديد الحائط الأفقي (كل وجه)</string>
     <string name="wo_calculate">حساب</string>
+    <string name="wo_drawing_inputs_not_stored">لا يُرسم: هذه النتيجة لا تحمل المدخلات التي صُممت عليها، فيكون القطاع لجدار لم يُصمم. أعد التصميم.</string>
     <string name="wo_section_drawing">الرسم الهندسي لفتحة الحائط</string>
     <string name="wo_section_results">النتيجة</string>
     <string name="wo_max_stress">أقصى إجهاد</string>

@@ -880,6 +880,7 @@
     <string name="wo_wall_v_mesh">Wall Vertical Bars (each face)</string>
     <string name="wo_wall_h_mesh">Wall Horizontal Bars (each face)</string>
     <string name="wo_calculate">Calculate</string>
+    <string name="wo_drawing_inputs_not_stored">Not drawn: this result does not carry the inputs it was designed on, so the elevation would be a wall nobody designed. Run the design again.</string>
     <string name="wo_section_drawing">Wall Opening Drawing</string>
     <string name="wo_section_results">Results</string>
     <string name="wo_max_stress">Maximum Stress</string>

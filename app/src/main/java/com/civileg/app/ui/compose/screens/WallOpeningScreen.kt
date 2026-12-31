@@ -617,32 +617,40 @@ fun WallOpeningScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        ProfessionalWallOpeningDrawing(
-                            wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                            wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                            openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                            openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                            openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                            wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                            headerBarDia = res.headerBeamReinforcement.barDiameterMm,
-                            headerBarCount = res.headerBeamReinforcement.numberOfBars,
-                            verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                            cover = coverMm.toDoubleOrNull() ?: 25.0,
-                            openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
-                            stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
-                            stirrupLegs = res.lintel?.stirrupLegs ?: 0,
-                            stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
-                            deepSideMesh = res.lintel?.deepSideMesh ?: false,
-                            openingTrimDia = res.openingReinforcement.barDiameterMm,
-                            openingTrimCount = res.openingReinforcement.numberOfBars,
-                            verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
-                            verticalRowEn = res.lintel?.verticalRowEn ?: "",
-                            horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
-                            horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
-                            viewMode = 0,
-                            designCode = selectedCode,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        val drawn = WallOpeningDrawingInputs.of(calculatedInputs)
+                        if (drawn == null) {
+                            AppText(
+                                stringResource(R.string.wo_drawing_inputs_not_stored),
+                                fontSize = AppFontSize.Caption, color = Color(0xFFF57C00)
+                            )
+                        } else {
+                            ProfessionalWallOpeningDrawing(
+                                wallHeightMm = drawn.wallHeightMm,
+                                wallThicknessMm = drawn.wallThicknessMm,
+                                openingWidthMm = drawn.openingWidthMm,
+                                openingHeightMm = drawn.openingHeightMm,
+                                openingFromBaseMm = drawn.openingFromBaseMm,
+                                wallLengthMm = drawn.wallLengthMm,
+                                headerBarDia = res.headerBeamReinforcement.barDiameterMm,
+                                headerBarCount = res.headerBeamReinforcement.numberOfBars,
+                                verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
+                                cover = drawn.coverMm,
+                                openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: drawn.openingOffsetLeftMm,
+                                stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
+                                stirrupLegs = res.lintel?.stirrupLegs ?: 0,
+                                stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                                deepSideMesh = res.lintel?.deepSideMesh ?: false,
+                                openingTrimDia = res.openingReinforcement.barDiameterMm,
+                                openingTrimCount = res.openingReinforcement.numberOfBars,
+                                verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
+                                verticalRowEn = res.lintel?.verticalRowEn ?: "",
+                                horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
+                                horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
+                                viewMode = 0,
+                                designCode = selectedCode,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
 
@@ -786,6 +794,40 @@ private fun WallOpeningDesign.Result.steelUtilization(): Double {
 // ═══════════════════════════════════════════════════════════════════════
 // Stale-result invalidation
 // ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * The drawing inputs the design ran on, parsed once from the snapshot the result belongs to.
+ *
+ * The elevation used to be drawn from the fields as they stood at render time, with a typical size standing in for an
+ * empty one: an engineer who designed a 3 m wall and then cleared the height got a correct result beside a drawing of
+ * a 3 m wall that was never his, and the drawing is what gets signed. The snapshot is the same one the page already
+ * uses to decide the result is stale, so the drawing and the result can no longer disagree.
+ */
+internal data class WallOpeningDrawingInputs(
+    val wallHeightMm: Double,
+    val wallThicknessMm: Double,
+    val openingWidthMm: Double,
+    val openingHeightMm: Double,
+    val openingFromBaseMm: Double,
+    val wallLengthMm: Double,
+    val coverMm: Double,
+    val openingOffsetLeftMm: Double?
+) {
+    companion object {
+        fun of(snap: WallOpeningInputSnapshot?): WallOpeningDrawingInputs? {
+            if (snap == null) return null
+            val v = listOf(
+                snap.wallHeightMm, snap.wallThicknessMm, snap.openingWidthMm, snap.openingHeightMm,
+                snap.openingFromBaseMm, snap.wallLengthMm, snap.coverMm
+            ).map { it.trim().toDoubleOrNull() }
+            if (v.any { it == null }) return null
+            return WallOpeningDrawingInputs(
+                v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, v[5]!!, v[6]!!,
+                snap.openingOffsetLeftMm.trim().toDoubleOrNull()
+            )
+        }
+    }
+}
 
 internal data class WallOpeningInputSnapshot(
     val wallHeightMm: String,
