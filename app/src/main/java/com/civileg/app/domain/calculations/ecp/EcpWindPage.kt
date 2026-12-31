@@ -12,8 +12,9 @@ package com.civileg.app.domain.calculations.ecp
  *  - The structural factor's own inputs are asked for only when C_s is not 1.00 by one of Annex 7-A's A-2 cases.
  *    A page that asks a 40 m building for its damping ratio and natural frequency is asking for numbers that
  *    cannot change the result.
- *  - n1 may be the print's estimate, 30/h (item A-2b), but only when the engineer says so: the result then carries
- *    that it was estimated rather than taken from a dynamic analysis.
+ *  - n1 is asked for only where item A-2 does not give C_s = 1.00, and there it has to come from a dynamic
+ *    analysis. Item A-2b allows 30/h only as an estimate in preliminary calculations for ordinary buildings, so
+ *    the estimate is not a design frequency on this page and is refused with that reason rather than used.
  */
 object EcpWindPage {
 
@@ -72,6 +73,21 @@ object EcpWindPage {
 
     /** Where V came from, printed on the page and on the sheet so the number always has a route back to its source. */
     enum class SpeedRoute { TABLE_7_1, TYPED_NOT_IN_TABLE }
+
+    /**
+     * Item A-2b of Annex 7-A: n1 is found by dynamic analysis, and 30/h - h in metres - is allowed only as an
+     * estimate in preliminary calculations for ordinary buildings. This page asks for n1 at all only where the
+     * building falls outside item A-2's C_s = 1.00 cases, so a preliminary estimate cannot be the design frequency
+     * here. The refusal names the item and its condition, in both languages.
+     */
+    const val THIRTY_OVER_H_REFUSED_EN =
+        "the natural frequency n1 (Hz) from a dynamic analysis: Annex 7-A item A-2b allows 30/H only as an " +
+            "estimate in preliminary calculations for ordinary buildings, and this page asks for n1 only where the " +
+            "building is outside item A-2's C_s = 1.00 cases, so 30/H is not the design frequency here"
+    const val THIRTY_OVER_H_REFUSED_AR =
+        "التردد الطبيعي n1 (هرتز) من تحليل ديناميكي: البند أ-2ب من الملحق 7-أ يجيز 30/H تقديراً في الحسابات " +
+            "التمهيدية للمباني العادية فقط، وهذه الصفحة تطلب n1 فقط حيث يقع المبنى خارج حالات C_s = 1.00 في " +
+            "البند أ-2، فالتقدير ليس تردد التصميم هنا"
 
     private fun Double?.positive(): Double? = if (this != null && isFinite() && this > 0.0) this else null
 
@@ -182,11 +198,17 @@ object EcpWindPage {
                 missingEn += "the damping ratio beta (steel 0.01, composite 0.015, concrete 0.02 per Annex 7-A)"
                 missingAr += "نسبة التخميد β (الصلب 0.01، المركب 0.015، الخرسانة 0.02 حسب الملحق 7-أ)"
             }
+            // No 30/H here: item A-2b allows it as an estimate in preliminary calculations for ordinary buildings,
+            // and this page asks for n1 only where the building is outside item A-2's C_s = 1.00 cases. A preliminary
+            // estimate under a design pressure is the mislabelling this refusal replaces.
             estimated = inputs.naturalFrequencyEstimated
-            val n1 = if (estimated) parse(inputs.buildingHeightText)?.let { 30.0 / it } else parse(inputs.naturalFrequencyText)
-            if (n1 == null) {
-                missingEn += "the natural frequency n1 (Hz), or the print's estimate 30/H stated as an estimate"
-                missingAr += "التردد الطبيعي n1 (هرتز)، أو تقدير الكود 30/H مع النص على أنه تقدير"
+            val n1 = if (estimated) null else parse(inputs.naturalFrequencyText)
+            if (estimated) {
+                missingEn += THIRTY_OVER_H_REFUSED_EN
+                missingAr += THIRTY_OVER_H_REFUSED_AR
+            } else if (n1 == null) {
+                missingEn += "the natural frequency n1 (Hz) from a dynamic analysis (Annex 7-A item A-2b)"
+                missingAr += "التردد الطبيعي n1 (هرتز) من تحليل ديناميكي (الملحق 7-أ، البند أ-2ب)"
             }
             val zr = parse(inputs.zrText)
             if (zr == null) {
@@ -259,11 +281,6 @@ object EcpWindPage {
         // Appended, not prepended: the block's first line stays the sheet's own header, which the page test reads.
         basisEn += speedBasisEn
         basisAr += speedBasisAr
-        if (result.structuralFactor.basis == EcpWindPressure.CsBasis.EQUATION_A_1 && estimated) {
-            basisEn += "n1 = 30/H = ${"%.4f".format(java.util.Locale.US, result.structuralFactor.let { 30.0 / (h ?: 1.0) })} Hz, estimated as the print permits in item A-2b and not taken from a dynamic analysis"
-            basisAr += "n1 = 30/H = ${"%.4f".format(java.util.Locale.US, 30.0 / (h ?: 1.0))} هرتز، تقديراً كما يجيز البند أ-2ب وليس من تحليل ديناميكي"
-        }
-
         return State(
             result = result,
             basisEn = basisEn,

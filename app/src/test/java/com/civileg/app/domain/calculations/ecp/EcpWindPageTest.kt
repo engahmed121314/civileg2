@@ -9,7 +9,8 @@ import org.junit.Test
 
 /**
  * The rules the ECP wind page holds before any screen exists: nothing defaulted, two heights as two fields, the
- * structural inputs asked for only when Annex 7-A needs them, and the print's 30/H estimate named as an estimate.
+ * structural inputs asked for only when Annex 7-A needs them, and the 30/H estimate of item A-2b refused where the
+ * code allows it only in preliminary calculations for ordinary buildings.
  */
 class EcpWindPageTest {
 
@@ -72,7 +73,7 @@ class EcpWindPageTest {
     }
 
     @Test
-    fun `thePrintEstimateOfN1IsNamedAsAnEstimateWhenItIsUsed`() {
+    fun `theThirtyOverHEstimateIsRefusedBecauseItemA2bAllowsItOnlyInPreliminaryWork`() {
         val tall = full().copy(
             buildingHeightText = "80",
             dampingText = "0.02",
@@ -80,12 +81,36 @@ class EcpWindPageTest {
             zrText = "48"
         )
         val s = EcpWindPage.evaluate(tall)
+        assertNull("30/H is an estimate for preliminary work, not a design frequency", s.result)
+        assertTrue(
+            "the refusal names the item and its condition",
+            s.missingEn.any { it.contains("A-2b") && it.contains("30/H") && it.contains("preliminary") }
+        )
+        assertTrue("and in Arabic", s.missingAr.any { it.contains("أ-2ب") && it.contains("30/H") })
+        assertEquals("every missing field is named in both languages", s.missingEn.size, s.missingAr.size)
+    }
+
+    @Test
+    fun `theSameBuildingWithAFrequencyFromAnalysisIsCalculatedAndNoEstimateLineAppears`() {
+        val typed = full().copy(
+            buildingHeightText = "80",
+            dampingText = "0.02",
+            naturalFrequencyText = "1.2",
+            zrText = "48"
+        )
+        val s = EcpWindPage.evaluate(typed)
         assertNotNull(s.result)
-        assertTrue(s.naturalFrequencyWasEstimated)
+        assertFalse(s.naturalFrequencyWasEstimated)
         assertEquals(EcpWindPressure.CsBasis.EQUATION_A_1, s.result!!.structuralFactor.basis)
-        assertTrue("the estimate must be stated where the number is read",
-            s.basisEn.any { it.contains("estimated") && it.contains("30/H") })
-        assertTrue("and in Arabic too", s.basisAr.any { it.contains("تقديراً") })
+        assertTrue("no 30/H line may reach a design result", s.basisEn.none { it.contains("30/H") })
+        // The hand numbers for this building: V = 33 m/s (Table 7-1, Cairo), C_t = 1.00 (Table 7-2, flat),
+        // k = 1.60 at zr = 48 m (Table 7-3, open exposure, 30-50 m band), beta = 0.02, n1 = 1.2 Hz, H = 80 m,
+        // b = 10 m, z0 = 0.05 m. Eq A-1 to A-5 give I_zr = 0.14563, L_t = 142.79 m, B^2 = 0.59776,
+        // Vm(zr) = 0.67 x 33 x sqrt(1.60) = 27.967 m/s, f_L = 6.1268, S_L = 0.041228, R_h = 0.061326,
+        // R_b = 0.380781, R^2 = 0.037807, nu = 0.29268, g = 3.8918, so C_s = 0.9427 before A-1's floor.
+        // The floor of item A-1 raises it to 1.00, and q = 0.5 x 10^-3 x 1.25 x 33^2 x 1.00 x 1.00 = 0.680625.
+        assertEquals("C_s is the 1.00 floor of item A-1 on this building", 1.0, s.result!!.structuralFactor.cs, 1e-12)
+        assertEquals("q = 0.5e-3 rho V^2 C_t C_s", 0.680625, s.result!!.qKnM2, 1e-9)
     }
 
     @Test
