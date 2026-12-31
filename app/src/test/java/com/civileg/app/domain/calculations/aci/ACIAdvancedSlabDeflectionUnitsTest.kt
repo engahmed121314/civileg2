@@ -14,7 +14,7 @@ import org.junit.Test
  * scope.
  */
 class ACIAdvancedSlabDeflectionUnitsTest {
-    private val engine = ACIAdvancedSlab()
+    private val engine = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
 
     private fun design(span: Double) = engine.designSlab(
         SlabType.OneWay(200.0, span, 1.0), 30.0, 420.0, 5.0, 3.0, null, LoadCombination.DEAD_LIVE

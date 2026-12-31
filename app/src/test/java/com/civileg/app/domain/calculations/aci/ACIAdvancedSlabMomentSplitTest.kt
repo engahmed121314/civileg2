@@ -17,7 +17,7 @@ import org.junit.Test
  * understates an end span's positive moment by 39%.
  */
 class ACIAdvancedSlabMomentSplitTest {
-    private val engine = ACIAdvancedSlab()
+    private val engine = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
 
     @Test
     fun theSharesAreTheGoverningOnesOfTable81042AndNotTheInteriorSpanPair() {

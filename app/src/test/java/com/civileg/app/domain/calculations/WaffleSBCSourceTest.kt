@@ -49,7 +49,7 @@ class WaffleSBCSourceTest {
 
     @Test fun `both advanced routes bypass invented analysis and issue no schedules`() {
         val s = SBCAdvancedSlab().designSlab(adopted,30.0,420.0,6.0,4.0,loadCombination = LoadCombination.DEAD_LIVE, coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, hotClimateDeflectionFactor = 1.15)
-        val a = ACIAdvancedSlab().designSlab(adopted,30.0,420.0,6.0,4.0,loadCombination = LoadCombination.DEAD_LIVE)
+        val a = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(adopted,30.0,420.0,6.0,4.0,loadCombination = LoadCombination.DEAD_LIVE)
         assertEquals(s.waffleReview!!.section,a.waffleReview!!.section)
         assertEquals(SBCWaffleReview.ACI_LABEL,a.waffleReview!!.referenceLabel)
         listOf(s,a).forEach { r ->

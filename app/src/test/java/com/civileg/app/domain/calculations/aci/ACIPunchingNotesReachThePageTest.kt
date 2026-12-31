@@ -19,7 +19,7 @@ import org.junit.Test
  */
 class ACIPunchingNotesReachThePageTest {
 
-    private fun flatPlate() = ACIAdvancedSlab().designSlab(
+    private fun flatPlate() = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(
         SlabType.FlatPlate(thickness = 200.0, panelLength = 6.0, panelWidth = 6.0, columnSize = 400.0),
         30.0, 420.0, 5.0, 3.0, null, LoadCombination.DEAD_LIVE
     )
