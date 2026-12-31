@@ -166,7 +166,7 @@ object FrameAnalysisPdfExporter {
         memTable.addHeaderCell(Cell().add(Paragraph("Releases").setFontSize(8f).setBold()))
         for (m in members) {
             memTable.addCell(Cell().add(Paragraph("${m.id}").setFontSize(7f)))
-            memTable.addCell(Cell().add(Paragraph(m.name.ifEmpty { "M${m.id}" }).setFontSize(7f)))
+            memTable.addCell(Cell().add(Paragraph(FrameMemberLabel.of(m, nodes, arabic = false)).setFontSize(7f)))
             memTable.addCell(Cell().add(Paragraph("${m.nodeI}->${m.nodeJ}").setFontSize(7f)))
             memTable.addCell(Cell().add(Paragraph(m.memberType.displayNameEn).setFontSize(7f)))
             memTable.addCell(Cell().add(Paragraph(m.materialType.displayNameEn).setFontSize(7f)))
@@ -524,7 +524,7 @@ object FrameAnalysisPdfExporter {
             forcesTable.addHeaderCell(Cell().add(Paragraph("NJ (kN)").setFontSize(8f).setBold()))
             forcesTable.addHeaderCell(Cell().add(Paragraph("MJ (kN.m)").setFontSize(8f).setBold()))
             for (mf in result.memberEndForces) {
-                val name = members.find { it.id == mf.memberId }?.name ?: "#${mf.memberId}"
+                val name = members.find { it.id == mf.memberId }?.let { FrameMemberLabel.of(it, nodes, arabic = false) } ?: "#${mf.memberId}"
                 forcesTable.addCell(Cell().add(Paragraph(name).setFontSize(7f)))
                 forcesTable.addCell(Cell().add(Paragraph(fmt(mf.fi_x)).setFontSize(7f)))
                 forcesTable.addCell(Cell().add(Paragraph(fmt(mf.fi_y)).setFontSize(7f)))
