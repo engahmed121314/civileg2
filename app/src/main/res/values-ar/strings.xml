@@ -3886,6 +3886,7 @@
     <string name="pile_layout_check_not_run">لم يُفحص استيعاب الغطاء لتوزيع الخوازيق: المسافة أو التوزيع غير مسجّل في النتيجة</string>
     <string name="pile_boq_title">حصر كميات الخازوق</string>
     <string name="pile_status_failed">التصميم غير آمن</string>
+    <string name="pile_status_not_established">التصميم لم يُقيَّم: فحص يحتاجه التصميم لم يُجرَ</string>
     <string name="pile_dragload">الحمل الإضافي على الخازوق (احتكاك سالب)</string>
     <string name="pile_design_axial">الحمل المحوري التصميمي للخازوق (الحمل + الحمل الإضافي)</string>
     <string name="pile_calculating">جارٍ الحساب...</string>

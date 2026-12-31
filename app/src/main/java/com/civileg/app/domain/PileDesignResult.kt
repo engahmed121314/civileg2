@@ -129,7 +129,13 @@ data class PileDesignResult(
     val governingPileLoadKn: Double = 0.0,
 
     val governingPileUtilisation: Double = 0.0,
-    val upliftPileLoadKn: Double = 0.0
+    val upliftPileLoadKn: Double = 0.0,
+    /**
+     * The page's verdict, stated by the engine that ran the checks. Null on a result saved before this field existed:
+     * the page then keeps the two-state word it always printed rather than relabelling an old record it cannot see
+     * inside.
+     */
+    val verdict: com.civileg.app.domain.calculations.base.PileVerdict? = null
 ) {
     /** The warnings that change how the drawing or the quantities are built. See [PileWarningKind]. */
     val buildingWarnings: List<String>
@@ -150,9 +156,13 @@ data class PileDesignResult(
     val explanationWarnings: List<String>
         get() = partitionPileWarnings(warnings, warningKinds).third
 }
-// PILE-02: the PRELIMINARY/NOT ASSESSED qualification model is removed. Every listed check has a cited
-// method (concrete code, the design reference, FHWA GEC-9/10/12, the open foundation text); a missing
-// input is a plain prompt in [warnings] and keeps isSafe false; the verdict is SAFE or NOT SAFE only.
+// PILE-02, amended: the blanket PRELIMINARY qualifier stays removed - it fired on everything and carried nothing -
+// but the two-state verdict it left behind was wrong in the other direction. Three things are now kept apart, because
+// a reader acts differently on each: a check that RAN and failed is NOT SAFE; a check the app declined to assess (a
+// model it does not implement, a refusal for want of geometry) is NOT ESTABLISHED; and a missing input is a prompt
+// that prints the same middle state only while it is open, naming itself. The rule lives in
+// domain/calculations/base/PileAssessment.kt and the engine states it on [PileDesignResult.verdict]; no screen infers
+// it from the warning lists.
 
 /**
  * Reinforcement design result for a single pile.
