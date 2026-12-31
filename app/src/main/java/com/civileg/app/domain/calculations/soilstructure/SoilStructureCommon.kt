@@ -151,6 +151,15 @@ internal object SoilStructureCommon {
         } else {
             "تحقق فحص ضغط التربة وعدم الشد فقط، والاستقرار الكلي غير مكتمل"
         }
+        // The same three verdicts in English, for the sheets. Same rule, same reading of the checks; the only thing
+        // that changes is the language the sheet is written in.
+        val verdictEn = if (thicknessBelowMinimum) {
+            "Not safe: the footing is thinner than the clause 6-7-1 minimum"
+        } else if (!bearingOk) {
+            "Not safe: the soil pressure or the no-tension check failed"
+        } else {
+            "The soil pressure and no-tension checks passed only; overall stability is incomplete"
+        }
 
         // What the two stability factors are formed on, and what the bearing comparison is made against. Both were
         // implicit: the factors use the column load alone, and the comparison uses q_allow exactly as entered. The
@@ -179,6 +188,7 @@ internal object SoilStructureCommon {
             kernLimitMm = kern * 1000.0,
             fullContact = e <= kern,
             verdict = verdict,
+            verdictEn = verdictEn,
             warnings = warnings,
             codeNotes = notes,
             calculationSteps = steps,

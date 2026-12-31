@@ -69,6 +69,14 @@ interface SoilStructureInteraction {
         /** e <= L/6 on the design's own L: full contact, as the engine decided it. */
         val fullContact: Boolean = false,
         val verdict: String = "",
+        /**
+         * The same verdict in English, for the two sheets this page exports: the DXF sheet and the drawing the PDF
+         * carries. Both print English throughout, so handing them [verdict] put an Arabic sentence on an English
+         * sheet - and the drawing had to split it on an Arabic comma to fit it, which put an Arabic literal in an
+         * export writer. Empty means the engine has no English form; the sheets then print no verdict rather than
+         * falling back to the Arabic one.
+         */
+        val verdictEn: String = "",
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),

@@ -199,7 +199,10 @@ object SoilStructureDxfDrawing {
             ry -= 160.0
         }
         ry -= 80.0
-        val verdict = result.verdict.ifBlank { "no verdict returned" }
+        // The English verdict: this sheet is English throughout, and it used to print the engine's Arabic sentence
+        // under an English "STATUS:" label. Blank means the engine has no English form, and the sheet says so rather
+        // than falling back to the Arabic one.
+        val verdict = result.verdictEn.ifBlank { "no verdict returned" }
         ex.addText(rx, ry, "STATUS: $verdict", 110.0, "TEXT")
 
         // ── Notes: every row this sheet does not hold says so in words ──

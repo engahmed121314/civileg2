@@ -67,7 +67,9 @@ fun ProfessionalSoilStructureDrawing(
     kernLimitMm: Double = 0.0,
     fullContact: Boolean = false,
     bearingChecksPass: Boolean = false,
-    verdict: String = "",
+    // The English verdict. This drawing is the sheet, and the sheet is English: it used to take the engine's Arabic
+    // verdict and split it on an Arabic comma to fit two lines, which put an Arabic literal in an export writer.
+    verdictEn: String = "",
     viewMode: Int = 0,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
@@ -146,7 +148,7 @@ fun ProfessionalSoilStructureDrawing(
                 drawFoundationPlanKern(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
                     layoutL, layoutW, safeColW, safeColD,
-                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass, verdict,
+                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass, verdictEn,
                     concreteFill, concreteStroke, kernColor, pressureColor,
                     dimColor, textColor, cfg,
                     foundationLengthMm, foundationWidthMm
@@ -205,7 +207,7 @@ fun ProfessionalSoilStructureDrawing(
                 drawFoundationPlanKern(
                     planLeft, topY + 12f, halfW, topH - 16f,
                     layoutL, layoutW, safeColW, safeColD,
-                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass, verdict,
+                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass, verdictEn,
                     concreteFill, concreteStroke, kernColor, pressureColor,
                     dimColor, textColor, cfg,
                     foundationLengthMm, foundationWidthMm
@@ -511,8 +513,8 @@ private fun DrawScope.drawFoundationPlanKern(
     left: Float, top: Float, width: Float, height: Float,
     layoutL: Double, layoutW: Double, safeColW: Double, safeColD: Double,
     eccentricityMm: Double, kernLimitMm: Double, fullContact: Boolean,
-    // The engine's verdict words and its bearing flag: the plan states the report's conclusion, it does not form one.
-    bearingChecksPass: Boolean, verdict: String,
+    // The engine's English verdict and its bearing flag: the plan states the report's conclusion, it does not form one.
+    bearingChecksPass: Boolean, verdictEn: String,
     concreteFill: Color, concreteStroke: Color, kernColor: Color, pressureColor: Color,
     dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig,
     designLengthMm: Double, designWidthMm: Double
@@ -598,11 +600,13 @@ private fun DrawScope.drawFoundationPlanKern(
     // Status label: the engine's own verdict, in the report's words. The drawing used to phrase a conclusion here
     // ("100% Bearing Area in Compression (Safe)"), which could read Safe over a design the report called unsafe.
     val statusColor = if (bearingChecksPass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
-    // The verdict sentence is long, and this zone can be half the sheet wide: split it at its own Arabic comma onto
-    // two centred lines. The words, their order and their punctuation are untouched; only the line break is ours.
-    val verdictLines = if (verdict.length > 30) verdict.split("، ", limit = 2).let {
-        if (it.size == 2) listOf(it[0] + "،", it[1]) else listOf(verdict)
-    } else listOf(verdict)
+    // The verdict sentence is long, and this zone can be half the sheet wide: split it at its own colon onto two
+    // centred lines. The words, their order and their punctuation are untouched; only the line break is ours. The
+    // colon is the English verdict's own punctuation - the sentence reads "Not safe: ..." or "The ... checks passed
+    // only; ..." - so the break needs no character that belongs to another language.
+    val verdictLines = if (verdictEn.length > 30) verdictEn.split(": ", limit = 2).let {
+        if (it.size == 2) listOf(it[0] + ":", it[1]) else listOf(verdictEn)
+    } else listOf(verdictEn)
     verdictLines.forEachIndexed { i, line ->
         drawTextAnnotated(line, centerX, planY + drawW + 24f + i * cfg.annotationTextSmall * 1.15f,
             statusColor, cfg.annotationTextSmall, center = true, bold = true)

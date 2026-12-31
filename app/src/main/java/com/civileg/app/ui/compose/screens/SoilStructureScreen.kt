@@ -270,7 +270,8 @@ fun SoilStructureScreen(
                                 kernLimitMm = res.kernLimitMm,
                                 fullContact = res.fullContact,
                                 bearingChecksPass = res.bearingChecksPass,
-                                verdict = res.verdict,
+                                // The sheet is English: it takes the English verdict, not the Arabic one the card prints.
+                                verdictEn = res.verdictEn,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
