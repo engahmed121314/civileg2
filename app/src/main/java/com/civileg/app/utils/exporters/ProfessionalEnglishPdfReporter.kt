@@ -809,6 +809,15 @@ object ProfessionalEnglishPdfReporter {
      * be read as a ceiling and "0.23 | >= 0.21 PASS" is not an arithmetic contradiction. A capacity row
      * keeps the bare number under the "Limit" header.
      */
+    /**
+     * The Value cell as printed. A row that measured nothing prints no number: a check that did not run compared
+     * nothing, and a row that carries a verdict without a measurement - the pile page's steel row - has no demand to
+     * print. Both read "---", which is not a value a reader can take for a result.
+     */
+    internal fun valueCellText(check: SafetyCheck): String =
+        if (check.notAssessed || check.calculated.isNaN() || check.calculated.isInfinite()) "---"
+        else String.format(Locale.US, "%.2f", check.calculated)
+
     internal fun limitCellText(check: SafetyCheck): String =
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
@@ -869,8 +878,7 @@ object ProfessionalEnglishPdfReporter {
 
                 // A check that did not run compared nothing, so it prints no numbers: the engine's 0.00 / 0.00 flag
                 // beside DID NOT RUN would read as a comparison that was made.
-                val calcStr = if (check.notAssessed || check.calculated.isNaN() || check.calculated.isInfinite()) "---"
-                else String.format(Locale.US, "%.2f", check.calculated)
+                val calcStr = valueCellText(check)
                 table.addCell(dataCell(calcStr, 9f, false, bg))
 
                 val limitStr = limitCellText(check)
