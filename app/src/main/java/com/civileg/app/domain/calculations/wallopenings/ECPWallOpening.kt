@@ -101,9 +101,14 @@ class ECPWallOpening : WallOpeningDesign {
     }
 
     companion object {
-        /** The print has no clause for an opening in a wall. Shown as a page banner on the ECP lane, never as a result warning. */
-        const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند \u200e6-3-1\u200e)، وهذه الصفحة لا تدّعي بندًا خاصًا بفتحة في حائط."
-        const val COVERAGE_STATEMENT_EN = "The lintel over the opening is designed under the beam provisions of ECP 203 (6-3-1); this page does not claim a clause that treats an opening in a wall."
+        /**
+         * The print's opening rule is clause 6-5-3-7, and that clause is titled for concrete walls deemed unreinforced;
+         * this page designs a reinforced wall, so the banner says which clause the print carries and why it is not
+         * applied here, rather than claiming the print has no clause for an opening. Shown as a page banner on the ECP
+         * lane, never as a result warning.
+         */
+        const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند \u200e6-3-1\u200e). وبند الفتحات الذي يطبعه الكود هو \u200e6-5-3-7\u200e، وهو مقيد بالحوائط الخرسانية التي تعتبر في حكم غير المسلحة، وهذه الصفحة تصمم حائطًا مسلحًا فلا تطبقه."
+        const val COVERAGE_STATEMENT_EN = "The lintel over the opening is designed under the beam provisions of ECP 203 (6-3-1). The opening rule the print carries is 6-5-3-7, scoped to concrete walls deemed unreinforced; this page designs a reinforced wall, so it is not applied here."
         private const val GAMMA_C = 1.5   //
         private const val GAMMA_S = 1.15  //
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
