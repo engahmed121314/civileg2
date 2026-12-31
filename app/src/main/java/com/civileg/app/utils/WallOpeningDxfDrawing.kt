@@ -114,7 +114,12 @@ object WallOpeningDxfDrawing {
         ex.addText(blockX + blockW * 0.02, blockY + blockH * 0.72, title, head, "TITLE")
         ex.addText(blockX + blockW * 0.02, blockY + blockH * 0.26, "ALL DIMENSIONS IN MILLIMETRES", small, "TITLE")
         ex.addText(blockX + blockW * 0.60, blockY + blockH * 0.72, "SCALE: 1:${d.toInt()}", body, "TITLE")
-        ex.addText(blockX + blockW * 0.60, blockY + blockH * 0.26, "DO NOT SCALE FROM DRAWING", small, "TITLE")
+        // On two lines, because the right-hand cell is 0.40 of the block wide and the one-line note measured
+        // longer than the cell on the built sheet: the raster showed its last word crossing the block's right
+        // border and running into the margin. The cell is half the block high, so two lines fit at the same
+        // height and the note keeps every word it had.
+        ex.addText(blockX + blockW * 0.60, blockY + blockH * 0.34, "DO NOT SCALE", small, "TITLE")
+        ex.addText(blockX + blockW * 0.60, blockY + blockH * 0.16, "FROM DRAWING", small, "TITLE")
 
         // The elevation, placed above the notes band and clear of the dimension lines on its left and below it.
         val x0 = paperLeft + margin + DIM_ROOM_MM * 0.55 * d
