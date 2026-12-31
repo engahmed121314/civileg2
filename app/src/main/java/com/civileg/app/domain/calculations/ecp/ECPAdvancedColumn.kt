@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
+import com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff
+import com.civileg.app.utils.ElementDxfDrawings.Detailing
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
@@ -543,26 +545,24 @@ class ECPAdvancedColumn(
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("Column Cap provided - improved punching resistance")
         
-        // The weight of the steel this design actually places, not a percentage of the section. It used to read
-        // (Ag x 0.01 x 7850 / 1e6) x L whenever no inventory was passed - one per cent of Ag whatever the bars were - so a
-        // column designed at 2.8 per cent was priced at 1 per cent here, while the columns page priced the same column
-        // from the bars it provided plus its ties. One member, two weights, and the smaller one on the page that draws
-        // the section. The bars and the ties are both on the result above, so both are counted here.
-        val lengthMm = unsupportedLength * 1000.0
-        val tieSpacingMm = reinforcementResult.tiesSpacing.coerceIn(75.0, 300.0)
-        val tieCount = (lengthMm / tieSpacingMm).toInt() + 1
-        val tiePerimeterMm = if (columnType is ColumnType.Circular) {
-            PI * (columnType.diameter - 2.0 * coverMm).coerceAtLeast(50.0)
-        } else {
-            2.0 * ((sectionWidth - 2.0 * coverMm).coerceAtLeast(50.0) +
-                (sectionDepth - 2.0 * coverMm).coerceAtLeast(50.0))
-        }
-        val tieWeightKg = tieCount * tiePerimeterMm *
-            (PI / 4.0 * reinforcementResult.tiesDiameter * reinforcementResult.tiesDiameter) * 7850.0 / 1e9
-        val mainSteelWeightKg = reinforcementResult.astProvided * lengthMm * 7850.0 / 1e9
-        // An inventory, when the caller passes one, already answers for the bars: it is the design's own bar schedule.
-        val steelWeight = inventoryAnalysis?.totalWeight ?: (mainSteelWeightKg + tieWeightKg)
-        
+        // The member's steel and concrete, from the one takeoff: the bars this design places, the ties at the spacing it
+        // set, and the section's own volume. What stood here was (Ag x 0.01 x 7850 / 1e6) x L - one per cent of Ag
+        // whatever the bars were, and no ties at all - which priced a column at the steel ceiling 4.75 times short.
+        val takeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            // One spacing over the height on this code: the advanced ECP column forms no seismic confinement zone, so
+            // there is no second spacing to count.
+            tieCount = ColumnSteelTakeoff.tieCount(unsupportedLength * 1000.0, reinforcementResult.tiesSpacing),
+            tiePerimeterMm = ColumnSteelTakeoff.tiePerimeterMm(
+                sectionWidth, sectionDepth, coverMm, columnType is ColumnType.Circular
+            ),
+            tieDiameterMm = reinforcementResult.tiesDiameter,
+            inventorySteelKg = inventoryAnalysis?.totalWeight
+        )
+
         // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
         // The depth the moment capacity is formed on: the section less the cover this design is read at and the ties
         // inside it. The cover is the one Table 4-13 gave this column (coverMm), floored by its footnote at the largest
@@ -627,8 +627,10 @@ class ECPAdvancedColumn(
             punchingCheck = punchingResult,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelWeightPerMeter = steelWeight / unsupportedLength,
-            concreteVolumePerMeter = Ag / 1e6
+            steelWeightPerMeter = takeoff.steelKgPerM,
+            steelKg = takeoff.steelKg,
+            concreteM3 = takeoff.concreteVolumeM3,
+            concreteVolumePerMeter = takeoff.concreteM3PerM
         )
     }
     
@@ -1182,6 +1184,20 @@ class ECPAdvancedColumn(
             analyzeInventory(reinforcementResult, unsupportedLength, inv)
         }
 
+        // The same takeoff the tied path uses, with the spiral's own weight as the tie term: the spiral is the column's
+        // transverse steel here, so it is counted where a tied column's ties are counted.
+        val spiralKgPerM = (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * Detailing.kgPerM(1.0)
+        val spiralTakeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            tieCount = 0,
+            tiePerimeterMm = 0.0,
+            tieDiameterMm = 0.0,
+            spiralKg = spiralKgPerM * unsupportedLength
+        )
+
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
@@ -1197,9 +1213,10 @@ class ECPAdvancedColumn(
             punchingCheck = null,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
-                                   (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * 7850.0 / 1e6,
-            concreteVolumePerMeter = Ag / 1e6
+            steelWeightPerMeter = spiralTakeoff.steelKgPerM,
+            steelKg = spiralTakeoff.steelKg,
+            concreteM3 = spiralTakeoff.concreteVolumeM3,
+            concreteVolumePerMeter = spiralTakeoff.concreteM3PerM
         )
     }
 

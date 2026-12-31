@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.column.PunchingSlabBar
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
@@ -353,9 +354,35 @@ class ACIAdvancedColumn : ColumnDesign {
         }
         codeNotes.add(String.format("ACI 20.6.1: Clear cover = %.0fmm", clearCover))
 
-        // ── Steel weight and concrete volume per meter ──
-        val steelWeightPerMeter = As / 1e6 * 7850.0 // kg/m (longitudinal bars only)
-        val concreteVolumePerMeter = Ag / 1e6 // m³/m
+        // ── The member's steel and concrete, from the one column takeoff ──
+        // It used to be As / 1e6 * 7850 here: longitudinal bars only, no ties, and a second density formula in a second
+        // file. The takeoff counts the bars this design places and the ties at the spacing it set, and returns the
+        // member's quantities; the per-metre fields are derived from them.
+        val takeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            tieCount = ColumnSteelTakeoff.tieCount(unsupportedLength * 1000.0, reinforcementResult.tiesSpacing),
+            tiePerimeterMm = ColumnSteelTakeoff.tiePerimeterMm(
+                widthMm = when (columnType) {
+                    is ColumnType.Rectangular -> columnType.width
+                    is ColumnType.Circular -> columnType.diameter
+                    else -> sqrt(Ag)
+                },
+                depthMm = when (columnType) {
+                    is ColumnType.Rectangular -> columnType.depth
+                    is ColumnType.Circular -> columnType.diameter
+                    else -> sqrt(Ag)
+                },
+                coverMm = clearCover,
+                circular = columnType is ColumnType.Circular
+            ),
+            tieDiameterMm = reinforcementResult.tiesDiameter,
+            inventorySteelKg = inventoryAnalysis?.totalWeight
+        )
+        val steelWeightPerMeter = takeoff.steelKgPerM
+        val concreteVolumePerMeter = takeoff.concreteM3PerM
 
         // The confined zone of a special moment frame column, from ACI 318M-14 18.7.5 - lo at each end, the tie
         // spacing inside it and beyond it, and the ties it carries. Absent when the column is not a seismic one.
@@ -388,6 +415,8 @@ class ACIAdvancedColumn : ColumnDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeightPerMeter,
+            steelKg = takeoff.steelKg,
+            concreteM3 = takeoff.concreteVolumeM3,
             concreteVolumePerMeter = concreteVolumePerMeter,
             // A short column has no second-order ratio to report: the magnifiers above are 1.0 and a row saying "1.00,
             // not above 1.4" would be noise. A slender column reports the ratio it actually designed with.
