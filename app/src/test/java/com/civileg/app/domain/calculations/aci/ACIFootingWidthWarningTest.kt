@@ -29,15 +29,32 @@ class ACIFootingWidthWarningTest {
         , axial1 / 1.4, axial2 / 1.4)
 
     @Test
-    fun `a width the bearing area sets below the column plus the effective depth is reported, not widened`() {
-        // Two 200 kN columns on 400 kPa: the bearing area asks for about 200 mm of width for an 800 mm column.
-        val res = design(200.0, 200.0, 800.0, 800.0)
-        // d = 600 - 75 - 10 = 515, so the column plus the effective depth is 1315 and the section sits 257 mm out.
-        assertTrue("the width stays what bearing asks for", res.requiredWidth < 800.0)
+    fun `a width narrower than the column is refused, with the two numbers and the way out`() {
+        // This case used to assert a WARNING: a 200 mm width under an 800 mm column, reported and not widened.
+        // The behaviour it pinned is gone on purpose - a column that does not fit the plan at all is not a footing
+        // with a thin punching section, it is a shape that cannot be built - so the assertion moves from a note to
+        // the refusal, and the refusal carries what the note never did: what closes it.
+        val thrown = runCatching { design(200.0, 200.0, 800.0, 800.0) }.exceptionOrNull()
+        assertTrue("the plan is refused, not reported: ${thrown?.message}", thrown is IllegalArgumentException)
+        val why = thrown!!.message.orEmpty()
+        assertTrue("it names the width it has: $why", why.contains("200 mm"))
+        assertTrue("and the column width it needs: $why", why.contains("800 mm"))
+        assertTrue("and says what closes it: $why", why.contains("widen the plan"))
+    }
+
+    @Test
+    fun `a width between the column and the column plus d is still assessed and carries its warning`() {
+        // The band 0043 deliberately left alone. Two 1036 kN columns on 400 kPa ask for about 1000 mm of width for
+        // an 800 mm column: the column fits, so nothing is refused, and the section at d/2 still runs off both side
+        // edges, so the warning stays. If this test goes, the band between "the column does not fit" and "the
+        // section does not fit" is untested and the next change to that boundary is invisible.
+        val res = design(1036.0, 1036.0, 800.0, 800.0)
+        assertTrue("the width is between the column and the column plus d: ${res.requiredWidth}",
+            res.requiredWidth >= 800.0 && res.requiredWidth < 1315.0)
         val note = res.warnings.firstOrNull { it.contains("less than the column plus the effective depth") }
         assertTrue("no width warning in ${res.warnings}", note != null)
-        assertTrue(note!!.contains("1315"))
-        assertTrue(note.contains("d/2 = 258"))
+        assertTrue("it names column + d = 1315: $note", note!!.contains("1315"))
+        assertTrue("and the d/2 that falls outside: $note", note.contains("d/2 = 258"))
     }
 
     @Test
