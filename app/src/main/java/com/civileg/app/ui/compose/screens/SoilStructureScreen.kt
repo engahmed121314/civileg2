@@ -262,6 +262,20 @@ fun SoilStructureScreen(
                                 columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
                                 columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
                                 waterTableDepthM = gwtDepthM.toDoubleOrNull(),
+                                // The engine's own eccentricity, kern limit, contact state, bearing flag and verdict.
+                                // The drawing prints these instead of dividing the inputs itself.
+                                eccentricityMm = res.eccentricityMm,
+                                kernLimitMm = res.kernLimitMm,
+                                fullContact = res.fullContact,
+                                bearingChecksPass = res.bearingChecksPass,
+                                // The verdict is long and the plan zone can be half the sheet wide, so it is split here,
+                                // where the zone's width is known, at its own Arabic comma onto two centred lines. The
+                                // words, their order and their punctuation are the engine's; only the break is ours.
+                                verdictLines = res.verdict.let { v ->
+                                    if (v.length > 30) v.split("، ", limit = 2).let {
+                                        if (it.size == 2) listOf(it[0] + "،", it[1]) else listOf(v)
+                                    } else listOf(v)
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

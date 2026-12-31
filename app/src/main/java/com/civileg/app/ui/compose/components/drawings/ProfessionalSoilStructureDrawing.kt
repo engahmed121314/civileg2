@@ -60,6 +60,17 @@ fun ProfessionalSoilStructureDrawing(
     // No default depth: null means the user did not enter a groundwater level.
     // The elevation view renders no GWT line until a value is entered.
     waterTableDepthM: Double? = null,
+    // The engine's own eccentricity, kern limit, contact state and verdict. A drawing does not form these: this one
+    // divided the inputs itself and took L/6 from a length it had clamped for layout, so it could print "Safe" over
+    // a design the report called unsafe. They are passed in, and the drawing prints them.
+    eccentricityMm: Double = 0.0,
+    kernLimitMm: Double = 0.0,
+    fullContact: Boolean = false,
+    bearingChecksPass: Boolean = false,
+    // The verdict already split into the lines this zone can carry: the caller knows how wide the zone is, and an
+    // export writer holds no Arabic delimiter of its own. The words, their order and their punctuation are the
+    // engine's; only the line break is the caller's.
+    verdictLines: List<String> = emptyList(),
     viewMode: Int = 0,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
@@ -97,17 +108,15 @@ fun ProfessionalSoilStructureDrawing(
         val textColor          = C.DimensionWhite
         val gridColor          = C.GridLine
 
-        // ── Safe Dimensions ────────────────────────────────────────────────
-        val safeL = foundationLengthMm.coerceAtLeast(600.0)
-        val safeW = foundationWidthMm.coerceAtLeast(600.0)
+        // ── Layout dimensions (drawing-only; no check and no printed dimension reads these) ──
+        val layoutL = foundationLengthMm.coerceAtLeast(600.0)
+        val layoutW = foundationWidthMm.coerceAtLeast(600.0)
         val safeT = foundationThicknessMm.coerceAtLeast(200.0)
         val safeColW = columnWidthMm.coerceAtLeast(200.0)
         val safeColD = columnDepthMm.coerceAtLeast(200.0)
 
-        // Eccentricity: e = M / P (in mm)
-        val eccentricityMm = if (columnLoadKN > 0.001) (abs(momentKNm) / columnLoadKN) * 1000.0 else 0.0
-        val kernLimitMm = safeL / 6.0 // Middle third limit: e <= L/6 for no tension
-        val isFullCompression = eccentricityMm <= kernLimitMm
+        // The layout clamp is a drawing value and nothing else: no check and no dimension reads it. `layoutL` scales
+        // the geometry when a foundation is too small to draw; `foundationLengthMm` is the design.
 
         // ── Layout zones (viewMode-aware) ─────────────────────────────────
         val margin = cfg.margin
@@ -123,14 +132,15 @@ fun ProfessionalSoilStructureDrawing(
                 drawZoneLabel(margin, headerH + 6f, "ELEVATION & SOIL STRATA", cfg)
                 drawSoilStructureElevation(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
-                    safeL, safeW, safeT, safeColW, safeColD,
-                    columnLoadKN, momentKNm, eccentricityMm, isFullCompression,
+                    layoutL, layoutW, safeT, safeColW, safeColD,
+                    columnLoadKN, momentKNm, eccentricityMm, fullContact,
                     soilBearingCapacityKpa, maxPressureKpa, minPressureKpa, averagePressureKpa,
                     waterTableDepthM,
                     concreteFill, concreteStroke, concreteLight,
                     soilBrown, soilSandColor, soilClayColor, waterBlue,
                     pressureColor, allowableColor, unsafeColor, warningColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg,
+                    foundationLengthMm, foundationThicknessMm
                 )
             }
             2 -> {
@@ -138,10 +148,11 @@ fun ProfessionalSoilStructureDrawing(
                 drawZoneLabel(margin, headerH + 6f, "FOUNDATION PLAN & KERN ZONE", cfg)
                 drawFoundationPlanKern(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
-                    safeL, safeW, safeColW, safeColD,
-                    eccentricityMm, kernLimitMm, isFullCompression,
+                    layoutL, layoutW, safeColW, safeColD,
+                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass, verdictLines,
                     concreteFill, concreteStroke, kernColor, pressureColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg,
+                    foundationLengthMm, foundationWidthMm
                 )
             }
             3 -> {
@@ -160,9 +171,9 @@ fun ProfessionalSoilStructureDrawing(
                 drawSoilStructureTable(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
                     maxPressureKpa, minPressureKpa, averagePressureKpa, soilBearingCapacityKpa,
-                    columnLoadKN, momentKNm, safeL,
+                    columnLoadKN, momentKNm, layoutL,
                     overturningFS, slidingFS, bearingFS,
-                    eccentricityMm, kernLimitMm, isFullCompression,
+                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass,
                     textColor, cfg
                 )
             }
@@ -180,14 +191,15 @@ fun ProfessionalSoilStructureDrawing(
                 drawZoneLabel(margin, topY + 2f, "ELEVATION", cfg)
                 drawSoilStructureElevation(
                     margin, topY + 12f, halfW, topH - 16f,
-                    safeL, safeW, safeT, safeColW, safeColD,
-                    columnLoadKN, momentKNm, eccentricityMm, isFullCompression,
+                    layoutL, layoutW, safeT, safeColW, safeColD,
+                    columnLoadKN, momentKNm, eccentricityMm, fullContact,
                     soilBearingCapacityKpa, maxPressureKpa, minPressureKpa, averagePressureKpa,
                     waterTableDepthM,
                     concreteFill, concreteStroke, concreteLight,
                     soilBrown, soilSandColor, soilClayColor, waterBlue,
                     pressureColor, allowableColor, unsafeColor, warningColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg,
+                    foundationLengthMm, foundationThicknessMm
                 )
 
                 // Top-Right: Foundation Plan & Kern
@@ -195,10 +207,11 @@ fun ProfessionalSoilStructureDrawing(
                 drawZoneLabel(planLeft, topY + 2f, "KERN PLAN", cfg)
                 drawFoundationPlanKern(
                     planLeft, topY + 12f, halfW, topH - 16f,
-                    safeL, safeW, safeColW, safeColD,
-                    eccentricityMm, kernLimitMm, isFullCompression,
+                    layoutL, layoutW, safeColW, safeColD,
+                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass, verdictLines,
                     concreteFill, concreteStroke, kernColor, pressureColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg,
+                    foundationLengthMm, foundationWidthMm
                 )
 
                 // Bottom-Left: Stress Bulb
@@ -216,9 +229,9 @@ fun ProfessionalSoilStructureDrawing(
                 drawSoilStructureTable(
                     tblLeft, botY + 12f, halfW, botH - 16f,
                     maxPressureKpa, minPressureKpa, averagePressureKpa, soilBearingCapacityKpa,
-                    columnLoadKN, momentKNm, safeL,
+                    columnLoadKN, momentKNm, layoutL,
                     overturningFS, slidingFS, bearingFS,
-                    eccentricityMm, kernLimitMm, isFullCompression,
+                    eccentricityMm, kernLimitMm, fullContact, bearingChecksPass,
                     textColor, cfg
                 )
             }
@@ -265,19 +278,22 @@ private fun DrawScope.drawSoilStructureHeader(
 
 private fun DrawScope.drawSoilStructureElevation(
     left: Float, top: Float, width: Float, height: Float,
-    safeL: Double, safeW: Double, safeT: Double, safeColW: Double, safeColD: Double,
-    columnLoadKN: Double, momentKNm: Double, eccentricityMm: Double, isFullCompression: Boolean,
+    layoutL: Double, layoutW: Double, safeT: Double, safeColW: Double, safeColD: Double,
+    columnLoadKN: Double, momentKNm: Double, eccentricityMm: Double, fullContact: Boolean,
     soilBearingCapacityKpa: Double, maxPressureKpa: Double, minPressureKpa: Double, averagePressureKpa: Double,
     waterTableDepthM: Double?,
     concreteFill: Color, concreteStroke: Color, concreteLight: Color,
     soilBrown: Color, soilSandColor: Color, soilClayColor: Color, waterBlue: Color,
     pressureColor: Color, allowableColor: Color, unsafeColor: Color, warningColor: Color,
-    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
+    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig,
+    // The design's own length and thickness, for the dimension strings. The layout values scale the picture; these
+    // are what the sheet may print, because a dimension is a statement about the member.
+    designLengthMm: Double, designThicknessMm: Double
 ) {
     // Degenerate zone (tiny/negative canvas while scrolling or off-screen): nothing safe to draw.
     if (width <= 0f || height <= 0f) return
-    val scale = min(width / (safeL * 1.35f).toFloat(), height / (safeT * 4.5f).toFloat())
-    val drawL = (safeL * scale).toFloat()
+    val scale = min(width / (layoutL * 1.35f).toFloat(), height / (safeT * 4.5f).toFloat())
+    val drawL = (layoutL * scale).toFloat()
     val drawT = (safeT * scale).toFloat()
     val drawColW = (safeColW * scale).toFloat().coerceInMin(20f, drawL * 0.35f)
     val drawColH = drawT * 0.9f
@@ -392,7 +408,7 @@ private fun DrawScope.drawSoilStructureElevation(
     val pPath = Path()
     val pFillPath = Path()
 
-    if (isFullCompression && pMinDrawH >= 0f) {
+    if (fullContact && pMinDrawH >= 0f) {
         // Trapezoidal distribution
         pPath.moveTo(footX, pDiagY)
         pPath.lineTo(footX, pDiagY + pMaxDrawH)
@@ -422,9 +438,13 @@ private fun DrawScope.drawSoilStructureElevation(
             }, color = pressureColor.copy(alpha = 0.6f))
         }
     } else {
-        // Triangular distribution with uplift separation (e > L/6)
-        val compressionLengthRatio = (3.0 * (safeL / 2.0 - eccentricityMm) / safeL).toFloat().coerceIn(0.2f, 0.95f)
-        val compDrawL = drawL * compressionLengthRatio
+        // Triangular distribution with uplift separation (e > L/6).
+        // The contact length is 3(L/2 - e) and L is the DESIGN length: a footing under 600 mm is drawn at the layout
+        // size, and forming this ratio on that size moved the separation point on the sheet for a design that had not
+        // changed. The ratio is clamped below only so the triangle stays visible, and the clamp is a drawing value.
+        val contactRatioDesign = 3.0 * (designLengthMm / 2.0 - eccentricityMm) / designLengthMm
+        val contactRatioLayout = contactRatioDesign.toFloat().coerceIn(0.2f, 0.95f)
+        val compDrawL = drawL * contactRatioLayout
         val sepX = footX + compDrawL
 
         pPath.moveTo(footX, pDiagY)
@@ -460,22 +480,29 @@ private fun DrawScope.drawSoilStructureElevation(
         if (maxPressureKpa <= soilBearingCapacityKpa) allowableColor else unsafeColor,
         cfg.annotationTextSmall, bold = true)
 
-    if (isFullCompression) {
+    if (fullContact) {
         drawTextAnnotated("q_min = ${minPressureKpa.toInt()} kPa",
             footX + drawL - 10f, pDiagY + pMinDrawH + 14f,
             pressureColor, cfg.annotationTextSmall * 0.9f)
     }
 
+    // The moment is entered as a magnitude and the engine takes its absolute value, so nothing on this page carries
+    // which edge the resultant leans toward. The diagram draws q_max at the left edge and says so, rather than
+    // implying a side it cannot know.
+    drawTextAnnotated("q_max at the left edge; M entered as a magnitude",
+        footX + drawL / 2f, pDiagY + pMaxDrawH + 42f,
+        textColor, cfg.annotationTextSmall * 0.8f, center = true)
+
     // ── Dimensions ────────────────────────────────────────────────────────
     // Footing length (bottom)
     drawHorizontalDimension(
         footX, footX + drawL, pDiagY + pMaxDrawH + 24f,
-        "L = ${safeL.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 16f, cfg
+        "L = ${designLengthMm.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 16f, cfg
     )
     // Footing thickness (left)
     drawVerticalDimension(
         footY, footBotY, footX - 10f,
-        "t = ${safeT.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, -20f, cfg
+        "t = ${designThicknessMm.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, -20f, cfg
     )
 }
 
@@ -485,16 +512,19 @@ private fun DrawScope.drawSoilStructureElevation(
 
 private fun DrawScope.drawFoundationPlanKern(
     left: Float, top: Float, width: Float, height: Float,
-    safeL: Double, safeW: Double, safeColW: Double, safeColD: Double,
-    eccentricityMm: Double, kernLimitMm: Double, isFullCompression: Boolean,
+    layoutL: Double, layoutW: Double, safeColW: Double, safeColD: Double,
+    eccentricityMm: Double, kernLimitMm: Double, fullContact: Boolean,
+    // The engine's verdict words and its bearing flag: the plan states the report's conclusion, it does not form one.
+    bearingChecksPass: Boolean, verdictLines: List<String>,
     concreteFill: Color, concreteStroke: Color, kernColor: Color, pressureColor: Color,
-    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
+    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig,
+    designLengthMm: Double, designWidthMm: Double
 ) {
     // Degenerate zone (tiny/negative canvas while scrolling or off-screen): nothing safe to draw.
     if (width <= 0f || height <= 0f) return
-    val scale = min((width * 0.85f) / safeL.toFloat(), (height * 0.75f) / safeW.toFloat())
-    val drawL = (safeL * scale).toFloat()
-    val drawW = (safeW * scale).toFloat()
+    val scale = min((width * 0.85f) / layoutL.toFloat(), (height * 0.75f) / layoutW.toFloat())
+    val drawL = (layoutL * scale).toFloat()
+    val drawW = (layoutW * scale).toFloat()
     val drawColW = (safeColW * scale).toFloat().coerceAtLeast(15f)
     val drawColD = (safeColD * scale).toFloat().coerceAtLeast(15f)
 
@@ -558,20 +588,25 @@ private fun DrawScope.drawFoundationPlanKern(
     }
 
     // Point of Action mark
-    val ptColor = if (isFullCompression) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val ptColor = if (fullContact) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
     drawCircle(color = ptColor, radius = 6f, center = Offset(pressurePtX, pressurePtY))
     drawCircle(color = Color.White, radius = 2f, center = Offset(pressurePtX, pressurePtY))
 
-    // Status label
-    val compStatus = if (isFullCompression) "100% Bearing Area in Compression (Safe)" else "Partial Tension / Uplift (e > L/6)"
-    drawTextAnnotated(compStatus, centerX, planY + drawW + 28f,
-        ptColor, cfg.annotationTextSmall, center = true, bold = true)
+    // Status label: the engine's own verdict, in the report's words. The drawing used to phrase a conclusion here
+    // ("100% Bearing Area in Compression (Safe)"), which could read Safe over a design the report called unsafe.
+    val statusColor = if (bearingChecksPass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    // The lines arrive already split: this zone can be half the sheet wide and the caller is the thing that knows
+    // how wide, and a writer that emits DXF and PDF keeps no Arabic delimiter of its own.
+    verdictLines.forEachIndexed { i, line ->
+        drawTextAnnotated(line, centerX, planY + drawW + 24f + i * cfg.annotationTextSmall * 1.15f,
+            statusColor, cfg.annotationTextSmall, center = true, bold = true)
+    }
 
     // ── Dimensions ────────────────────────────────────────────────────────
     drawHorizontalDimension(planX, planX + drawL, planY + drawW + 4f,
-        "L = ${safeL.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
+        "L = ${designLengthMm.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
     drawVerticalDimension(planY, planY + drawW, planX + drawL + 6f,
-        "B = ${safeW.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 18f, cfg)
+        "B = ${designWidthMm.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 18f, cfg)
 }
 
 // ============================================================================
@@ -609,30 +644,32 @@ private fun DrawScope.drawContactPressureSummary(
 private fun DrawScope.drawSoilStructureTable(
     left: Float, top: Float, width: Float, height: Float,
     maxPressureKpa: Double, minPressureKpa: Double, averagePressureKpa: Double, soilBearingCapacityKpa: Double,
-    columnLoadKN: Double, momentKNm: Double, safeL: Double,
+    columnLoadKN: Double, momentKNm: Double, layoutL: Double,
     overturningFS: Double, slidingFS: Double, bearingFS: Double,
-    eccentricityMm: Double, kernLimitMm: Double, isFullCompression: Boolean,
+    eccentricityMm: Double, kernLimitMm: Double, fullContact: Boolean,
+    // The engine's bearing verdict. This schedule used to compare q_max with q_allow itself, so it could disagree
+    // with the report beside it.
+    bearingChecksPass: Boolean,
     textColor: Color, cfg: DrawingDimensionsConfig
 ) {
     // Degenerate zone (tiny/negative canvas while scrolling or off-screen): nothing safe to draw.
     if (width <= 0f || height <= 0f) return
-    val brPass = maxPressureKpa <= soilBearingCapacityKpa
     fun fs(v: Double) = if (v.isInfinite()) "—" else "%.2f".format(v)
 
     val headers = listOf("Check", "Demand", "Limit", "F.S.", "Status")
     val rows = mutableListOf(
         listOf("Bearing q_max (kPa)", String.format("%.1f", maxPressureKpa), String.format("%.1f", soilBearingCapacityKpa),
-            "%.2f".format(bearingFS), if (brPass) "SAFE ✓" else "FAIL ✗"),
-        listOf("Overturning M, PL/2 (kN·m)", String.format("%.0f", abs(momentKNm)), String.format("%.0f", columnLoadKN * safeL / 2000.0),
+            "%.2f".format(bearingFS), if (bearingChecksPass) "SAFE ✓" else "FAIL ✗"),
+        listOf("Overturning M, PL/2 (kN·m)", String.format("%.0f", abs(momentKNm)), String.format("%.0f", columnLoadKN * layoutL / 2000.0),
             fs(overturningFS), "—")
     )
     if (!slidingFS.isInfinite()) {
         rows.add(listOf("Sliding", "H", "P·tanφ", fs(slidingFS), "—"))
     }
     rows.add(listOf("Kern e, L/6 (mm)", "${eccentricityMm.toInt()}", "${kernLimitMm.toInt()}",
-        "—", if (isFullCompression) "SAFE ✓" else "FAIL ✗"))
+        "—", if (fullContact) "SAFE ✓" else "FAIL ✗"))
     rows.add(listOf("Overall stability", "—", "—", "—",
-        if (brPass && isFullCompression) "INCOMPLETE" else "FAIL ✗"))
+        if (bearingChecksPass && fullContact) "INCOMPLETE" else "FAIL ✗"))
 
     val colFracs = listOf(0.40f, 0.17f, 0.17f, 0.13f, 0.13f)
     val colWidths = colFracs.map { it * width }
