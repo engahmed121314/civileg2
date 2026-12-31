@@ -46,14 +46,17 @@ class SteelBeamAssessmentTest {
     fun slenderFlangeIsNamedSlenderAndRefused() {
         // b=400, tf=8 → lambda_f = 24.5625 > lambda_rf = 21.1640, slender under ECP 205 Table 2.12c.
         // The AISC limit of 29.5804 called the same section noncompact, which is the difference the table makes.
-        // The class is reported and the capacity is not: 5.1.3.3 is not implemented.
+        // The class is reported and the capacity is not: a slender capacity is not implemented. The refusal names
+        // the cell that refused the section (Table 2.12c) and numbers no clause, because we do not hold ECP 205
+        // and a clause number on the card has to be one somebody read on a page.
         val r = SteelDesignEngine().designBeam(
             Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
             section = section(b = 400.0, tf = 8.0)
         )
         assertEquals("Slender (نحيف)", r.localBucklingCheck!!.classification)
         assertEquals("Not assessed (لم يُفحص)", r.momentCheck.classification)
-        assertTrue(r.warningsEn.any { it.contains("5.1.3.3") })
+        assertTrue(r.warningsEn.any { it.contains("ECP 205 Table 2.12c") })
+        assertTrue(r.warningsEn.none { it.contains("5.1.3.3") })
     }
 
     @Test

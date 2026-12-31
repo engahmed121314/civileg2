@@ -148,15 +148,16 @@ class EcpTable212ClassificationTest {
         // b=400, tw=6, tf=20: lambda_f = (400-6)/40 = 9.85, compact. b=400, tf=8 gives
         // lambda_f = (400-7)/16 = 24.5625, above lambda_rf = 21.1640 and below the AISC 29.5804,
         // so the print calls slender what AISC called noncompact. A slender section is refused:
-        // the class is reported and the capacity is not, because 5.1.3.3 is not implemented.
+        // the class is reported and the capacity is not, because a slender capacity is not implemented; the
+        // refusal names the cell that refused the section and numbers no clause we cannot point at a page for.
         val slender = engine.designBeam(
             Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
             section = section(b = 400.0, tw = 7.0, tf = 8.0), grade = SteelGrade.ST37
         )
         assertEquals("Slender (نحيف)", slender.localBucklingCheck!!.classification)
         assertEquals("Not assessed (لم يُفحص)", slender.momentCheck.classification)
-        assertTrue(slender.warnings.any { it.contains("5.1.3.3") })
-        assertTrue(slender.warningsEn.any { it.contains("5.1.3.3") })
+        assertTrue(slender.warnings.any { it.contains("جدول 2.12c") })
+        assertTrue(slender.warningsEn.any { it.contains("ECP 205 Table 2.12c") })
         assertFalse(slender.isSafe)
     }
 }
