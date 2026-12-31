@@ -36,6 +36,18 @@ import kotlin.math.*
 /**
  * تصدير تقرير تحليل الإطارات إلى PDF (عربي/إنجليزي)
  */
+/**
+ * The label an English sheet prints for a member: the engineer's own name when the field holds one, otherwise the
+ * member's role and id - "Column #1", "Beam #3" - which is the pair the report's "#" column and the DXF already use.
+ *
+ * The name column used to print whatever the field held, and the frame templates wrote their own names into that
+ * field in the page's language, so an English sheet printed "عمود أيسر" for a frame the app had created. A name
+ * matching one of those generated shapes is treated as no name at all, which is also the migration: a project saved
+ * before this change carries the old words and prints exactly as a project created after it.
+ */
+internal fun frameSheetMemberName(member: FrameMember): String =
+    member.typedName().ifEmpty { "${member.memberType.displayNameEn} #${member.id}" }
+
 object FrameAnalysisPdfExporter {
 
     private fun Paragraph.arabicStyle(font: PdfFont, fontSize: Float): Paragraph {
@@ -166,7 +178,7 @@ object FrameAnalysisPdfExporter {
         memTable.addHeaderCell(Cell().add(Paragraph("Releases").setFontSize(8f).setBold()))
         for (m in members) {
             memTable.addCell(Cell().add(Paragraph("${m.id}").setFontSize(7f)))
-            memTable.addCell(Cell().add(Paragraph(m.name.ifEmpty { "M${m.id}" }).setFontSize(7f)))
+            memTable.addCell(Cell().add(Paragraph(frameSheetMemberName(m)).setFontSize(7f)))
             memTable.addCell(Cell().add(Paragraph("${m.nodeI}->${m.nodeJ}").setFontSize(7f)))
             memTable.addCell(Cell().add(Paragraph(m.memberType.displayNameEn).setFontSize(7f)))
             memTable.addCell(Cell().add(Paragraph(m.materialType.displayNameEn).setFontSize(7f)))
@@ -524,7 +536,7 @@ object FrameAnalysisPdfExporter {
             forcesTable.addHeaderCell(Cell().add(Paragraph("NJ (kN)").setFontSize(8f).setBold()))
             forcesTable.addHeaderCell(Cell().add(Paragraph("MJ (kN.m)").setFontSize(8f).setBold()))
             for (mf in result.memberEndForces) {
-                val name = members.find { it.id == mf.memberId }?.name ?: "#${mf.memberId}"
+                val name = members.find { it.id == mf.memberId }?.let { frameSheetMemberName(it) } ?: "#${mf.memberId}"
                 forcesTable.addCell(Cell().add(Paragraph(name).setFontSize(7f)))
                 forcesTable.addCell(Cell().add(Paragraph(fmt(mf.fi_x)).setFontSize(7f)))
                 forcesTable.addCell(Cell().add(Paragraph(fmt(mf.fi_y)).setFontSize(7f)))

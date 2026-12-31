@@ -49,6 +49,7 @@ import com.civileg.app.domain.entities.FrameAnalysisResult
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.FrameNode
+import com.civileg.app.domain.entities.typedName
 import com.civileg.app.domain.entities.MemberDiagram
 import com.civileg.app.domain.entities.MemberLoad
 import com.civileg.app.domain.entities.MemberLoadType
@@ -529,7 +530,7 @@ private fun frameMemberA11yLabel(member: FrameMember, nodes: List<FrameNode>): S
         FrameMemberType.Brace -> "عنصر مائل"
         else -> "كمرة"
     }
-    val name = member.name.ifBlank { "M${member.id}" }
+    val name = frameMemberDisplayName(member)
     val i = nodes.firstOrNull { it.id == member.nodeI }
     val j = nodes.firstOrNull { it.id == member.nodeJ }
     return if (i != null && j != null) "$name، $kind، من العقدة ${i.id} إلى العقدة ${j.id}" else "$name، $kind"
@@ -545,13 +546,15 @@ private fun memberTag(member: FrameMember, nodes: List<FrameNode>, geometry: Fra
         FrameMemberType.Brace -> "مائل"
         else -> "كمرة"
     }
-    val name = member.name.ifBlank { "M${member.id}" }
+    val name = frameMemberDisplayName(member)
     return "$name · $kind · طابق $storey"
 }
 
 /** The frame name a card and the selection bar share. */
 fun frameMemberDisplayName(member: FrameMember): String {
-    if (member.name.isNotBlank()) return member.name
+    // A name this app generated is not the engineer's: it is matched out in the same place the sheet matches it, so a
+    // frame created before this change reads on screen exactly as one created after it.
+    member.typedName().let { if (it.isNotEmpty()) return it }
     return when (member.memberType) {
         FrameMemberType.Column -> "C${member.id}"
         FrameMemberType.Brace -> "BR${member.id}"

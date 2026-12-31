@@ -3,7 +3,6 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.modeler.FrameModelValidator
 import com.civileg.app.domain.modeler.FrameValidationCode
-import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SteelTables
 import java.util.TreeSet
 import kotlin.math.*
@@ -1551,17 +1550,14 @@ object FrameAnalysisEngine {
             FrameNode(4, 0.0, height, SupportType.Free)
         )
         val concreteSec = ConcreteSectionProps(300.0, 600.0)
-        // A template names its members in the language the page is in when it is used. The name is the modeler's data
-        // once it exists, so this is where the language belongs: writing Arabic into the name made the English page show
-        // Arabic labels for a frame the app created itself.
-        val arabic = LocaleHelper.isArabic()
+        // The template writes no name at all. A member's type and its node pair already identify it - the first column
+        // is the column from node 1, the roof beam is the beam from node 4 to node 3 - and a name written here is a name
+        // in one language stored in the model, which then prints in that language on a sheet in the other. The sheet
+        // and the canvas name a member from its role and their own language; a name the engineer types still wins.
         val members = listOf(
-            FrameMember(1, 1, 4, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec,
-                name = if (arabic) "عمود أيسر" else "Left column"),
-            FrameMember(2, 2, 3, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec,
-                name = if (arabic) "عمود أيمن" else "Right column"),
-            FrameMember(3, 4, 3, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0),
-                name = if (arabic) "كمر سقف" else "Roof beam")
+            FrameMember(1, 1, 4, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec),
+            FrameMember(2, 2, 3, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec),
+            FrameMember(3, 4, 3, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0))
         )
         val loads = listOf(
             MemberLoad(3, MemberLoadType.UDL, udl, loadCase = "DL")
@@ -1613,10 +1609,12 @@ object FrameAnalysisEngine {
             for (i in 0..numSpans) {
                 val lowerNode = s * (numSpans + 1) + i + 1
                 val upperNode = (s + 1) * (numSpans + 1) + i + 1
+                // No name: the type, the node pair and the storey already identify this member, and a name written
+                // here would be a name in one language stored in the model. The sheet and the canvas name it from its
+                // role in their own language.
                 members.add(FrameMember(
                     memberId++, lowerNode, upperNode,
-                    FrameMaterialType.Concrete, FrameMemberType.Column, colSec,
-                    name = if (LocaleHelper.isArabic()) "عمود $i طابق ${s + 1}" else "Column $i, storey ${s + 1}"
+                    FrameMaterialType.Concrete, FrameMemberType.Column, colSec
                 ))
             }
         }
@@ -1628,8 +1626,7 @@ object FrameAnalysisEngine {
                 val rightNode = leftNode + 1
                 members.add(FrameMember(
                     memberId++, leftNode, rightNode,
-                    FrameMaterialType.Concrete, FrameMemberType.Beam, beamSec,
-                    name = if (LocaleHelper.isArabic()) "كمر $i طابق ${s + 1}" else "Beam $i, storey ${s + 1}"
+                    FrameMaterialType.Concrete, FrameMemberType.Beam, beamSec
                 ))
             }
         }

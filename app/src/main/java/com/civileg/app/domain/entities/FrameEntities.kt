@@ -168,6 +168,36 @@ enum class FrameMaterialType(val displayNameAr: String, val displayNameEn: Strin
     val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
 }
 
+/**
+ * The member names this app writes itself, in both languages.
+ *
+ * A name matching one of these is not the engineer's. The frame templates wrote their own names into
+ * [FrameMember.name] in whichever language the page was in, so a project saved under the Arabic page carries the
+ * Arabic words and a project saved under the English page carries the English ones - and an English sheet printed
+ * the Arabic ones for a frame the app had created. Matching both languages is the migration: no saved project has to
+ * be rewritten, and an old project draws and prints exactly as a new one does.
+ */
+val FRAME_GENERATED_MEMBER_NAMES: List<Regex> = listOf(
+    // The single-bay template.
+    Regex("^عمود أيسر$"), Regex("^عمود أيمن$"), Regex("^كمر سقف$"),
+    Regex("^Left column$"), Regex("^Right column$"), Regex("^Roof beam$"),
+    // The multi-storey template, whose names carry the axis and the storey.
+    Regex("^عمود \\d+ طابق \\d+$"), Regex("^كمر \\d+ طابق \\d+$"),
+    Regex("^Column \\d+, storey \\d+$"), Regex("^Beam \\d+, storey \\d+$")
+)
+
+/**
+ * The engineer's own name for this member, or empty when the field holds nothing of theirs.
+ *
+ * Anchored to the exact shapes this app wrote, so a name that merely starts like one of them is still the
+ * engineer's - "Left column at grid B" is a typed name and comes back whole.
+ */
+fun FrameMember.typedName(): String {
+    val typed = name.trim()
+    if (typed.isEmpty()) return ""
+    return if (FRAME_GENERATED_MEMBER_NAMES.any { it.matches(typed) }) "" else typed
+}
+
 @Parcelize
 enum class FrameMemberType(private val displayNameArRes: Int, val displayNameEn: String) : Parcelable {
     Beam(R.string.frame_member_type_beam, "Beam"),
