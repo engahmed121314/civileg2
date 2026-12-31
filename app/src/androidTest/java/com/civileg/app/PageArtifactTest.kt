@@ -417,6 +417,10 @@ class PageArtifactTest {
             }
         }
 
+        // The sheet's boxes are read here, after the export, and not at the drawing frame where the canvas dump
+        // runs: the recorder has nothing to describe until the DXF exists.
+        drainSheetBoxes(k, "footing", canvasText)
+
         // No 09-schedule.txt: this page's sheet DOES print a bar schedule, and the declaration that used to stand
         // here said the opposite - "the footing sheet designs no reinforcement and schedules no bars" - which is the
         // soil structure page's sentence, copied onto a page it is not true of. The sheet from run 52303525850 prints
@@ -764,6 +768,8 @@ class PageArtifactTest {
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
         // export also starts from a settled foreground, so no step inherits the previous step's sheet.
         k.step("dxf") { dxfStep(k, hasText("DXF")) }
+        // After the export, not at the drawing frame above: the boxes are the export's own drawing.
+        drainSheetBoxes(k, "seismic", canvasText)
         k.settleForeground()
         k.step("pdf") { pdfStep(k) }
         // Code-derived, not read from an exported report: the seismic page reports base shear and its
@@ -2270,11 +2276,27 @@ class PageArtifactTest {
             // that "a drawing made only of lines carries no text, and that is honest at zero" - a sentence that is also
             // true when the sheet was never drawn. This is the place that can tell the two apart, because only here is
             // there a DXF to have drawn text in.
-            if (SheetTextRecorder.everWritten == 0) {
-                k.failures += "SHEET TEXT: " + page + " exported a DXF and the recorder wrote no box for any text in " +
-                    "it - the export drew no sheet text, so 03-drawing-boxes.txt carries a header and no boxes " +
-                    "and the overlap gate has nothing to measure. Drawing the sheet before the export is what " +
-                    "measures this page."
+            // Which of the two this page is, is the declaration's question, not a count's: a page that declares no
+            // sheet surface composes no DxfSheetView, so its paint loop can never write a box and everWritten == 0 is
+            // its normal state rather than a defect. That inference - zero therefore nothing was drawn - is what the
+            // old line made, and it charged twelve declared-none pages every night for a month while the DXF beside
+            // them held their text. The measurement a declared-none page owes comes from the export's own recorder
+            // call in DxfExporter.addText; the boxes header records whether it fired (written=N), was shut
+            // (sinkless=N) or was skipped because the sheet had already drawn (missed=N), so this step reports the
+            // declaration and does not fail on it.
+            val noneWhy = sheetSurfaceNone[page]
+            if (SheetTextRecorder.everWritten == 0 && noneWhy == null) {
+                k.failures += "SHEET TEXT: " + page + " composes a sheet surface and its export recorded no box for " +
+                    "any text in it - 03-drawing-boxes.txt carries a header and no boxes, and the overlap gate has " +
+                    "nothing to measure. The header names which half of the recorder was shut."
+            } else if (noneWhy != null) {
+                k.write("03-drawing-sheet-surface.txt",
+                    "page=" + page + "\ndeclared=none\nwhy=" + noneWhy +
+                        "\nrecorder_everWritten=" + SheetTextRecorder.everWritten +
+                        "\nrecorder_offered=" + SheetTextRecorder.offered +
+                        "\nrecorder_sinkless=" + SheetTextRecorder.sinkless +
+                        "\nmeasured_by=the boxes header beside this DXF, written by DxfExporter.addText\n"
+                )
             }
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -3568,35 +3590,6 @@ class PageArtifactTest {
         val paths = CanvasTextRecorder.paths?.toList() ?: emptyList()
         val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
         CanvasTextRecorder.reset()
-        // The sheet's boxes, beside the DXF, so a checker can be re-run on an old archive without rebuilding the app.
-        val sheetDrawn = synchronized(dump.sheetLines) { dump.sheetLines.distinct() }
-        val sheetOffered = SheetTextRecorder.offered
-        val sheetWritten = SheetTextRecorder.written
-        val sheetSinkless = SheetTextRecorder.sinkless
-        val sheetMissed = SheetTextRecorder.misses?.toList() ?: emptyList()
-        val sheetPaths = SheetTextRecorder.paths?.toList() ?: emptyList()
-        SheetTextRecorder.reset()
-        val noneWhy = sheetSurfaceNone[id]
-        k.write(
-            "03-drawing-boxes.txt",
-            "# the box the sheet drew each text in on " + id + ", x y w h sheetW sheetH text, in canvas pixels.\n" +
-                "# x y w h is what the screen drew, the legibility floor and any shrink-to-fit included. sheetW sheetH\n" +
-                "# is the same string at the height the DXF gives it, so a pair can be told from a renderer artefact.\n" +
-                com.civileg.app.utils.SheetSurfaceDeclaration.header(
-                    sheetOffered, sheetWritten, sheetMissed.size, sheetSinkless, sheetDrawn.size, sheetPaths, noneWhy
-                ) +
-                sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
-        )
-        // The declaration and the run have to agree, and silence is not a declaration: a page that owes a drawing,
-        // draws no sheet and says nothing is a page nobody has answered for, not a page that passed.
-        com.civileg.app.utils.SheetSurfaceDeclaration
-            .verdict(sheetOffered, noneWhy, id !in pagesOwingNoDxf)
-            ?.let { k.failures += "SHEET SURFACE: " + it + " (" + id + ")" }
-        if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
-            k.failures += "SHEET TEXT: offered " + sheetOffered + " but " + sheetWritten + " written, " +
-                sheetMissed.size + " missed, " + sheetSinkless + " with no sink - the sheet dump lost a line"
-        }
-        for (m in sheetMissed) k.failures += "SHEET TEXT: " + m
         k.write(
             "10-canvas-text.txt",
             "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
@@ -3628,6 +3621,57 @@ class PageArtifactTest {
         if (missed.isNotEmpty()) {
             k.failures += "CANVAS TEXT: " + missed.size + " drawn text(s) could not be measured on " + id +
                 ", so the overlap gate would read a dump with those lines missing: " + missed.joinToString("; ")
+        }
+    }
+
+    /**
+     * The sheet's boxes, beside the DXF, and the sheet sink's own reset.
+     *
+     * Called AFTER the dxf step, and the order is the whole point. This used to run inside [drainCanvasText] at the
+     * drawing frame, two steps before the page exported its DXF: the file was written while there was no drawing to
+     * describe, and SheetTextRecorder.reset() had already set sink = null by the time the export drew a string. Every
+     * page shaped that way read offered=0 written=0 beside a DXF holding its text - flat_slab 134 TEXT entities,
+     * seismic 122 - while the pages that read 187 and 226 are the ones whose drain happened to run after their export.
+     *
+     * One writer of 03-drawing-boxes.txt and one reset of this sink, both here. Nothing after the dxf step reads the
+     * sheet recorder; if something ever does, it belongs between the export and this call, not after it.
+     */
+    private fun drainSheetBoxes(k: SampleKit, id: String, dump: CanvasTextDump?) {
+        if (dump == null) return
+        val sheetDrawn = synchronized(dump.sheetLines) { dump.sheetLines.distinct() }
+        val sheetOffered = SheetTextRecorder.offered
+        val sheetWritten = SheetTextRecorder.written
+        val sheetSinkless = SheetTextRecorder.sinkless
+        val sheetMissed = SheetTextRecorder.misses?.toList() ?: emptyList()
+        val sheetPaths = SheetTextRecorder.paths?.toList() ?: emptyList()
+        SheetTextRecorder.reset()
+        val noneWhy = sheetSurfaceNone[id]
+        k.write(
+            "03-drawing-boxes.txt",
+            "# the box the sheet drew each text in on " + id + ", x y w h sheetW sheetH text, in canvas pixels.\n" +
+                "# x y w h is what the screen drew, the legibility floor and any shrink-to-fit included. sheetW sheetH\n" +
+                "# is the same string at the height the DXF gives it, so a pair can be told from a renderer artefact.\n" +
+                com.civileg.app.utils.SheetSurfaceDeclaration.header(
+                    sheetOffered, sheetWritten, sheetMissed.size, sheetSinkless, sheetDrawn.size, sheetPaths, noneWhy
+                ) +
+                sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
+        )
+        // The declaration and the run have to agree, and silence is not a declaration: a page that owes a drawing,
+        // draws no sheet and says nothing is a page nobody has answered for, not a page that passed.
+        com.civileg.app.utils.SheetSurfaceDeclaration
+            .verdict(sheetOffered, noneWhy, id !in pagesOwingNoDxf, sheetPaths)
+            ?.let { k.failures += "SHEET SURFACE: " + it + " (" + id + ")" }
+        if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
+            k.failures += "SHEET TEXT: offered " + sheetOffered + " but " + sheetWritten + " written, " +
+                sheetMissed.size + " missed, " + sheetSinkless + " with no sink - the sheet dump lost a line"
+        }
+        for (m in sheetMissed) k.failures += "SHEET TEXT: " + m
+        // The tie to the drawing this file measured. The export appends it when the DXF lands, and this write replaces
+        // the file, so it is written again here from the DXF that is now beside it: one writer of the file, and the
+        // checker can still refuse a boxes file that cannot name its drawing.
+        val dxfBeside = File(k.out, "03-drawing.dxf")
+        if (dxfBeside.isFile) {
+            File(k.out, "03-drawing-boxes.txt").appendText("# dxf-sha256 " + sha256Of(dxfBeside) + "\n")
         }
     }
 
@@ -3930,6 +3974,9 @@ class PageArtifactTest {
                 }
             }
         }
+        // The sheet boxes belong to the drawing the dxf step just exported, so they are read here and
+        // not at the drawing frame above, where the file did not exist yet.
+        drainSheetBoxes(k, id, canvasText)
 
         k.step("input change") {
             val tag = s.changeTag
