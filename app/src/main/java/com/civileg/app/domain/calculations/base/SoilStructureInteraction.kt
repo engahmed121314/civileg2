@@ -21,7 +21,13 @@ interface SoilStructureInteraction {
         val fcu: Double,                 // مقاومة الخرسانة (MPa)
         val fy: Double,                  // إجهاد دخوب الحديد (MPa)
         val embedmentDepthMm: Double,    // عمق دفن الأساس (mm)
-        val horizontalForceKN: Double = 0.0 // القوة الأفقية عند القاعدة (kN)، 0 = لا يوجد فحص انزلاق
+        val horizontalForceKN: Double = 0.0, // القوة الأفقية عند القاعدة (kN)، 0 = لا يوجد فحص انزلاق
+        /**
+         * قطاع العمود. البند 6-7-1 item 5 يجعل الحد الأدنى لسماكة القاعدة هو الأكبر بين 300 مم والبعد الأصغر للعمود،
+         * فلا يمكن تكوين ذلك الحد بدون هذين البُعدين. صفر يعني أنهما لم يُدخلا، والصف يقول ذلك ولا يفترض قطاعًا.
+         */
+        val columnWidthMm: Double = 0.0,
+        val columnDepthMm: Double = 0.0
     )
 
     data class BearingResult(
