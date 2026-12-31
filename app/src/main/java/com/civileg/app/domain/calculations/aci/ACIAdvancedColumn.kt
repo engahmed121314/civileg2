@@ -424,9 +424,18 @@ class ACIAdvancedColumn : ColumnDesign {
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * Calculate effective length factor K from end conditions.
-     * Uses simplified alignment chart values per ACI 22.4.2.
-     * Returns K factor and whether the frame is considered sway.
+     * Calculate effective length factor k from end conditions.
+     *
+     * A nonsway member takes k = 1.0, which ACI 318M-14 6.6.4.4.3 permits and whose commentary recommends for a braced
+     * member. A sway member takes the alignment chart's value, floored at 1.0 as the same clause requires.
+     *
+     * THE END-CONDITION NUMBERS THIS READS ARE THE APP'S, NOT THE CODE'S. ACI 318M-14 tabulates no effective length
+     * factor by end condition and combines none: 6.6.4.4.3 says k "shall be calculated using Ec in accordance with
+     * 19.2.2 and I in accordance with 6.6.3.1.1", and R6.6.4.4.3 points at the Jackson and Moreland Alignment Charts
+     * (Fig. R6.2.5), whose inputs are the end stiffness ratios at the joints and whose output is one k for the member.
+     * EndCondition's 0.65 / 0.8 / 1.0 / 2.0 stand in for the frame analysis this page does not run; the number this
+     * function returns is a reading of that table, and the card says so.
+     * Returns the k factor and whether the frame is considered sway.
      */
     fun calculateEffectiveLengthFactor(endConditions: ColumnEndConditions): Pair<Double, Boolean> {
         val kTop = endConditions.topCondition.effectiveLengthFactor
@@ -447,18 +456,25 @@ class ACIAdvancedColumn : ColumnDesign {
             else -> false
         }
 
-        // For non-sway frames, limit K to [0.5, 1.0]
-        // For sway frames, K ≥ 1.0
+        // ACI 318M-14 6.6.4.4.3: for nonsway members k shall be permitted to be taken as 1.0, and for sway members k
+        // shall be at least 1.0. The commentary to that clause recommends 1.0 for a braced member, and adds that a lower
+        // value has to come from a frame analysis with Ec per 19.2.2 and I per 6.6.3.1.1 - an analysis this page does
+        // not run, so 1.0 is both the value the clause permits and the only one this page can support. A sway member
+        // keeps the chart, because there 1.0 is the floor and not the answer, and it is the one case the columns page
+        // cannot form for itself.
         //
-        // OPEN ITEM: both halves of that sentence are this app's own rule. The clause they are supposed to come from
-        // has not been read - no ACI 318 print is in hand - so the numbers stay exactly as they are until someone
-        // reads it. SBC 304-CR-18 6.6.4.4.3, which follows the ACI 318-14 numbering, permits k = 1.0 for nonsway
-        // members and requires at least 1.0 for sway members; that is not the same statement as the clamp below and
-        // does not license changing it.
+        // The sway value is the LARGER of the two end factors, not their average. ACI tabulates no factor by end
+        // condition: R6.6.4.4.3 names the Jackson and Moreland Alignment Charts (Fig. R6.2.5), whose two inputs are the
+        // end stiffness ratios at the joints and whose output is one k for the member. In the sway chart k cannot fall
+        // below 1.0, so an end factor that stands for a braced reading - FIXED is 0.65 - is not a sway-side number at
+        // all, and averaging it with a free end's 2.0 gives 1.325, which no chart reading produces. The larger factor,
+        // floored at 1.0, reproduces the chart's sway readings at both ends of the range: 2.0 at free/fixed and 1.0 at
+        // fixed/fixed. It is also what EcpColumnRules and SBCAdvancedColumn do, so one column no longer gets two
+        // different k on the strength of which code the page happens to be on.
         val kEffective = if (isSway) {
-            max(1.0, kAvg)
+            max(1.0, max(kTop, kBottom))
         } else {
-            kAvg.coerceIn(0.5, 1.0)
+            1.0
         }
 
         return Pair(kEffective, isSway)
