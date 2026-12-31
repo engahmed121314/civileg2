@@ -1433,8 +1433,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     if (!axialClause.isNullOrBlank()) {
                         ResultRow("\u2066Axial clause / \u2067بند القدرة المحورية\u2069\u2069", axialClause)
                     }
-                    ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
-                    ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+                    // A withheld row says so in words and carries the reason with it: a dash or a zero where a number
+                    // used to be reads as a number that came out empty, and the reader cannot tell whether the page
+                    // lost the figure or decided not to print it.
+                    // The reader's language only: the engine carries the reason as a pair, so an Arabic page does not
+                    // print an English paragraph above an Arabic one.
+                    val withheld = if (com.civileg.app.ui.compose.components.common.isArabicUi())
+                        r.momentCapacityWithheldAr else r.momentCapacityWithheldEn
+                    if (withheld != null) {
+                        ResultRow("Moment capacity X", "\u2066Not reported - see the reason below / \u2067لا تُعرض - راجع السبب أدناه\u2069\u2069")
+                        ResultRow("Moment capacity Y", "\u2066Not reported - see the reason below / \u2067لا تُعرض - راجع السبب أدناه\u2069\u2069")
+                        ResultRow("Why / \u2067السبب\u2069", withheld)
+                    } else {
+                        ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
+                        ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+                    }
                 }
             }
         }
@@ -1521,7 +1534,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
                     ResultRow("Check passed?", yesNo(c.isSafe))
                     ResultRow("Basis", c.clause)
-                }
+                    }
             }
         }
         r.punchingCheck?.let { p ->

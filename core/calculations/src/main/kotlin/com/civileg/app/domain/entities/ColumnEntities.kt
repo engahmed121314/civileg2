@@ -104,6 +104,19 @@ data class AdvancedColumnResult(
     val axialCapacityClause: String? = null,
     val momentCapacityX: Double,
     val momentCapacityY: Double,
+    /**
+     * Why the two moment-capacity fields carry no number, or null when they do. Set where the page's flexure model
+     * cannot answer for the member - a column past ECP 4-2-1-2's K_max, whose block is deep because it is in
+     * compression rather than because its steel is under-reinforced. The steel, the axial capacity and every check
+     * stand: only these two numbers are withheld, and a surface prints this sentence beside the rows instead of a zero
+     * or a dash.
+     *
+     * A pair, not one string with both languages in it: the card prints the reader's language only, so an Arabic page
+     * does not carry an English paragraph above an Arabic one. The report reads the English half, the same way
+     * [ReinforcementResult.warningsEn] is read.
+     */
+    val momentCapacityWithheldEn: String? = null,
+    val momentCapacityWithheldAr: String? = null,
     val slendernessRatio: Double,
     val isSlender: Boolean,
     val effectiveLength: Double,
