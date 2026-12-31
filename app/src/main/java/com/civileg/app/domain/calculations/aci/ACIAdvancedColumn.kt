@@ -255,7 +255,8 @@ class ACIAdvancedColumn : ColumnDesign {
         // contour needs 7854, and the biaxial check below then called that section unsafe while this result called it
         // safe. Passing fcu, not fcPrime: the base engine makes the cube-to-cylinder conversion itself (R3).
         val reinforcementResult = baseDesign.calculateReinforcement(
-            fcu, fy, b, h, Pu, MxDesign, MyDesign, loadCombination
+            fcu, fy, b, h, Pu, MxDesign, MyDesign, loadCombination,
+            grossAreaMm2 = Ag
         )
 
         // ── Step 4: Capacity calculations ──

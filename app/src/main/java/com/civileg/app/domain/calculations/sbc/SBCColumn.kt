@@ -90,6 +90,41 @@ class SBCColumn : ColumnDesign {
         momentX: Double,
         momentY: Double,
         loadCombination: LoadCombination
+    ): ReinforcementResult = calculateReinforcement(
+        fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination,
+        grossAreaMm2 = width * depth
+    )
+
+    /**
+     * The same design, on a gross area the caller forms - a circular column's pi D^2 / 4 rather than the square
+     * around it. See ACIColumn's overload for what the wrong area does to the 8 per cent ceiling; the sizing runs
+     * through the engine below, on the SAME cover this file reports.
+     */
+    fun calculateReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        grossAreaMm2: Double
+    ): ReinforcementResult = sizeReinforcement(
+        fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination, grossAreaMm2
+    )
+
+    /** The one body both entry points run, so the two cannot drift apart. */
+    private fun sizeReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        grossAreaMm2: Double
     ): ReinforcementResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -109,7 +144,8 @@ class SBCColumn : ColumnDesign {
         return sbcPath.calculateReinforcement(
             fcu = fcu, fy = fy, width = width, depth = depth,
             axialLoad = axialLoad, momentX = momentX, momentY = momentY,
-            loadCombination = loadCombination
+            loadCombination = loadCombination,
+            grossAreaMm2 = grossAreaMm2
         )
     }
 
