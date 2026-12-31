@@ -427,7 +427,7 @@ object PageLabels {
         "shear_wall" to "shear_wall_export_pdf",
         "post_tensioned" to "post_tensioned_export_pdf",
         "flat_slab" to "flat_slab_export_pdf",
-        "waffle_slab" to "waffle_slab_export_pdf",
+        "waffle_slab" to "waffle_slab_result",
         "wind_load" to "wind_load_export_pdf",
         "concrete_mix" to "concrete_mix_export_pdf",
         // The control that writes the file, not one that opens a dialog in front of it: steel_export_pdf_section

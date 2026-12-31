@@ -3171,7 +3171,7 @@ class PageArtifactTest {
             preDesignTags = listOf("waffle_support_on_beams"),
             // The export block is the results block: it is composed only inside result?.let, so its own button is the
             // node that says a design ran. Its absence is what three runs reported as a missing drawing.
-            resultTag = "waffle_slab_export_pdf",
+            resultTag = "waffle_slab_result",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
             changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
