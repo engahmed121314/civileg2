@@ -98,8 +98,8 @@ data class SavedBeamBars(
                 // enum name, so DESIGNED is the string to look for.
                 bentUpDesigned = results?.record("bentUp")?.text("status") == "DESIGNED",
                 readFromOlderFlatKeys = older,
-                sideBarsPerFace = if (sideIssued) side?.count("barsPerFace") ?: 0 else 0,
-                sideBarDiaMm = if (sideIssued) side?.number("diameterMm") ?: 0.0
+                sideBarsPerFace = if (sideIssued) (side?.count("barsPerFace") ?: 0) else 0,
+                sideBarDiaMm = if (sideIssued) (side?.number("diameterMm") ?: 0.0) else 0.0
             )
             return bars.copy(readFromOlderFlatKeys = older)
         }

@@ -40,11 +40,11 @@ class SBCBeam : BeamDesign {
 
     companion object {
         // ── SBC 304 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
-        private const val PHI_FLEXURE
+        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
         /** 9.7.2.3: skin reinforcement is required when h exceeds 900 mm. */
         private const val SBC_SKIN_DEPTH_MM = 900.0
         /** R9.7.2.3: No. 10 to No. 16 are typically provided; the app issues the smallest of that range. */
-        private const val SBC_SKIN_BAR_MM = 10 = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
+        private const val SBC_SKIN_BAR_MM = 10
         private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear
         private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other")
 
