@@ -41,9 +41,12 @@ import kotlin.math.sqrt
  *  - Deep-beam dimensional limit Vu <= phi*0.83*sqrt(fc')*bw*d: 9.9.2.1  ACI / SBC
  *  - Deep-beam distributed reinforcement 0.0025 each way: 9.9.3.1 ...... ACI / SBC
  *  - Deep-beam spacing <= min(d/5, 300): 9.9.4.3 ....................... ACI / SBC
- *  - Opening trim bars: drawn on the sheet as a detailing note only. No clause in the print
- *    requires reinforcement around an opening in a wall that this page can point at, so the
- *    page carries no trim check, no clause number and no verdict for them.
+ *  - Opening trim bars: drawn on the sheet as a detailing note only. The print does carry an opening
+ *    rule, at clause 6-5-3-7, and that clause is titled for concrete walls deemed unreinforced: each
+ *    side of the opening takes half the steel the opening interrupts in that direction, and those
+ *    walls hold 0.30 per cent mild or 0.20 per cent high-grade each way. This page designs a
+ *    reinforced wall whose mesh comes from the table its steps cite, so the rule is scoped to a wall
+ *    it does not design: no trim check, no clause number and no verdict are carried here.
  *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI / SBC
  *  - Wall minimum ratios: Table 11.6.1 (condition: 11.6.1) ............. ACI / SBC
  *  - Wall bar spacing <= min(3h, 450): 11.7.2.1 / 11.7.3.1 ............. ACI / SBC
@@ -292,11 +295,13 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         steps.add("Wall mesh ($meshRef): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ── opening trim bars: a detailing note, not a check ──────────────────────────────────────────
-        // Nothing in the print requires reinforcement around an opening in a wall that this page can
-        // point at: ECP 203 has no openings clause for walls, and the only openings clause it
-        // prints, 6-2-5-10, covers flat slabs and governs position and moment redistribution, not trim
-        // bars. The bars stay because the drawing shows what a detailer draws; nothing here checks
-        // them, nothing is required of them, and no verdict depends on them.
+        // The trim rule is printed, at clause 6-5-3-7, and it is scoped to concrete walls deemed
+        // unreinforced: half the steel the opening interrupts each side, and 0.30 per cent mild or
+        // 0.20 per cent high-grade each way for those walls. This page designs a reinforced wall whose
+        // mesh comes from the table its steps cite, so the clause does not reach it. (6-2-5-10 is the
+        // flat-slab openings clause: it governs position and moment redistribution, not trim bars.)
+        // The bars stay because the drawing shows what a detailer draws; nothing here checks them,
+        // nothing is required of them, and no verdict depends on them.
         val trimBars = 2
         val trim = WallOpeningDesign.ReinforcementResult(
             barDiameterMm = 16.0,

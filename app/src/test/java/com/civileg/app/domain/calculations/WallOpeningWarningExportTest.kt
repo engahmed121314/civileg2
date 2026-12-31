@@ -66,7 +66,16 @@ class WallOpeningWarningExportTest {
         // A passing page carries no warning card at all. The coverage statement is page-level.
         assertEquals("no warnings on a clean pass", 0, passing.warnings.size)
         assertEquals(0, passing.warningsEn.orEmpty().size)
-        assertTrue(ECPWallOpening.COVERAGE_STATEMENT_EN.contains("does not claim a clause that treats an opening in a wall"))
+        // The banner used to say the print had no clause for an opening in a wall. It has one, 6-5-3-7, scoped to walls
+        // the code deems unreinforced, so the banner names the clause and its scope instead of denying the source. Both
+        // halves are pinned: the clause number must be there, and the old denial must not come back.
+        assertTrue("the banner names the clause the print carries", ECPWallOpening.COVERAGE_STATEMENT_EN.contains("6-5-3-7"))
+        assertTrue("the banner states the clause's scope", ECPWallOpening.COVERAGE_STATEMENT_EN.contains("deemed unreinforced"))
+        assertFalse(
+            "the banner must not deny that the print carries an opening rule",
+            ECPWallOpening.COVERAGE_STATEMENT_EN.contains("does not claim a clause") ||
+                ECPWallOpening.COVERAGE_STATEMENT_EN.contains("no clause")
+        )
         // No edition year on any printed string (his rule): the statement names the code, not an edition.
         assertFalse("no edition year in the banner", ECPWallOpening.COVERAGE_STATEMENT_AR.contains("2025") || ECPWallOpening.COVERAGE_STATEMENT_EN.contains("2025"))
         assertTrue(ECPWallOpening.COVERAGE_STATEMENT_AR.any { it.code in 0x0600..0x06FF })
