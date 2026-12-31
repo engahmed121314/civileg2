@@ -686,6 +686,16 @@ def report(path):
         pairs = findings(items)
         words = pdf_word_conflicts(path)
         edges = pdf_page_edges(path)
+        if not items and not words and not edges:
+            # The third state, which the DXF and canvas branches have had and this one had not. A scanned page, or a
+            # page whose text is drawn as curves, arrives here as zero lines on zero pages: there is nothing to
+            # compare, and a verdict of "no overlaps" over an empty list is the same false green as a canvas dump with
+            # nothing in it. Measured on the 230-page ECP 201 scan, this branch printed "0 text lines on 0 pages" and
+            # exited 0, so a report that was never measured was reported as clean.
+            print(f"== {path.name}: NOT MEASURED - the file carries no text this reader can extract, so nothing was "
+                  "compared. This is not a pass: a scanned page, or a page whose text is drawn as curves, reads as "
+                  "zero lines and zero pages, and that is not the same finding as a page with no overlaps on it.")
+            return NOT_MEASURED
         pages = len({it.page for it in items})
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
         totals = [p for p in pairs if p[1].is_total or p[2].is_total]
@@ -981,6 +991,21 @@ def _self_test():
             ok = False
         except ValueError:
             print("self-test broken.canvas.txt: ok (a malformed line is refused, not read as clean)")
+        # A PDF with a page and no text: the branch that had no third state. A scanned report and a page whose text is
+        # drawn as curves both arrive here as zero lines on zero pages, and before this the checker called that clean
+        # and exited 0 - measured on the 230-page ECP 201 scan, which printed "0 text lines on 0 pages" and passed.
+        scanned = td / "scan.pdf"
+        pdf_pages(scanned, [[]])
+        got = report(scanned)
+        status = "ok" if got is NOT_MEASURED else "FAIL"
+        if got is not NOT_MEASURED:
+            ok = False
+        print(f"self-test scan.pdf: {status} (read {got!r}, wanted NOT_MEASURED)")
+        code = main([str(scanned)])
+        status = "ok" if code == 3 else "FAIL"
+        if code != 3:
+            ok = False
+        print(f"self-test scan.pdf exit code: {status} (got {code}, wanted 3, which was 0 before this)")
     print("self-test: " + ("all cases as expected" if ok else "a case did not behave"))
     return 0 if ok else 1
 
