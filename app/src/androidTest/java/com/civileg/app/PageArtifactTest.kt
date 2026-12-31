@@ -2894,14 +2894,20 @@ class PageArtifactTest {
             selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Fixed", "\u062a\u062b\u0628\u064a\u062a - \u062a\u062b\u0628\u064a\u062a")),
             tagged = listOf(
                 "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                // liveLoad 11, not 10: at dead 15 and live 10 the factored load is 37.0 kN/m and Vu at the support is
-                // 92.5 kN against a concrete shear of 95.3, so the design correctly returns NOT_APPLICABLE and draws no
-                // bar. The case sat 0.3 kN/m under the threshold where the web shear the bent bars answer first exists
-                // (2Vc/L is 37.3 at cover 50 and 38.1 at cover 40). At 11 the factored load is 38.6 and there is 1.2 to
-                // 3.3 kN of web shear to answer, which makes this frame evidence about cranking rather than about the
-                // threshold.
-                "liveLoad" to "11", "fcu" to "30", "barDiameter" to "16"
+                // liveLoad 40, not 10, and the reason is the bent-up row's own gate: a bend is kept only when it lets
+                // the SAME link go a step wider than the spacing the design would use without it, so the fixture has to
+                // start from links tighter than the 200 mm maximum. At dead 15 the self weight of a 300 x 500 section is
+                // 3.75 kN/m and it is in the load, so wu = 1.4 (15 + 3.75) + 1.6 x 40 = 90.2 kN/m and the shear at a fixed
+                // end is wu L / 2 = 225.6 kN. On d = 442 mm the concrete contributes 0.12 sqrt(fcu/1.5) b d = 71.2 kN, so
+                // the links are designed for the remaining 154.4 kN of web shear: two legs of 10 mm at 164 mm, tighter than
+                // the 200 mm maximum. One 16 mm bar bent at 45 degrees adds 51.9 kN and two add 103.8 kN, which takes the
+                // link design back to the 200 mm maximum - the step this case exists to show on the sheet.
+                "liveLoad" to "40", "fcu" to "30", "barDiameter" to "16"
             ),
+            // Both chips answered, for the reasons the beam case above sets out in full: the exposure class decides the
+            // crack-width limit the check measures against, and an unanswered check leaves the beam not established and
+            // writes no DXF; the link steel type decides the web-steel floor. By tag, because the labels are one word.
+            preDesignTags = listOf("beam_exposure_FIRST", "beam_link_steel_MILD_PLAIN"),
             changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
             changeMustMove = listOf(
                 com.civileg.app.R.string.beam_bottom_reinforcement,
@@ -2918,8 +2924,13 @@ class PageArtifactTest {
             selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Hinged", "\u062a\u062b\u0628\u064a\u062a - \u0645\u0641\u0635\u0644\u064a")),
             tagged = listOf(
                 "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+                // liveLoad 30: the propped cantilever's fixed end takes 5 wu L / 8, so wu = 1.4 (15 + 3.75) + 1.6 x 30 =
+                // 74.2 kN/m puts Vu at 232.0 kN there - inside the band where the design's own links are tighter than the
+                // 200 mm maximum (158 mm here) and a bend at the fixed end widens them back to it. The span side takes
+                // 3 wu L / 8 and gets no bend, which is the other half of what this case shows.
+                "liveLoad" to "30", "fcu" to "30", "barDiameter" to "16"
             ),
+            preDesignTags = listOf("beam_exposure_FIRST", "beam_link_steel_MILD_PLAIN"),
             changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
             changeMustMove = listOf(
                 com.civileg.app.R.string.beam_bottom_reinforcement,
