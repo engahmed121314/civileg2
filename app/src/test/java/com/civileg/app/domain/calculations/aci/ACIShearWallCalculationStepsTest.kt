@@ -20,9 +20,10 @@ import org.junit.Test
  */
 class ACIShearWallCalculationStepsTest {
 
-    // An ordinary wall: the ACI page's flexure and axial rows come from the shared SBC 304 flexure, and that route
-    // declines a special wall outright ("placement of the concentrated end steel is not specified"). The special
-    // case is its own test below, where the decline is what is being asserted.
+    // An ordinary wall. The ACI page's axial row comes from the shared SBC 304 axial cap; its flexure is a named gap
+    // (this page has no ACI wall flexural model), so there is no flexural step to assert here. The shared flexure also
+    // declines a special wall outright ("placement of the concentrated end steel is not specified"), and that case is
+    // its own test below, where the decline is what is being asserted.
     private fun wall() = ShearWallInput(
         wallType = WallType.ORDINARY,
         wallLength = 4000.0,
@@ -71,28 +72,24 @@ class ACIShearWallCalculationStepsTest {
         assertTrue("Hw = 3000 mm x 10 stories: ${section.result}",
             section.result.contains("%.0f".format(3000.0 * 10)))
 
-        val flexure = stepTitled(res, "Step 2: Flexural capacity")
-        assertTrue("phi Mn: ${flexure.result}", flexure.result.contains("%.1f".format(res.momentCapacity)))
-        assertTrue("c: ${flexure.result}", flexure.result.contains("%.1f".format(res.neutralAxisDepth)))
-        assertTrue("a: ${flexure.result}", flexure.result.contains("%.1f".format(res.compressionDepth)))
-        assertEquals(res.flexuralOk, flexure.isPass)
-
-        val axial = stepTitled(res, "Step 3: Axial capacity")
+        // No flexural step: the ACI page reports no wall flexural capacity, so there is no number for a step to
+        // explain. The gap is asserted in everyDeclinedCheckIsANamedStepNotAGap below.
+        val axial = stepTitled(res, "Step 2: Axial capacity")
         assertTrue("phi Pn,max: ${axial.result}", axial.result.contains("%.0f".format(res.axialCapacity)))
 
-        val vertical = stepTitled(res, "Step 4: Vertical reinforcement")
+        val vertical = stepTitled(res, "Step 3: Vertical reinforcement")
         assertTrue("bars and spacing: ${vertical.result}",
             vertical.result.contains("${res.verticalReinforcement.bars} phi ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing} mm"))
         assertTrue("provided area: ${vertical.result}",
             vertical.result.contains("%.0f".format(res.verticalReinforcement.providedArea)))
 
-        val horizontal = stepTitled(res, "Step 5: Horizontal reinforcement")
+        val horizontal = stepTitled(res, "Step 4: Horizontal reinforcement")
         assertTrue("bars and spacing: ${horizontal.result}",
             horizontal.result.contains("${res.horizontalReinforcement.bars} phi ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing} mm"))
 
         // The shear step repeats the row the shared SBC 304 function built; it does not compute a second capacity.
         val shearRow = res.safetyChecks.first { it.name.startsWith("Wall shear") }
-        val shear = stepTitled(res, "Step 6: Wall shear")
+        val shear = stepTitled(res, "Step 5: Wall shear")
         assertTrue("row value: ${shear.result}", shear.result.contains("%.3f".format(shearRow.value)))
         assertTrue("row limit: ${shear.result}", shear.result.contains("%.3f".format(shearRow.limit)))
         assertEquals(shearRow.isSafe, shear.isPass)
@@ -101,11 +98,10 @@ class ACIShearWallCalculationStepsTest {
         assertEquals(
             listOf(
                 "Step 1: Section",
-                "Step 2: Flexural capacity",
-                "Step 3: Axial capacity",
-                "Step 4: Vertical reinforcement",
-                "Step 5: Horizontal reinforcement",
-                "Step 6: Wall shear"
+                "Step 2: Axial capacity",
+                "Step 3: Vertical reinforcement",
+                "Step 4: Horizontal reinforcement",
+                "Step 5: Wall shear"
             ),
             res.calculationSteps.filter { it.status != StepStatus.NOT_RUN }.map { it.title }
         )

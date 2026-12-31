@@ -59,7 +59,10 @@ class ACIShearWallTest {
         // eps_s = 0.003(c-x)/c (deduct 0.85 f'c for bars within a). With phi = 0.90, the
         // axial sum is 5000 kN and the moments of those forces about mid-length sum to 9789.64 kN.m.
         // The separate axial cap is 0.65 x 0.80 x [0.85 x 30 x (1200000-3298.672) + 400 x 3298.672]/1000.
-        assertEquals("moment capacity at Pu = 5000 kN", 9789.64, result.momentCapacity, 1.0)
+        // No ACI wall flexural capacity is reported. The 9789.64 that stood here was the SBC 304 section's phiMn
+        // printed under an ACI label; this page has no ACI wall flexural model, so the field carries no number and the
+        // gap is named in unassessed.
+        assertTrue("no ACI wall flexural capacity is reported", result.momentCapacity.isNaN())
         assertEquals("axial cap in kN", 16554.38, result.axialCapacity, 0.02)
         // No ACI 318 text is held: the kN shear capacity is not assessed, not a value.
         assertTrue("Shear capacity is not assessed", result.shearCapacity.isNaN())
@@ -99,15 +102,17 @@ class ACIShearWallTest {
         assertEquals(3.6, result.concreteVolumePerStory, 1e-9)
         // Rows asserted (ACI 318 evaluated from SBC 304 text, default ORDINARY wall):
         //  - "Wall shear Vu <= phi Vn": SBC 304 11.5.4
-        //  - "Flexure Mu <= phi Mn": 22.2 and 22.4, phi from Table 21.2.2
         //  - "Axial Pu <= phi Pn,max": 22.4.2.1 and 22.4.2.2 (Pn,max = 0.80 Po)
+        // and no flexure row: the app has no ACI wall flexural model, so that check is a named gap, not a row.
         val names = result.safetyChecks.map { it.name }
-        assertEquals("Exactly four rows: $names", 4, names.size)
+        assertEquals("Exactly three rows: $names", 3, names.size)
         // The thickness row replaced the slenderness gap: ACI 318M-14 11.3.1.1 with Table 11.3.1.1 prints the limit
         // the page used to say did not exist, and the row names the table it came from.
         assertTrue(names.any { it.startsWith("Minimum wall thickness") && it.contains("Table 11.3.1.1") })
         assertTrue(names.any { it.startsWith("Wall shear Vu <= phi Vn") && it.contains("11.5.4") })
-        assertTrue(names.any { it.startsWith("Flexure Mu <= phi Mn") && it.contains("22.4") })
+        assertTrue("no flexure row is printed on the ACI page: $names", names.none { it.startsWith("Flexure") })
+        assertTrue("the flexure check is named as a gap, with its reason: ${result.unassessed}",
+            result.unassessed.any { it.startsWith("Flexure (ACI 318)") && it.contains("11.5.4.2") && it.contains("distributed") })
         assertTrue(names.any { it.startsWith("Axial Pu <= phi Pn,max") && it.contains("22.4.2.1") })
         // The coupling beam clause (18.10.7) is in the references but the beam demand is not computed, so it stays
         // unassessed. Slenderness does not: it is now a row, so nothing here may claim it as a gap.
@@ -134,10 +139,25 @@ class ACIShearWallTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun calculateFlexuralStrength_longerWall_higherMomentCapacity() {
-        val shortWall = wall.calculateFlexuralStrength(defaultInput(wallLength = 3000.0))
-        val longWall = wall.calculateFlexuralStrength(defaultInput(wallLength = 6000.0))
-        assertTrue("Longer wall should have higher moment capacity", longWall.first > shortWall.first)
+    fun calculateFlexuralStrength_reportsNoCapacityOnThisEngine() {
+        // The helper used to return a moment from a section at d = 0.8 Lw, a shear depth. There is no ACI wall
+        // flexural model, so it returns no number at all - not a zero, and not another code's section.
+        for (length in listOf(3000.0, 6000.0)) {
+            val (mn, pn) = wall.calculateFlexuralStrength(defaultInput(wallLength = length))
+            assertTrue("no moment capacity on a ${length} mm wall", mn.isNaN())
+            assertTrue("and no axial capacity either", pn.isNaN())
+        }
+    }
+
+    @Test
+    fun theWallVerdictIsIncompleteNotFailed() {
+        // A gap is not a failure: the wall's flexure could not be assessed, no row failed, so the verdict is the
+        // middle state and the report says which checks could not run.
+        val result = wall.designWall(defaultInput())
+        assertEquals(com.civileg.app.domain.ShearWallVerdict.INCOMPLETE, result.verdict)
+        assertTrue("no row failed: ${result.safetyChecks.filter { !it.isSafe }}",
+            result.safetyChecks.none { !it.isSafe })
+        assertTrue("and the gap is named", result.unassessed.any { it.startsWith("Flexure (ACI 318)") })
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -202,9 +222,14 @@ class ACIShearWallTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun designWall_lowLoads_isSafe() {
+    fun designWall_lowLoads_claimsNoFlexuralPass() {
+        // Light loads do not make a check that does not exist pass. The flexure is a gap on this page whatever the
+        // demand is, so no flexural pass is claimed and the wall is not reported safe.
         val result = wall.designWall(defaultInput(axialLoad = 500.0, shearForce = 100.0, bendingMoment = 200.0))
-        assertTrue("Low loads should be safe for flexure", result.flexuralOk)
+        assertTrue("no flexural pass is claimed", !result.flexuralOk)
+        assertTrue("and no flexural capacity is reported", result.momentCapacity.isNaN())
+        assertTrue("the wall cannot be called safe with its flexure unassessed", !result.isSafe)
+        assertTrue(result.unassessed.any { it.startsWith("Flexure (ACI 318)") })
     }
 
     @Test

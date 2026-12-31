@@ -452,8 +452,17 @@ fun ShearWallScreen(
                                 DesignResultRow("Vu (shear)", "${"%.1f".format(inp.shearForce)} kN")
                                 DesignResultRow("Mu (moment)", "${"%.1f".format(inp.bendingMoment)} kN.m")
                             }
-                            DesignResultRow(stringResource(if (uiState.designCode == "ECP") R.string.sw_mn_at_pu else R.string.sw_phi_mn_at_pu), "${"%.1f".format(result.momentCapacity)} kN.m")
-                            DesignResultRow("Mu / Mn", "${"%.2f".format(result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }?.let { if (it.limit > 0) it.value / it.limit else 0.0 } ?: 0.0)}")
+                            // A capacity that was not formed prints as a dash, never as a number: the ACI page reports
+                            // no wall flexural capacity of its own, and "0.0 kN.m" or a Mu/Mn of 0.00 would read as a
+                            // pass. The gap itself is named in the unassessed list above the card.
+                            val flexureRow = result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }
+                            DesignResultRow(
+                                stringResource(if (uiState.designCode == "ECP") R.string.sw_mn_at_pu else R.string.sw_phi_mn_at_pu),
+                                if (result.momentCapacity.isFinite()) "${"%.1f".format(result.momentCapacity)} kN.m" else "—"
+                            )
+                            if (flexureRow != null && flexureRow.limit > 0) {
+                                DesignResultRow("Mu / Mn", "${"%.2f".format(flexureRow.value / flexureRow.limit)}")
+                            }
                             DesignResultRow(stringResource(R.string.sw_neutral_axis), "${"%.1f".format(result.neutralAxisDepth)} mm")
                             DesignResultRow(stringResource(R.string.sw_block_depth), "${"%.1f".format(result.compressionDepth)} mm")
                             DesignResultRow(stringResource(R.string.sw_layout), "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
