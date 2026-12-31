@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
+import com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff
+import com.civileg.app.utils.ElementDxfDrawings.Detailing
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
@@ -543,8 +545,24 @@ class ECPAdvancedColumn(
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("Column Cap provided - improved punching resistance")
         
-        val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
-        
+        // The member's steel and concrete, from the one takeoff: the bars this design places, the ties at the spacing it
+        // set, and the section's own volume. What stood here was (Ag x 0.01 x 7850 / 1e6) x L - one per cent of Ag
+        // whatever the bars were, and no ties at all - which priced a column at the steel ceiling 4.75 times short.
+        val takeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            // One spacing over the height on this code: the advanced ECP column forms no seismic confinement zone, so
+            // there is no second spacing to count.
+            tieCount = ColumnSteelTakeoff.tieCount(unsupportedLength * 1000.0, reinforcementResult.tiesSpacing),
+            tiePerimeterMm = ColumnSteelTakeoff.tiePerimeterMm(
+                sectionWidth, sectionDepth, coverMm, columnType is ColumnType.Circular
+            ),
+            tieDiameterMm = reinforcementResult.tiesDiameter,
+            inventorySteelKg = inventoryAnalysis?.totalWeight
+        )
+
         // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
         // The depth the moment capacity is formed on: the section less the cover this design is read at and the ties
         // inside it. The cover is the one Table 4-13 gave this column (coverMm), floored by its footnote at the largest
@@ -609,8 +627,10 @@ class ECPAdvancedColumn(
             punchingCheck = punchingResult,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelWeightPerMeter = steelWeight / unsupportedLength,
-            concreteVolumePerMeter = Ag / 1e6
+            steelWeightPerMeter = takeoff.steelKgPerM,
+            steelKg = takeoff.steelKg,
+            concreteM3 = takeoff.concreteVolumeM3,
+            concreteVolumePerMeter = takeoff.concreteM3PerM
         )
     }
     
@@ -957,7 +977,9 @@ class ECPAdvancedColumn(
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
      * @param effectiveLengthMm H0 for the direction being designed
-     * @param shortLimitMm the Table 6-7 short-column limit for this section shape and bracing state; above it this axis
+     * @param shortLimitLambda the Table 6-7 short-column limit for this section shape and bracing state, a slenderness
+     *        RATIO (15 for a braced rectangular section), not a length - the name said "Mm" and the value never was one;
+     *        above it this axis
      *        is slender and carries Madd, at or below it the axis carries none
      */
     fun additionalMomentMethod(
@@ -966,14 +988,14 @@ class ECPAdvancedColumn(
         m1EndKnM: Double,
         sideMm: Double,
         effectiveLengthMm: Double,
-        shortLimitMm: Double
+        shortLimitLambda: Double
     ): AdditionalMomentAxis {
         InputGuard.positive("sideMm", sideMm)
         InputGuard.positive("effectiveLengthMm", effectiveLengthMm)
-        InputGuard.positive("shortLimitMm", shortLimitMm)
+        InputGuard.positive("shortLimitLambda", shortLimitLambda)
         val lambda = effectiveLengthMm / sideMm
         // 6-4-5-2's condition, tested per axis: no slenderness, no delta, no Madd, and 6-38 keeps M2 and P e_min.
-        val slender = lambda > shortLimitMm
+        val slender = lambda > shortLimitLambda
         val delta = if (slender) lambda * lambda * sideMm / 2000.0 else 0.0   // Eq 6-37a / 6-37b
         val madd = if (slender) axialLoadKn * delta / 1000.0 else 0.0         // Eq 6-36, kN.m
         val m2 = firstOrderMomentKnM
@@ -1162,6 +1184,20 @@ class ECPAdvancedColumn(
             analyzeInventory(reinforcementResult, unsupportedLength, inv)
         }
 
+        // The same takeoff the tied path uses, with the spiral's own weight as the tie term: the spiral is the column's
+        // transverse steel here, so it is counted where a tied column's ties are counted.
+        val spiralKgPerM = (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * Detailing.kgPerM(1.0)
+        val spiralTakeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            tieCount = 0,
+            tiePerimeterMm = 0.0,
+            tieDiameterMm = 0.0,
+            spiralKg = spiralKgPerM * unsupportedLength
+        )
+
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
@@ -1177,9 +1213,10 @@ class ECPAdvancedColumn(
             punchingCheck = null,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
-                                   (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * 7850.0 / 1e6,
-            concreteVolumePerMeter = Ag / 1e6
+            steelWeightPerMeter = spiralTakeoff.steelKgPerM,
+            steelKg = spiralTakeoff.steelKg,
+            concreteM3 = spiralTakeoff.concreteVolumeM3,
+            concreteVolumePerMeter = spiralTakeoff.concreteM3PerM
         )
     }
 
