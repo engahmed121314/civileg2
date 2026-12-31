@@ -128,8 +128,13 @@ class StrapFootingViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val r = _result.value ?: return null
         if (r.coverMm <= 0.0 || r.distanceMm <= 0.0 || r.stirrupDiaMm <= 0.0 || r.stirrupSpacingMm <= 0.0) return null
+        // Both directions: the engine designs the pad twice, so the sheet takes each row's own count and spacing.
         fun pad(f: com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult) =
-            com.civileg.app.utils.ElementDxfDrawings.StrapPad(f.length, f.width, f.thickness, f.barsX, f.barDiameter.toDouble(), f.reinforcementBottom.spacing)
+            com.civileg.app.utils.ElementDxfDrawings.StrapPad(
+                f.length, f.width, f.thickness, f.barsX, f.barDiameter.toDouble(), f.reinforcementBottom.spacing,
+                barsAcross = f.reinforcementAcross?.numBars ?: f.barsX,
+                spacingAcrossMm = f.reinforcementAcross?.spacing ?: f.reinforcementBottom.spacing
+            )
         return com.civileg.app.utils.ElementDxfDrawings.strapFootingSheet(
             title = "STRAP FOOTING", distanceMm = r.distanceMm,
             col1WidthMm = r.col1WidthMm, col1DepthMm = r.col1DepthMm, col2WidthMm = r.col2WidthMm, col2DepthMm = r.col2DepthMm,

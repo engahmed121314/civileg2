@@ -5,6 +5,7 @@ import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.ElementDxfDrawings
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,11 +35,15 @@ class StrapFootingReinforcementTextTest {
             col2WidthMm = res.col2WidthMm, col2DepthMm = res.col2DepthMm,
             pad1 = ElementDxfDrawings.StrapPad(
                 res.footing1.length, res.footing1.width, res.footing1.thickness,
-                res.footing1.barsX, res.footing1.barDiameter.toDouble(), res.footing1.reinforcementBottom.spacing
+                res.footing1.barsX, res.footing1.barDiameter.toDouble(), res.footing1.reinforcementBottom.spacing,
+                barsAcross = res.footing1.reinforcementAcross?.numBars ?: res.footing1.barsX,
+                spacingAcrossMm = res.footing1.reinforcementAcross?.spacing ?: res.footing1.reinforcementBottom.spacing
             ),
             pad2 = ElementDxfDrawings.StrapPad(
                 res.footing2.length, res.footing2.width, res.footing2.thickness,
-                res.footing2.barsX, res.footing2.barDiameter.toDouble(), res.footing2.reinforcementBottom.spacing
+                res.footing2.barsX, res.footing2.barDiameter.toDouble(), res.footing2.reinforcementBottom.spacing,
+                barsAcross = res.footing2.reinforcementAcross?.numBars ?: res.footing2.barsX,
+                spacingAcrossMm = res.footing2.reinforcementAcross?.spacing ?: res.footing2.reinforcementBottom.spacing
             ),
             strapWidthMm = res.strapBeamWidth, strapDepthMm = res.strapBeamDepth, coverMm = res.coverMm,
             topBars = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
@@ -50,6 +55,27 @@ class StrapFootingReinforcementTextTest {
             fyMpa = 420.0, fcuMpa = 28.0, code = "ECP"
         )
     )
+
+    @Test
+    fun theSheetStatesEachPadDirectionWithItsOwnCount() {
+        // The sheet's pad rows took one count and one spacing for both directions, so its schedule printed one design
+        // twice and its note said "N each way". A strap pad is designed twice, so the note and the marks state each
+        // direction's own count - pinned against the engine's own rows, not against the sheet's arithmetic.
+        val r = medium()
+        val dxf = sheetDxf(r)
+        val p1 = r.footing1
+        val p2 = r.footing2
+        val a1 = requireNotNull(p1.reinforcementAcross) { "a strap pad states both directions" }
+        val a2 = requireNotNull(p2.reinforcementAcross) { "a strap pad states both directions" }
+        assertTrue(
+            "the note carries both counts for each pad",
+            dxf.contains("PAD BARS: ${p1.barsX} ALONG AND ${a1.numBars} ACROSS IN PAD 1, " +
+                "${p2.barsX} ALONG AND ${a2.numBars} ACROSS IN PAD 2")
+        )
+        // And the two marks of a rectangular pad cannot state one count: this case's first pad is not square.
+        assertNotEquals(p1.length, p1.width)
+        assertNotEquals(p1.barsX, a1.numBars)
+    }
 
     @Test
     fun theReportPrintsEveryReinforcementRowTheCardPrints() {
