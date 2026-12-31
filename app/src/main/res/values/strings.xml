@@ -4668,4 +4668,16 @@
     <string name="steel_friction_class_a">Class A - 0.35</string>
     <string name="steel_friction_class_b">Class B - 0.50</string>
     <string name="steel_friction_class_c">Class C - 0.40</string>
+    <string name="stp_exp_no_steel_spacing" formatted="false">no provided steel, so there is no bar spacing to limit</string>
+    <string name="stp_exp_no_effective_depth" formatted="false">no effective depth, so fs cannot be read from the moment</string>
+    <string name="stp_exp_no_service_moment" formatted="false">no service moment and no fy, so fs cannot be read</string>
+    <string name="stp_exp_deep_beam_spacing" formatted="false">the deep-beam path does not reach the spacing check</string>
+    <string name="stp_exp_torsion_neglected" formatted="false">torsion neglected</string>
+    <string name="stp_exp_flexure_refused" formatted="false">Not checked: the flexure row is refused, so this member has no bar to anchor</string>
+    <string name="stp_exp_no_embedment" formatted="false">not assessed - this page supplies no available embedment, so there is nothing to compare the required length with</string>
+    <string name="stp_exp_straight_end_cap" formatted="false">The length assumes a straight end (Table 4-7 alpha 1.00)</string>
+    <string name="stp_exp_straight_end" formatted="false">the length assumes a straight end (Table 4-7 alpha 1.00)</string>
+    <string name="stp_exp_no_hook" formatted="false">and no hook is checked</string>
+    <string name="stp_exp_crack_width_exposure" formatted="false">maximum crack width for the exposure class of the tension surface</string>
+    <string name="stp_exp_other_clauses" formatted="false">other clauses not compared</string>
 </resources>

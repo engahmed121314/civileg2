@@ -4657,4 +4657,16 @@
     <string name="steel_friction_class_a">الفئة أ - 0.35</string>
     <string name="steel_friction_class_b">الفئة ب - 0.50</string>
     <string name="steel_friction_class_c">الفئة ج - 0.40</string>
+    <string name="stp_exp_no_steel_spacing" formatted="false">لا يوجد تسليح مُدخل، فلا تباعد أسياخ يُحدَّد</string>
+    <string name="stp_exp_no_effective_depth" formatted="false">لا يوجد عمق فعال، فلا يمكن استخراج fs من العزم</string>
+    <string name="stp_exp_no_service_moment" formatted="false">لا يوجد عزم خدمة ولا fy، فلا يمكن استخراج fs</string>
+    <string name="stp_exp_deep_beam_spacing" formatted="false">مسار الكمرة العميقة لا يصل إلى فحص التباعد</string>
+    <string name="stp_exp_torsion_neglected" formatted="false">الالتواء مُهمَل</string>
+    <string name="stp_exp_flexure_refused" formatted="false">لم يُفحص: صف الانحناء مرفوض، فلا سيخ لتثبيته</string>
+    <string name="stp_exp_no_embedment" formatted="false">لم يُقيَّم - هذه الصفحة لا تُدخل طول تثبيت متاحًا، فلا شيء تُقارَن به الطول المطلوب</string>
+    <string name="stp_exp_straight_end_cap" formatted="false">الطول يفترض نهاية مستقيمة (جدول ‎4-7‎، ألفا 1.00)</string>
+    <string name="stp_exp_straight_end" formatted="false">الطول يفترض نهاية مستقيمة (جدول ‎4-7‎، ألفا 1.00)</string>
+    <string name="stp_exp_no_hook" formatted="false">ولا يُفحص أي عقاف</string>
+    <string name="stp_exp_crack_width_exposure" formatted="false">أقصى عرض شرخ لدرجة تعرّض سطح الشد</string>
+    <string name="stp_exp_other_clauses" formatted="false">لم تُقارن بنود أخرى</string>
 </resources>

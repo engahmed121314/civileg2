@@ -152,7 +152,28 @@ private fun rememberStepLocalizer(): (String) -> String {
         "App rule: the allowable bearing is the value you entered; no SBC 304 clause number is held for the comparison" to stringResource(R.string.stp_app_bearing),
         "App rule: the minimum steel governs; its clause is not yet read from the print" to stringResource(R.string.stp_app_min_steel),
         "mm²/m at " to stringResource(R.string.stp_mm2_at),
-        "mm spacing" to stringResource(R.string.stp_spacing)
+        "mm spacing" to stringResource(R.string.stp_spacing),
+        // The engine explains why a row was not computed in the same sentence that cites its clause, and the
+        // sentence reached an Arabic card in English because no pair carried it. These twelve fragments are the
+        // explanations a reader reads; the clause that leads each sentence stays Latin and untouched, because a
+        // clause number is a clause number in either language. The prose is paired and the identifier in front of
+        // it is not, so an Arabic card prints "ACI 318 24.3.2: <Arabic>".
+        // Where the prose itself carries a table reference, the reference stays in place inside the Arabic sentence
+        // and the Arabic resource holds it in written order, the way every other Arabic reference is held.
+        // Two pairs differ only in case because the same sentence starts one engine string and continues another.
+        // An engine sentence no pair covers still falls through in English rather than being guessed at.
+        "no provided steel, so there is no bar spacing to limit" to stringResource(R.string.stp_exp_no_steel_spacing),
+        "no effective depth, so fs cannot be read from the moment" to stringResource(R.string.stp_exp_no_effective_depth),
+        "no service moment and no fy, so fs cannot be read" to stringResource(R.string.stp_exp_no_service_moment),
+        "the deep-beam path does not reach the spacing check" to stringResource(R.string.stp_exp_deep_beam_spacing),
+        "torsion neglected" to stringResource(R.string.stp_exp_torsion_neglected),
+        "Not checked: the flexure row is refused, so this member has no bar to anchor" to stringResource(R.string.stp_exp_flexure_refused),
+        "not assessed - this page supplies no available embedment, so there is nothing to compare the required length with" to stringResource(R.string.stp_exp_no_embedment),
+        "The length assumes a straight end (Table 4-7 alpha 1.00)" to stringResource(R.string.stp_exp_straight_end_cap),
+        "the length assumes a straight end (Table 4-7 alpha 1.00)" to stringResource(R.string.stp_exp_straight_end),
+        "and no hook is checked" to stringResource(R.string.stp_exp_no_hook),
+        "maximum crack width for the exposure class of the tension surface" to stringResource(R.string.stp_exp_crack_width_exposure),
+        "other clauses not compared" to stringResource(R.string.stp_exp_other_clauses)
     )
     val pairs2 = listOf(
         "Slab Calculation Steps" to stringResource(R.string.stp_slab_title),
