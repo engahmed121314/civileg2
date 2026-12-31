@@ -219,7 +219,8 @@ object ElementDxfDrawings {
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
-            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa,
+            sideBarsPerFace = sideBarsPerFace, sideBarDiaMm = sideBarDiaMm
         )
         val bottomLine = takeoff.line("1")
         val topLine = takeoff.line("2")
@@ -526,6 +527,11 @@ object ElementDxfDrawings {
         takeoff.line("2")?.let { l ->
             shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
         }
+        takeoff.line("6")?.let { l ->
+            shapes += BarShape("6", listOf(0.0 to 0.0, barLen to 0.0), sideBarDiaMm, 0.0, l.count, cutMm = l.cutMm,
+                weightKg = l.kg,
+                basis = listOf("SIDE BARS, BOTH FACES, OVER ${fmt(sideBarExtentMm)} mm FROM THE TENSION FACE: LENGTH IS THE DRAWN LENGTH BETWEEN COVERS, NO ANCHORAGE AND NO LAP (APP VALUE, NOT A CODE LENGTH)"))
+        }
         takeoff.line("3")?.let { l ->
             shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, l.spacingMm, l.count, closedStirrupNoLabel, l.cutMm,
                 weightKg = l.kg,
@@ -549,6 +555,7 @@ object ElementDxfDrawings {
             // Each shape is drawn in its bar's own colour, so a shape and the bar it belongs to are one colour.
             shapeLayer = { sh ->
                 when (sh.mark) {
+                    "6" -> "0_REBAR_DISTRIBUTION"
                     "1" -> "0_REBAR_BOTTOM"
                     "2" -> "0_REBAR_TOP"
                     "3" -> "0_REBAR_STIRRUP"

@@ -51,7 +51,10 @@ class CalculateElementBoq @Inject constructor() {
         supportZoneMm: Double = 0.0,      // 0 = the sheet's L/4 fallback
         code: String = "",      // only ECP adds lap splices above the 12 m stock
         fyMpa: Double = 0.0,
-        fcuMpa: Double = 0.0
+        fcuMpa: Double = 0.0,
+        /** Side (skin) bars the design issued: bars on each face and their diameter. Zero prices no mark 6. */
+        sideBarsPerFace: Int = 0,
+        sideBarDiaMm: Double = 0.0
     ): List<BoqItem> {
         // ── InputGuard: حراس المدخلات ──
         InputGuard.positive("width", width)
@@ -82,15 +85,24 @@ class CalculateElementBoq @Inject constructor() {
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = sSup, midSpacingMm = sMid, supportZoneMm = zone,
-            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa,
+            sideBarsPerFace = sideBarsPerFace, sideBarDiaMm = sideBarDiaMm
         )
         val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)
         val uplift = ((wasteFactor - 1.0) * 100.0).toInt()
 
-        val mainBarsKg = takeoff.kg("1") + takeoff.kg("2")
+        // Mark 6, the side bars, is weighed with the main bars: it is longitudinal steel, bought and fixed with them.
+        // The description names it, because a line whose weight includes something its words do not name cannot be
+        // reconciled against the take-off by anyone reading the schedule. The breakdown stays in the take-off, where
+        // mark 6 is still its own line, so the total and the breakdown agree by addition.
+        val sideBarKg = takeoff.kg("6")
+        val mainBarsKg = takeoff.kg("1") + takeoff.kg("2") + sideBarKg
         if (bottomCount > 0) {
+            val sideSet = if (sideBarKg > 0.0) {
+                " + side bars mark 6: ${2 * sideBarsPerFace}Ø${sideBarDiaMm.toInt()}mm"
+            } else ""
             val sets = "${bottomCount}Ø${bottomDiaMm.toInt()}mm" +
-                (if (topCount > 0 && topDiaMm > 0.0) " + ${topCount}Ø${topDiaMm.toInt()}mm" else "")
+                (if (topCount > 0 && topDiaMm > 0.0) " + ${topCount}Ø${topDiaMm.toInt()}mm" else "") + sideSet
             items += steelItem("BEAM_REINF_001",
                 "Main bars $sets: takeoff ${oneDp(mainBarsKg)} kg + $uplift% lap/waste = ${oneDp(mainBarsKg * wasteFactor)} kg",
                 mainBarsKg / 1000.0 * wasteFactor, prices.steelPerTon)
