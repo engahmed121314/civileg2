@@ -51,6 +51,7 @@ import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalTankDrawing
 import com.civileg.app.ui.compose.components.drawings.tankDrawingSummary
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.viewmodel.TankViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
@@ -496,6 +497,20 @@ fun TankScreen(
                             // row, the cantilever wall height, the crack-control grade, the floor model, uplift) keeps its row and
                             // states its reason; dropping it made the page read as a tank design with nothing left out.
                             rows = res.safetyChecks.map { it.cardRow() }
+                        )
+                    }
+                }
+
+                // The reasons the engine wrote, behind the same collapsed control the beam page uses. Before this the page
+                // showed the validator's notes and nothing else, so a reader saw a notes card and reasonably assumed the
+                // design's reasons were in it.
+                if (res.codeNotes.isNotEmpty()) {
+                    item {
+                        AppCollapsedNotes(
+                            title = stringResource(R.string.tank_notes_title),
+                            summary = stringResource(R.string.tank_notes_count, res.codeNotes.size),
+                            flag = if (!res.codeAcceptanceComplete) stringResource(R.string.tank_notes_preliminary) else null,
+                            notes = res.codeNotes.map { "\u2022 $it" }
                         )
                     }
                 }
