@@ -20,8 +20,12 @@ import org.junit.Test
  * what keeps them true, so a page that starts accepting a magnifier above the limit fails here instead of printing a
  * number a reader takes as acceptable.
  *
- * Case: 300 x 300, fcu 24 MPa, fy 420 MPa, Pu 1000 kN, Mx 20 kN.m, My 10 kN.m, unsupported length 5.0 m, fixed at both
- * ends. Slenderness 36.1 against the 22 limit, magnifier 1.74 about both axes, which is above 1.4.
+ * Two cases, both 400 x 400, fcu 24 MPa, fy 420 MPa, Pu 1000 kN, Mx 20 kN.m, My 10 kN.m, fixed at both ends, and both
+ * slender with k = 1.0 per ACI 318 6.6.4.4.3:
+ *   - at 5.0 m, k Lu / r = 5000 / 120 = 41.7, Pc = 3878.2 kN, delta = 1.524, above the 1.4 of 6.2.5.3;
+ *   - at 4.0 m, k Lu / r = 33.3, Pc = 6060.4 kN, delta = 1.282, below it.
+ * They used to be 300 x 300 and 400 x 400 at 5.0 m with k = 0.65, where the first was slender at 36.1 and the second was
+ * short. k = 1.0 makes both slender, so the pair had to move to keep one case on each side of the limit.
  */
 class AciSecondOrderLimitTest {
 
@@ -30,7 +34,7 @@ class AciSecondOrderLimitTest {
         bottomCondition = EndCondition.FIXED
     )
 
-    private fun advanced(section: Double): AdvancedColumnResult =
+    private fun advanced(section: Double, length: Double = 5.0): AdvancedColumnResult =
         ACIAdvancedColumn().designAdvancedColumn(
             columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = ColumnType.Rectangular(section, section),
@@ -39,7 +43,7 @@ class AciSecondOrderLimitTest {
             axialLoad = 1000.0,
             momentX = 20.0,
             momentY = 10.0,
-            unsupportedLength = 5.0,
+            unsupportedLength = length,
             endConditions = endConditions,
             connectedSlab = ConnectedSlabType.SOLID,
             hasCap = false,
@@ -49,25 +53,28 @@ class AciSecondOrderLimitTest {
 
     @Test
     fun theDecisiveCaseReportsItsMagnifierAndFailsTheLimit() {
-        val r = advanced(300.0)
+        val r = advanced(400.0)
 
-        assertTrue("300 x 300 at 5.0 m is slender", r.isSlender)
-        assertEquals("slenderness ratio", 36.111111111111114, r.slendernessRatio, 1e-6)
+        assertTrue("400 x 400 at 5.0 m is slender", r.isSlender)
+        // k = 1.0 for a nonsway member (ACI 318 6.6.4.4.3), r = 0.3h (6.2.5.1(a)): 5000 / 120 = 41.6667. It read 36.1
+        // on the 3250 mm k Lu that the app's own 0.65 factor gave a 300 x 300, which is not a route 6.6.4.4.3 permits.
+        assertEquals("slenderness ratio", 41.666666666666664, r.slendernessRatio, 1e-6)
 
         val delta = r.secondOrderDelta
         assertNotNull("a slender ACI column reports its magnifier", delta)
-        // 2.0544, derived from this call site's own inputs rather than copied from the engine:
-        //   section 300 x 300, fcu 24 -> f'c = 19.2, Ec = 4700 sqrt(19.2) = 20594.37 MPa
-        //   Ig  = 300 x 300^3 / 12                     = 6.750000e8 mm4
-        //   EI  = 0.4 x 20594.37 x 6.750000e8 / (1 + 1.0) = 2.780240e12 N.mm2   (6.6.4.4.4(a), beta_dns = 1.0 default)
-        //   K   = 0.65 (FIXED/FIXED, EndCondition.FIXED), Lu = 5000 mm -> K Lu = 3250 mm
-        //   Pc  = pi^2 x 2.780240e12 / 3250^2           = 2597.857 kN           (6.6.4.4.2)
+        // 1.62433, derived from this call site's own inputs rather than copied from the engine:
+        //   section 400 x 400, fcu 24 -> f'c = 0.8 x 24 = 19.2, Ec = 4700 sqrt(19.2) = 20594.4 MPa   (ACI 19.2.2.1)
+        //   NOT 4700 sqrt(24): this engine forms f'c as 0.8 fcu, and taking fcu here gives 23021.7 MPa and a 1.52
+        //   magnifier that the engine never produces. That is the mistake this comment is here to save the next reader.
+        //   Ig  = 400 x 400^3 / 12 = 2.133333e9 mm4
+        //   EI  = 0.4 x 20594.4 x 2.133333e9 / (1 + 1.0) = 8.786930e12 N.mm2         (6.6.4.4.4(a), beta_dns = 1.0)
+        //   K   = 1.0 (nonsway, ACI 318 6.6.4.4.3), Lu = 5000 mm -> K Lu = 5000 mm
+        //   Pc  = pi^2 x 8.786930e12 / 5000^2 = 3469.0 kN                           (6.6.4.4.2)
         //   Cm  = 1.0 (calculateMomentMagnification's default), Pu = 1000 kN
-        //   delta = 1 / (1 - 1000 / (0.75 x 2597.857))   = 1 / (1 - 0.513244) = 2.054415     (6.6.4.5.2)
-        // The 1.74 this used to pin was not reproducible from these inputs at the old beta_dns of 0.6 either: the same
-        // expression gives 1.6966 there, and 1.1493 on the 400 below against the 1.16 it pinned. Those were engine
-        // values copied into a golden, which is the thing this test is no longer allowed to do.
-        assertEquals("magnifier about both axes", 2.0544, delta!!, 0.005)
+        //   delta = 1 / (1 - 1000 / (0.75 x 3469.0)) = 1 / (1 - 0.384336) = 1.62433  (6.6.4.5.2)
+        // The k in that line was 0.65 before, which made this a 300 x 300 with a 3250 mm k Lu and a 2.0544 magnifier; the
+        // factor was the app's own alignment-chart average and is in neither route 6.6.4.4.3 permits.
+assertEquals("magnifier about both axes", 1.62433, delta!!, 0.005)
         assertTrue("the magnifier is above the 1.4 limit", delta > 1.4)
 
         assertTrue("0.75 Pc is still above Pu, so a finite factor exists", r.secondOrderStable)
@@ -80,22 +87,21 @@ class AciSecondOrderLimitTest {
         // The page says why, in the reader's language, next to the numbers it qualifies.
         assertTrue(
             "the page warns that the magnifier is past the limit",
-            r.warnings.any { it.contains("1.4") && it.contains("2.05") }
+            r.warnings.any { it.contains("1.4") && it.contains("1.62") }
         )
     }
 
     @Test
     fun aColumnBelowTheLimitStillPassesTheRow() {
-        val r = advanced(400.0)
+        val r = advanced(400.0, 4.0)
 
         val delta = r.secondOrderDelta
         assertNotNull(delta)
-        // Same derivation, 400 x 400:
-        //   Ig  = 400 x 400^3 / 12 = 2.133333e9 mm4
-        //   EI  = 0.4 x 20594.37 x 2.133333e9 / 2 = 8.786930e12 N.mm2
-        //   Pc  = pi^2 x 8.786930e12 / 3250^2 = 8210.511 kN
-        //   delta = 1 / (1 - 1000 / (0.75 x 8210.511)) = 1 / (1 - 0.162393) = 1.193878
-        assertEquals("400 x 400 magnifier", 1.19388, delta!!, 0.005)
+        // Same derivation at 4.0 m: k = 1.0 (6.6.4.4.3), k Lu = 4000 mm, and the stiffness of the line above:
+        //   Pc  = pi^2 x 8.786930e12 / 4000^2 = 5419.5 kN
+        //   delta = 1 / (1 - 1000 / (0.75 x 5419.5)) = 1 / (1 - 0.246027) = 1.326246         (6.6.4.5.2)
+        // It read 1.19388 on the 3250 mm k Lu that k = 0.65 gave this column.
+        assertEquals("400 x 400 magnifier at 4.0 m", 1.32625, delta!!, 0.005)
         assertTrue("below 1.4 passes", r.secondOrderOk)
         assertTrue("no warning below the limit", r.warnings.none { it.contains("1.4") })
     }
