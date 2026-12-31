@@ -2,6 +2,17 @@
   "uncovered_ceiling": 0,
   "entries": [
     {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedSlab.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": {
+        "title": "Saudi Building Code SBC 304-CR-2018, Concrete Structures",
+        "edition": "2018",
+        "pages": 284,
+        "sha256": "2e700ddc39c95a37df35df773e80256d861e180e4c0074fc55feaf41d78fd865"
+      }
+    },
+    {
       "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt",
       "fragment": "SBC 301-CR-18",
       "count": 1,

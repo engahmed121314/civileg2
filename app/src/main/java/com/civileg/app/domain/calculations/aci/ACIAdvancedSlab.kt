@@ -50,11 +50,12 @@ class ACIAdvancedSlab(
      * d = thickness - cover - half the bar. One place forms an effective depth on this page; every site below
      * reads it, and the cover it is given is the exposure row the caller named, never a literal.
      *
-     * The bar is a parameter, and in this cut every site passes the literal it passes today, named in the comment
-     * beside it: that is the sibling row's work, where each site takes the bar the design chose for its own region.
+     * The bar is the bar's DIAMETER, and the half is taken here. In this cut every site still passes a literal
+     * diameter, named in the comment beside it: that is the sibling row's work, where each site takes the bar the
+     * design chose for its own region.
      */
-    private fun effectiveDepth(thicknessMm: Double, coverMm: Double, barMm: Double): Double =
-        thicknessMm - coverMm - barMm / 2.0
+    private fun effectiveDepth(thicknessMm: Double, coverMm: Double, barDiameterMm: Double): Double =
+        thicknessMm - coverMm - barDiameterMm / 2.0
 
     private val baseSlab = ACISlab()
 
@@ -307,9 +308,10 @@ class ACIAdvancedSlab(
 
         // تصميم التسليح للحالة الحرجة (شريط العمود - سالب عادةً يتحكم)
         val muMax = maxOf(muCsNeg, muCsPos, muMsNeg, muMsPos)
-        // Cover from the exposure row the caller named; the bar is the literal this site has always carried and
-        // is the sibling row's work - it will take the bar the flexure design chose for this slab.
-        val d = effectiveDepth(h, coverMm, 6.0)
+        // Cover from the exposure row the caller named. 12.0 is a Dia 12 diameter, still a literal: the flexure
+        // design chooses this slab's bar from the steel it needs, which is computed from this d, so the chosen bar
+        // is the sibling row's work.
+        val d = effectiveDepth(h, coverMm, 12.0)
 
         // حساب Rn و ρ بطريقة ACI Rn-ρ
         val (rho, asRequired, Rn) = computeRnRho(muMax, fcPrime, fy, d)
@@ -430,11 +432,11 @@ class ACIAdvancedSlab(
         val muMsPos = 0.40 * Mpos / middleStripWidth
 
         // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
-        // Cover from the named exposure row. The bars stay the literals these two regions have always carried -
-        // a Dia 16 for the drop and a Dia 12 for the slab beside it - and the sibling row replaces each with the
-        // bar the design chose for that region.
-        val dDrop = effectiveDepth(hTotal, coverMm, 8.0)
-        val dSlab = effectiveDepth(h, coverMm, 6.0)
+        // Cover from the named exposure row. 16.0 and 12.0 are the diameters of the Dia 16 drop bar and the Dia 12
+        // slab bar these two regions have always carried, still literals: the design picks each region's bar from
+        // the steel it needs, computed from these depths, so the chosen bar is the sibling row's work.
+        val dDrop = effectiveDepth(hTotal, coverMm, 16.0)
+        val dSlab = effectiveDepth(h, coverMm, 12.0)
 
         // تصميم العزم السالب (منطقة البلاطة المنخفضة - d أكبر)
         val muNegMax = max(muCsNeg, muMsNeg)
@@ -624,11 +626,12 @@ class ACIAdvancedSlab(
     ): SlabDesignResult {
         val codeNotes = mutableListOf<String>()
         val warnings = mutableListOf<String>()
-        // The topping bar is a literal on both pages and the two literals disagree: ACIAdvancedSlab subtracts half of a
-        // Dia 6 bar on this line, SBCAdvancedSlab subtracts half of a Dia 12 for the same member. Neither literal is
-        // defended by anything in this code, so both stay exactly as they are and the bar row
-        // (todo-01M93MND5S4BMGKENW8PP99B9G) settles it for both by taking the region's chosen bar.
-        val d = effectiveDepth(toppingThickness, coverMm, 3.0)
+        // The topping bar is a literal on both pages and the two literals disagree: ACIAdvancedSlab takes half of a
+        // Dia 6 bar on this line, SBCAdvancedSlab takes half of a Dia 12 for the same member. Neither literal is
+        // defended by anything in this code, so both stay exactly as they are - 6.0 is a Dia 6 diameter, still a
+        // literal - and the bar row (todo-01M93MND5S4BMGKENW8PP99B9G) settles it for both by taking the region's
+        // chosen bar.
+        val d = effectiveDepth(toppingThickness, coverMm, 6.0)
         val b = 1000.0
         val span_m = ribSpacing / 1000.0
 
@@ -755,9 +758,10 @@ class ACIAdvancedSlab(
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // Cover from the named exposure row; the 6.0 is the Dia 12 bar this punching site has always assumed and
-        // the sibling row replaces it with the bar the design chose.
-        val d = effectiveDepth(h, coverMm, 6.0)
+        // Cover from the named exposure row; 12.0 is the Dia 12 diameter this punching site has always assumed,
+        // still a literal - the punching check runs before any bar is chosen - and the sibling row replaces it
+        // with the bar the design chose.
+        val d = effectiveDepth(h, coverMm, 12.0)
         val lambda = 1.0  // ACI 22.6.5.2: λ=1 للخرسانة العادية
 
         // محيط الاختراق عند d/2 من وجه العمود - ACI 22.6.4
@@ -835,10 +839,11 @@ class ACIAdvancedSlab(
         val hTotal = slab.thickness + slab.dropPanelThickness
         val dropSize = slab.dropPanelSize
         val colSize = slab.columnSize
-        // Cover from the named exposure row, the same row for both sections of the one slab; the 6.0 is the Dia
-        // 12 bar both sections have always assumed, and the sibling row gives each section its own chosen bar.
-        val dColumn = effectiveDepth(hTotal, coverMm, 6.0)
-        val dSlab = effectiveDepth(slab.thickness, coverMm, 6.0)
+        // Cover from the named exposure row, the same row for both sections of the one slab; 12.0 is the Dia 12
+        // diameter both sections have always assumed, still a literal - the punching check runs before any bar is
+        // chosen - and the sibling row gives each section its own chosen bar.
+        val dColumn = effectiveDepth(hTotal, coverMm, 12.0)
+        val dSlab = effectiveDepth(slab.thickness, coverMm, 12.0)
         // The panel is entered in metres on the page and the punching arithmetic below works in millimetres.
         val panelLmm = slab.panelLength * 1000.0
         val panelWmm = slab.panelWidth * 1000.0
@@ -1009,9 +1014,10 @@ class ACIAdvancedSlab(
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // Cover from the named exposure row; the 6.0 is the Dia 12 bar this path has always assumed, and the
-        // sibling row replaces it with the bar the design chose.
-        val d = effectiveDepth(thickness, coverMm, 6.0)
+        // Cover from the named exposure row; 12.0 is the Dia 12 diameter this path has always assumed, still a
+        // literal - the bar is chosen from the steel this d produces - and the sibling row replaces it with the
+        // bar the design chose.
+        val d = effectiveDepth(thickness, coverMm, 12.0)
         val b = 1000.0
         val Mu_Nmm = Mu * 1e6
 
