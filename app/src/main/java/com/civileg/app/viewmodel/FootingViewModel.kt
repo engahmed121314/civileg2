@@ -406,7 +406,14 @@ class FootingViewModel @Inject constructor(
                     "Entered axial load Pu2 (factored)" to "${String.format("%.1f", solved.pu2)} kN"
                 ) else emptyMap())
                 val resultsMap = mapOf(
-                    "Reinforcement" to res.reinforcementBottom.barString,
+                    // The bottom mat's governing row, named for what the string counts. It was "Reinforcement",
+                    // which reads as a total over the whole mat: on an isolated footing it printed 28Ø18 above
+                    // "Bars X 19 Ø18" and "Bars Y 28 Ø18", and because it happened to equal the Y row a reader took
+                    // 28 for the count and then found 19 in the X row. The number is the engine's own count for the
+                    // governing row (CalculatorEngine's mainBarCount, one direction), so the label says mat and row.
+                    // The page does design a top mat - a combined footing carries reinforcementTop - so the row
+                    // earns its place and the fix is the name, not the deletion.
+                    "Bottom mat, governing row" to res.reinforcementBottom.barString,
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
                     "Bars Y" to "${res.barsY} Ø${res.barDiameter}",
                     // The top mat's anchorage, when the design states it. Printed here as well as on the sheet: a check
