@@ -430,11 +430,14 @@ object PageLabels {
         "waffle_slab" to "waffle_slab_export_pdf",
         "wind_load" to "wind_load_export_pdf",
         "concrete_mix" to "concrete_mix_export_pdf",
-        // The control that writes the file, not one that opens a dialog in front of it: steel_export_pdf_section
-        // (SteelDesignScreen.kt:1144) calls exportToPdf directly, while steel_export_pdf_warehouse only opens a
-        // dialog and _warehouse_now is inside it. The name this used to carry, steel_export_pdf_connection_bolt,
-        // is not a tag on the page at all.
-        "steel" to "steel_export_pdf_section",
+        // The connections tab's own control, because that is the tab the case opens before it presses this. The tag is
+        // SteelDesignScreen.kt:2140, inside ConnectionDesignTab, with label = stringResource(R.string.pdf_report) and an
+        // onClick that calls exportBoltToPdf. The name this carried before, steel_export_pdf_section, is
+        // SteelDesignScreen.kt:1189 inside SteelSectionTab and composed only there after a section design - pressing it
+        // with the connections tab open is "no node on the page matches this control", every run, which is what the
+        // report step has been failing on. The comment this replaces said the connections tag was not on the page at
+        // all; it is, and that sentence sent the next reader looking for a control that exists.
+        "steel" to "steel_export_pdf_connection_bolt",
         "frame" to "frame_export_pdf_menu"
     )
 
