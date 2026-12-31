@@ -1625,10 +1625,16 @@ fun DrawScope.drawResultCodeNotes(
     bottomLimit: Float = cfg.screenHeightPx - cfg.annotationTextSmall * 2f
 ): Float {
     val notes = summary.codeNotes.filter { it.isNotBlank() }
-    if (notes.isEmpty()) return y
+    val basis = sheetBasisLines(summary, width, cfg)
+    if (notes.isEmpty() && basis.isEmpty()) return y
     val small = cfg.annotationTextSmall
     val lineHeight = small * 1.25f
     var cursor = y
+    // The basis of the sheet comes first and is not part of the notes budget: a sheet that names a code must say what
+    // of that name has been checked, and a note that did not fit must not take that sentence with it.
+    for (lines in basis) {
+        lines.forEach { line -> drawTextAnnotated(line, x + small * 0.4f, cursor + small * 0.95f, color, small, bold = false); cursor += lineHeight }
+    }
     var printed = 0
     for (lines in codeNoteLines(summary, width, cfg)) {
         if (cursor + lineHeight * lines.size > bottomLimit) break
@@ -1676,9 +1682,28 @@ fun DrawScope.resultCodeNotesHeight(
     width: Float,
     cfg: DrawingDimensionsConfig
 ): Float {
-    val lines = codeNoteLines(summary, width, cfg)
+    val lines = sheetBasisLines(summary, width, cfg) + codeNoteLines(summary, width, cfg)
     if (lines.isEmpty()) return 0f
     return lines.sumOf { it.size.toDouble() }.toFloat() * (cfg.annotationTextSmall * 1.25f)
+}
+
+/**
+ * The sentence a drawing sheet owes its reader about the code it names, wrapped like any other note.
+ *
+ * A sheet has no step table, so the notice the report prints above its steps ([StepsBasisNotice.english]) has nowhere
+ * to go here; the same object supplies this line, so the sheet and the report cannot say different things. Empty when
+ * the sheet names no code at all, because then there is nothing to qualify.
+ */
+private fun sheetBasisLines(
+    summary: DrawingResultSummary,
+    width: Float,
+    cfg: DrawingDimensionsConfig
+): List<List<String>> {
+    if (summary.designCodeLabel.isBlank()) return emptyList()
+    val small = cfg.annotationTextSmall
+    val paint = android.graphics.Paint().apply { textSize = small }
+    val usable = (width - small).coerceAtLeast(small)
+    return listOf(wrapNoteLines(com.civileg.app.domain.entities.StepsBasisNotice.sheetLine(summary.designCodeLabel), usable) { text -> paint.measureText(text).toFloat() })
 }
 
 /**

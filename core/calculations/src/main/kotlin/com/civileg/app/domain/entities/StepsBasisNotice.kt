@@ -21,6 +21,14 @@ object StepsBasisNotice {
      * The sentence printed above the calculation steps. [codeLabel] is the design-basis text the sheet carries; only
      * the family survives it, so a caller cannot reintroduce an edition claim through this argument.
      */
+    /**
+     * The same fact for a drawing sheet, which has no step table to print it above. It sits in the title block beside
+     * the code reference, once per sheet: the sheet leaves the office naming a code, and this is the line that says
+     * which part of that name the office has actually checked.
+     */
+    fun sheetLine(codeLabel: String): String =
+        "NOTE: the edition of ${familyOf(codeLabel)} the engine implements has not been verified against the printed code"
+
     fun english(codeLabel: String): String =
         "Basis of the calculation steps: the clause references below are quoted from ${familyOf(codeLabel)}. The " +
             "edition the engine implements has not yet been verified against the printed code, so a reference names " +

@@ -85,7 +85,7 @@ fun ProfessionalTankDrawing(
     // ECP 203: water load γ_w = 10 kN/m³, hydrostatic pressure
     // ACI 318:  Chapter 5 — liquid-containing structures, working stress
     // SBC 304: adopts ACI provisions with SBC environmental factors
-    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
+    val codeLabel = designCode.version  // e.g. "ECP 203"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

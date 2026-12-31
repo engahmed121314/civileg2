@@ -16,8 +16,8 @@ class DesignVerdictTest {
     @Test
     fun `a pass prints the basis the result carries`() {
         assertEquals(
-            "CHECKS PASS (PRELIMINARY) - ECP 203 (edition not verified); flexure and shear only, deflection and crack width not checked",
-            DesignVerdict.text(true, "ECP 203 (edition not verified); flexure and shear only, deflection and crack width not checked")
+            "CHECKS PASS (PRELIMINARY) - ECP 203; flexure and shear only, deflection and crack width not checked",
+            DesignVerdict.text(true, "ECP 203; flexure and shear only, deflection and crack width not checked")
         )
     }
 

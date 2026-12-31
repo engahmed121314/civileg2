@@ -575,6 +575,7 @@ object FlatSlabDxfSheet {
         notes.addAll(calloutNotes)
         notes.add("DESIGN NOTES:")
         notes.add("CODE: $codeLabel")
+        notes.add(com.civileg.app.domain.entities.StepsBasisNotice.sheetLine(codeLabel))
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
         notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
