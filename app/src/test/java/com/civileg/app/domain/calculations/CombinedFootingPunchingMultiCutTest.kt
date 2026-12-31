@@ -9,12 +9,17 @@ import org.junit.Test
 /**
  * The combined footing page's own inputs, on the SBC lane, through CalculatorEngine.calculateFooting.
  *
- * Three properties, no arithmetic pinned: the multi-edge geometry is reachable from the page's fields, a declined
- * punching check is not reported as a pass, and a genuinely designed footing on the same page reports a performed
- * punching check with numbers. The numbers themselves are left to the hand-check files; this test only holds the
- * states, so cutting the perimeter at the pad edges later moves the numbers without breaking the properties.
+ * Three properties, no arithmetic pinned: the multi-edge geometry is reachable from the page's fields, that geometry's
+ * punching check is PERFORMED and carries its numbers, and a genuinely designed footing on the same page reports a
+ * performed punching check too. The numbers themselves are left to the hand-check files; this test only holds the
+ * states, so moving the perimeter arithmetic later moves the numbers without breaking the properties.
+ *
+ * This file was named for the decline that used to exist. Since 31 Dec a perimeter cut by more than one footing edge is
+ * the corner case - alpha_s 20, SBC 304 22.6.5.3 - and is designed, so the class is named for what it now holds. Which
+ * of the two shapes that geometry leaves, and the sentence saying so, are pinned at the check level in
+ * SBCCombinedFootingHandCheckTest; this file holds the page path.
  */
-class CombinedFootingPunchingDeclineTest {
+class CombinedFootingPunchingMultiCutTest {
 
     private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
 
@@ -52,16 +57,22 @@ class CombinedFootingPunchingDeclineTest {
         assertTrue(r.width < r.column1Size.first + d)
     }
 
-    /** A check that was not performed is neither a pass nor a failure: the result says so in three places. */
+    /**
+     * The multi-cut check is performed and carries its numbers. It used to be reported not assessed, and this test
+     * pinned that - which was right then and is the behaviour the corner-value cut removes.
+     *
+     * What is NOT pinned here: whether the overall verdict is safe, and what else the result lists as incomplete. Both
+     * are the aggregate's business rather than this row's, and the check on this fixture is a real one that can fail on
+     * its own numbers.
+     */
     @Test
-    fun aDeclinedPunchingCheckIsNotReportedAsAPass() {
+    fun theMultiCutPunchingCheckIsPerformedAndCarriesItsNumbers() {
         val r = combined(600.0, 600.0, 3000.0, 500.0, 250.0, 600.0)
         val punching = r.safetyChecks.first { it.name == "Punching Shear" }
 
-        assertTrue("the row is not marked as not performed", punching.notAssessed)
-        assertFalse("a check that was not performed reads as safe", punching.isSafe)
-        assertFalse("the overall verdict reads as safe", r.isSafe)
-        assertTrue("the named state is empty", r.assessmentIncomplete.orEmpty().isNotEmpty())
+        assertFalse("the row is performed now, not declined", punching.notAssessed)
+        assertTrue("no applied value on a performed check", punching.value > 0.0)
+        assertTrue("no capacity on a performed check", punching.limit > 0.0)
     }
 
     /** The other half of the rule: where the engine did check the column, the row is performed and carries its numbers. */
