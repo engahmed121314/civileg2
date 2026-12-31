@@ -346,6 +346,15 @@ class PageArtifactTest {
             inReport = listOf(com.civileg.app.domain.calculations.ecp.ECPFooting.PUNCHING_INTERIOR_ONLY)
         )
 
+        // The band a reader takes as the answer, framed. This frame and the declined one further down are the pair
+        // the verdict rule was written for: a text dump proves which sentences the page printed, and cannot show that
+        // the band and the card under it are one card a reader reads as one answer. The anchor is the band's own
+        // sentence, so a frame that does not contain it fails the capture rather than being written as a picture of
+        // the form.
+        k.step("verdict band, listed checks passed") {
+            k.shotCard("12-band-passed", k.R_("footing_safe_review"))
+        }
+
         k.step("drawing frame") {
             // 01-page is the top of the form. The drawing is a card further down and the two marks are
             // the whole question on this page, so the card gets its own frame rather than being left
@@ -616,6 +625,11 @@ class PageArtifactTest {
                     "header=" + rule.activity.getString(com.civileg.app.R.string.footing_incomplete_review) + "\n" +
                     "row_label=" + rule.activity.getString(com.civileg.app.R.string.check_did_not_run) + "\n"
             )
+            // The declined state's band, framed beside 12-band-passed, and last in the step so every assertion above
+            // reads the dump rather than a viewport this frame has scrolled. Until it existed the declined state was a
+            // text dump and the passing state was a dump plus a picture of the form, so the one comparison the verdict
+            // rule turns on - a reader seeing a different band - had no artifact behind it.
+            k.shotCard("11-band-incomplete", k.R_("footing_incomplete_review"))
         }
     }
 
