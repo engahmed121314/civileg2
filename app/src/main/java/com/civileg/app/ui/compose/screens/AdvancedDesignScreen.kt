@@ -1400,7 +1400,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             // defect the other pages are being cured of.
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069", modifier = Modifier.testTag("adv_result_status")) {
                 ResultRow("Overall", "\u2066NOT FULLY CHECKED - the rows below name what did not run / \u2067لم يكتمل التحقق: الصفوف أدناه تسمّي ما لم يُحسب\u2069\u2069", bold = true)
-                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+                // A refused row has no design to judge, so the reason stands where the verdict would: "Fails engine
+                // check" beside a section the page never designed reads as a design that failed, and "Passes" would be
+                // worse. The capacity and reinforcement cards below withhold their numbers on the same field.
+                val refusal = r.flexureRefusal
+                if (refusal != null) {
+                    ResultRow("\u2066No design issued / \u2067لا يوجد تصميم\u2069\u2069", refusal, bold = true)
+                } else {
+                    ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+                }
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
                     ResultRow(
@@ -1416,7 +1424,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
             }
         }
-        if (r.secondOrderStable) {
+        // No capacity is printed for a refused section: the engine issues none, and a zero beside a label that names a
+        // capacity is the number a reader takes instead of the refusal.
+        if (r.secondOrderStable && r.flexureRefusal == null) {
             item {
                 ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
                     // The number is Eq 4-12-a's axial capacity at zero eccentricity, not the design capacity at the
@@ -1487,26 +1497,35 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
         item {
             ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
-                ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
-                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
-                // A ratio the engine could not form is a placeholder, not a number: read it through UtilizationDisplay
-                // so a marked result prints n/a with the failed check named, and a measured ratio prints unchanged.
-                val shownUtilization =
-                    com.civileg.app.domain.calculations.utils.UtilizationDisplay
-                        .displayRatio(r.reinforcementResult)
-                ResultRow(
-                    "Utilization",
-                    shownUtilization?.let { "%.2f".format(it) }
-                        ?: ("n/a - a check failed: " +
-                            (com.civileg.app.domain.calculations.utils.UtilizationDisplay
-                                .markerCheckName(r.reinforcementResult) ?: "check not named by the engine"))
-                )
-                r.longitudinalSteelCheck?.let { c ->
-                    ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
-                    ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
-                    ResultRow("Check passed?", yesNo(c.isSafe))
-                    ResultRow("Basis", c.clause)
+                val refusal = r.flexureRefusal
+                if (refusal != null) {
+                    // The section is past its singly reinforced limit, so no area is a design for it. The row says that
+                    // in words rather than printing 0 mm² beside a label that names a requirement.
+                    ResultRow("As required", "-", bold = true)
+                    ResultRow("As provided", "-")
+                    ResultRow("Bars", "\u2066No steel issued - the section needs compression steel / \u2067لا يُصدر تسليح - المقطع يحتاج تسليح ضغط\u2069\u2069")
+                } else {
+                    ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
+                    ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
+                    ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                    // A ratio the engine could not form is a placeholder, not a number: read it through UtilizationDisplay
+                    // so a marked result prints n/a with the failed check named, and a measured ratio prints unchanged.
+                    val shownUtilization =
+                        com.civileg.app.domain.calculations.utils.UtilizationDisplay
+                            .displayRatio(r.reinforcementResult)
+                    ResultRow(
+                        "Utilization",
+                        shownUtilization?.let { "%.2f".format(it) }
+                            ?: ("n/a - a check failed: " +
+                                (com.civileg.app.domain.calculations.utils.UtilizationDisplay
+                                    .markerCheckName(r.reinforcementResult) ?: "check not named by the engine"))
+                    )
+                    r.longitudinalSteelCheck?.let { c ->
+                        ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
+                        ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
+                        ResultRow("Check passed?", yesNo(c.isSafe))
+                        ResultRow("Basis", c.clause)
+                    }
                 }
             }
         }
