@@ -1433,8 +1433,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     if (!axialClause.isNullOrBlank()) {
                         ResultRow("\u2066Axial clause / \u2067بند القدرة المحورية\u2069\u2069", axialClause)
                     }
-                    ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
-                    ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+                    // A withheld row says so in words and carries the reason with it: a dash or a zero where a number
+                    // used to be reads as a number that came out empty, and the reader cannot tell whether the page
+                    // lost the figure or decided not to print it.
+                    // The reader's language only: the engine carries the reason as a pair, so an Arabic page does not
+                    // print an English paragraph above an Arabic one.
+                    val withheld = if (com.civileg.app.ui.compose.components.common.isArabicUi())
+                        r.momentCapacityWithheldAr else r.momentCapacityWithheldEn
+                    if (withheld != null) {
+                        ResultRow("Moment capacity X", "\u2066Not reported - see the reason below / \u2067لا تُعرض - راجع السبب أدناه\u2069\u2069")
+                        ResultRow("Moment capacity Y", "\u2066Not reported - see the reason below / \u2067لا تُعرض - راجع السبب أدناه\u2069\u2069")
+                        ResultRow("Why / \u2067السبب\u2069", withheld)
+                    } else {
+                        ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
+                        ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+                    }
                 }
             }
         }
@@ -1495,8 +1508,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     )
                 }
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
-                r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
-                r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
+                // The row names the mechanism the code on the page actually uses. SBC 304 6.6.4.5.1 and ACI 318
+                // 6.6.4.5.1 magnify the first-order moment by delta, so "delta x M2" is what the number is. ECP does not
+                // magnify that way: 6-4-5-2 adds Madd (Eq 6-36) and 6-38 makes the design moment the largest of M2,
+                // M1 + Madd, M1 + Madd/2 and Pu e_min. A row labelled delta x M2 on an ECP page names an equation this
+                // code does not have, and the delta row above it is absent for the same reason.
+                val designMomentLabelX = if (form.colCode == DesignCode.ECP)
+                    "\u2066Design moment X, largest of 6-38 / \u2067عزم التصميم X، أكبر قيمة من 6-38\u2069\u2069"
+                else "Design moment X = delta x M2"
+                val designMomentLabelY = if (form.colCode == DesignCode.ECP)
+                    "\u2066Design moment Y, largest of 6-38 / \u2067عزم التصميم Y، أكبر قيمة من 6-38\u2069\u2069"
+                else "Design moment Y = delta x M2"
+                r.designMomentX?.let { ResultRow(designMomentLabelX, "%.1f kN.m".format(it), bold = true) }
+                r.designMomentY?.let { ResultRow(designMomentLabelY, "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
@@ -1521,6 +1545,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
                     ResultRow("Check passed?", yesNo(c.isSafe))
                     ResultRow("Basis", c.clause)
+                    }
+            }
+        }
+        item {
+            // The member's own quantities, from the one column takeoff the sheet also reads. A page that designs a member
+            // and prints no quantity leaves the engineer to work it out from the bars, which is what the advanced page
+            // did until now: its steel and concrete fields existed and no row read them. The unit is the member, not the
+            // metre, because that is what a quantity is and what every other surface prints.
+            if (r.steelKg > 0.0 || r.concreteM3 > 0.0) {
+                ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
+                    if (r.steelKg > 0.0) {
+                        ResultRow(
+                            "\u2066Steel, this member / \u2067حديد هذا العنصر\u2069\u2069",
+                            "%.1f kg".format(r.steelKg),
+                            bold = true
+                        )
+                    }
+                    if (r.concreteM3 > 0.0) {
+                        ResultRow(
+                            "\u2066Concrete, this member / \u2067خرسانة هذا العنصر\u2069\u2069",
+                            "%.2f m\u00b3".format(r.concreteM3)
+                        )
+                    }
                 }
             }
         }

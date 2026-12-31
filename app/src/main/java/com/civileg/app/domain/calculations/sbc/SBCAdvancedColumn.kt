@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
+import com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff
 import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.PunchingSlabBar
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
@@ -345,11 +346,33 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
 
-        // حساب الوزن
-        val steelWeightPerMeter = inventoryAnalysis?.totalWeight
-            ?.div(unsupportedLength.coerceAtLeast(1.0))
-            ?: (reinforcementResult.astProvided * 7850.0 / 1e6)
-        val concreteVolumePerMeter = Ag / 1e6
+        // The member's steel and concrete, from the one column takeoff. What stood here read the inventory's total or
+        // the bars alone with a second density formula, and no ties either way.
+        val takeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            tieCount = ColumnSteelTakeoff.tieCount(unsupportedLength * 1000.0, reinforcementResult.tiesSpacing),
+            tiePerimeterMm = ColumnSteelTakeoff.tiePerimeterMm(
+                widthMm = when (columnType) {
+                    is ColumnType.Rectangular -> columnType.width
+                    is ColumnType.Circular -> columnType.diameter
+                    else -> sqrt(Ag)
+                },
+                depthMm = when (columnType) {
+                    is ColumnType.Rectangular -> columnType.depth
+                    is ColumnType.Circular -> columnType.diameter
+                    else -> sqrt(Ag)
+                },
+                coverMm = cover,
+                circular = columnType is ColumnType.Circular
+            ),
+            tieDiameterMm = reinforcementResult.tiesDiameter,
+            inventorySteelKg = inventoryAnalysis?.totalWeight
+        )
+        val steelWeightPerMeter = takeoff.steelKgPerM
+        val concreteVolumePerMeter = takeoff.concreteM3PerM
 
         // ===== 9. حساب قدرة العزم =====
         val momentCapacityX = calculateMomentCapacity(
@@ -401,6 +424,8 @@ class SBCAdvancedColumn : ColumnDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeightPerMeter,
+            steelKg = takeoff.steelKg,
+            concreteM3 = takeoff.concreteVolumeM3,
             concreteVolumePerMeter = concreteVolumePerMeter,
             secondOrderDelta = secondOrderDelta,
             secondOrderOk = secondOrderOk,

@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.column.ColumnSectionArea
+import com.civileg.app.domain.calculations.utils.ColumnSteelTakeoff
+import com.civileg.app.utils.ElementDxfDrawings.Detailing
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
@@ -651,8 +653,24 @@ class ECPAdvancedColumn(
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("Column Cap provided - improved punching resistance")
         
-        val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
-        
+        // The member's steel and concrete, from the one takeoff: the bars this design places, the ties at the spacing it
+        // set, and the section's own volume. What stood here was (Ag x 0.01 x 7850 / 1e6) x L - one per cent of Ag
+        // whatever the bars were, and no ties at all - which priced a column at the steel ceiling 4.75 times short.
+        val takeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            // One spacing over the height on this code: the advanced ECP column forms no seismic confinement zone, so
+            // there is no second spacing to count.
+            tieCount = ColumnSteelTakeoff.tieCount(unsupportedLength * 1000.0, reinforcementResult.tiesSpacing),
+            tiePerimeterMm = ColumnSteelTakeoff.tiePerimeterMm(
+                sectionWidth, sectionDepth, coverMm, columnType is ColumnType.Circular
+            ),
+            tieDiameterMm = reinforcementResult.tiesDiameter,
+            inventorySteelKg = inventoryAnalysis?.totalWeight
+        )
+
         // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
         // The depth the moment capacity is formed on: the section less the cover this design is read at and the ties
         // inside it. The cover is the one Table 4-13 gave this column (coverMm), floored by its footnote at the largest
@@ -664,59 +682,99 @@ class ECPAdvancedColumn(
         // chosen - ECPColumn.NOMINAL_BAR_MM - and not at the bar the reinforcement above happens to be. Forming the
         // capacity at one bar while the steel was sized at another is the false-red shape: a design that satisfies the
         // clause would print below its own demand. The pass that re-forms d' at the bar this design prints, and sizes
-        // again at it, is the next commit on this branch.
+        // again at it, is the two-pass loop in designAdvancedColumn above.
         val dPrimeCentroid = centroidDepthMm(coverMm, reinforcementResult.tiesDiameter, barDiameterMm)
-        val h_eff = when(columnType) {
+        // The section's two sides, one name each: the depth resists a moment about X and the width a moment about Y. A
+        // circular section is one dimension and a general one has neither, so both take sqrt(Ag) - the same stand-in
+        // the slenderness above takes, named here rather than repeated inline.
+        val hSection = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
-        } - dPrimeCentroid
-        // The column's fy comes from one definition (EcpColumnRules.columnFy): the code's 420 N/mm2 ceiling on a
-        // column's longitudinal steel, the same value the axial capacity and the interaction diagram are formed at.
-        val fs = EcpColumnRules.columnFy(fy) / 1.15 // fy / γs
-        // حساب قدرة العزم
-        val As = reinforcementResult.astProvided
-        val b = when(columnType) {
+        }
+        val bSection = when(columnType) {
+
             is ColumnType.Rectangular -> columnType.width
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
         }
-        // فحص K_bal
-        // ECP 203 4-2-1-2 / Eq 4-1 and 4-2: the tension steel's capacity at its own lever arm, z = d - a/2 with
-        // a = (As fy/γs) / ((0.67 fcu/γc) b) and z not over 0.95 d. This is the arithmetic the beam page prints, so the
-        // two pages answer the same section with the same number. What stood here was two approximations: a flat 0.8 d
-        // lever arm for every section inside the 0.186 line, and - beyond it - the lever arm solved AT the constant,
-        // z = d(0.5 + root(0.25 - 0.186/0.893)), which is one particular section's arm and the largest that branch can
-        // produce. Every over-limit column was therefore given the most favourable capacity the formula can give.
-        val aBlock = As * fs / (0.67 * fcu / ECP2025Flexure.GAMMA_C * b)
-        val zLever = min(0.95 * h_eff, h_eff - aBlock / 2.0)
-        val momentCapX = As * fs * zLever / 1e6
-        // The code's ceiling on the section, for the statement below: Table 4-1's Rmax over gamma_c (Eq 4-4), from the
-        // one owner the beam and slab pages read. It was the literal 0.186, and 0.186 is Rmax itself - the coefficient
-        // BEFORE gamma_c - so a section at K = 0.174 read as singly reinforced here and as over-reinforced on the beam
-        // page, which refuses the same K against 0.124.
-        val K_check = momentCapX * 1e6 / (fcu * b * h_eff * h_eff)
+        val h_eff = hSection - dPrimeCentroid
+        val b_eff = bSection - dPrimeCentroid
+        // The column's fy comes from one definition (EcpColumnRules.columnFy): the code's 420 N/mm2 ceiling on a
+        // column's longitudinal steel, the same value the axial capacity and the interaction diagram are formed at.
+        val fs = EcpColumnRules.columnFy(fy) / 1.15 // fy / γs
+        val As = reinforcementResult.astProvided
+        // ECP 203 4-2-1-2 / Eq 4-1 and 4-2, one axis at a time: the tension steel's capacity at its own lever arm,
+        // z = d - a/2 with a = (As fy/γs) / ((0.67 fcu/γc) b) and z not over 0.95 d. This is the arithmetic the beam
+        // page prints, so the two pages answer the same section with the same number. What stood here was two
+        // approximations: a flat 0.8 d lever arm for every section inside the 0.186 line, and - beyond it - the lever
+        // arm solved AT the constant, z = d(0.5 + root(0.25 - 0.186/0.893)), which is one particular section's arm and
+        // the largest that branch can produce. Every over-limit column was therefore given the most favourable capacity
+        // the formula can give.
         val kLimit = ECP2025Flexure.kLimit(fy)
-        if (K_check > kLimit) codeNotes.add(
-            // The parentheses are load bearing: `.format` binds to the last literal in the concatenation only, so
-            // without them the three arguments reached the Arabic half and the English sentence printed
-            // "K = %.4f ... at fy = %.0f N/mm2" as literal placeholders on the sheet. The Arabic half was formatted all
-            // along, which is why a test asserting on a number alone passed while the English half was broken.
-            ("ECP 203 4-2-1-2 / Eq 4-4 / Table 4-1: K = %.4f is above the singly reinforced limit K_max = Rmax/gamma_c " +
-                "= %.4f at fy = %.0f N/mm2, so this section needs compression steel. The moment capacity above is the " +
-                "tension steel's capacity at the lever arm of Eq 4-1 and 4-2, and it is not a design that satisfies " +
-                "the clause. ").format(K_check, kLimit, EcpColumnRules.columnFy(fy)) +
-                "البند 4-2-1-2 / المعادلة 4-4 / جدول 4-1: قيمة K = %.4f أعلى من حد المقطع المسلح تسليحاً مفرداً ".format(K_check) +
-                "K_max = Rmax/γc = %.4f عند fy = %.0f ن/مم2، فالمقطع يحتاج تسليح ضغط. قدرة العزم أعلاه هي قدرة حديد ".format(kLimit, EcpColumnRules.columnFy(fy)) +
-                "الشد عند ذراع العزم من المعادلتين 4-1 و4-2، وليست تصميماً يستوفي البند."
-        )
+
+        fun capacityAt(width: Double, effectiveDepth: Double): Pair<Double, Double> {
+            val aBlock = As * fs / (0.67 * fcu / ECP2025Flexure.GAMMA_C * width)
+            val zLever = min(0.95 * effectiveDepth, effectiveDepth - aBlock / 2.0)
+            val capacityKnm = As * fs * zLever / 1e6
+            return capacityKnm to capacityKnm * 1e6 / (fcu * width * effectiveDepth * effectiveDepth)
+        }
+        val (momentCapX, kX) = capacityAt(bSection, h_eff)
+        // The Y axis formed, not copied. momentCapacityY used to be momentCapX carried across, which is the other
+        // axis's number for every section that is not square - a wrong number on the page rather than a missing one.
+        // The same arithmetic with the axes swapped is the capacity of the section it is, and this engine already
+        // answered the question that way in checkBiaxialAtActualSteel (my0 = uniaxialMomentCapacity at swapped dims).
+        val (momentCapY, kY) = capacityAt(hSection, b_eff)
+        // The code's ceiling on the section: Table 4-1's Rmax over gamma_c (Eq 4-4), from the one owner the beam and
+        // slab pages read. It was the literal 0.186, and 0.186 is Rmax itself - the coefficient BEFORE gamma_c - so a
+        // section at K = 0.174 read as singly reinforced here and as over-reinforced on the beam page, which refuses
+        // the same K against 0.124.
+        // ECP 203 4-2-1-2's K_max is a BEAM flexure limit: it asks whether a singly reinforced section can develop a
+        // moment, on a member whose steel is in tension at yield. A column carrying axial load is not that member. Its
+        // compression block is deep because the section is in compression, not because the steel is under-reinforced,
+        // and the same section is designed on the P-M interaction diagram by the columns page, which issues steel for
+        // it. So this page does not refuse the column and does not withdraw its steel: it withholds the two numbers the
+        // model cannot form, and says why on the row. It used to print them, and at heavy steel the model's lever arm
+        // z = d - a/2 goes negative before anything notices, so the page printed a NEGATIVE moment capacity - which is
+        // what this row exists to stop.
+        //
+        // The test is on the axis the capacity statement has always been about: the depth direction, width bSection
+        // against effective depth h_eff. Not on the weak axis: both capacities are formed on the TOTAL steel, which is
+        // the convention the ACI page in this repo uses too, and total steel is not what resists a moment about the
+        // weak axis of a rectangular column - only the bars near the two narrow faces do. Applied to the weak axis the
+        // same test withholds the rows on every 300 x 600 at any load, 0.7 per cent steel included, which is the test
+        // being wrong rather than the section. The weak-axis capacity is still formed (momentCapacityY).
+        // A pair: the card prints the reader's language, the report reads the English half.
+        val withheld: Pair<String, String>? = if (momentCapX <= 0.0 || kX > kLimit) {
+            val kMaxText = "%.4f".format(kLimit)
+            val kText = "%.4f".format(kX)
+            val leverArmCollapsed = momentCapX <= 0.0
+            val reasonEn = "No flexural capacity is reported for this column. The number would come from a beam " +
+                "flexure model - ECP 203 4-2-1-2 with Table 4-1's K_max = Rmax/γc = $kMaxText at fy = %.0f N/mm2, ".format(EcpColumnRules.columnFy(fy)) +
+                "read here at K = $kText - and that model does not hold for a column carrying this axial load: the " +
+                "compression block is deep because the section is in compression, not because the steel is " +
+                "under-reinforced. " + (if (leverArmCollapsed)
+                    "At this steel the model's lever arm z = d - a/2 is not even positive, which is the same statement " +
+                        "in its worst form. " else "") +
+                "The steel, the axial capacity and the checks on this page are the design and are reported above; these " +
+                "two rows are withheld rather than printed."
+            val reasonAr = "لا تُعرض قدرة عزم لهذا العمود. الرقم يأتي من نموذج عزم لاعتبي - البند 4-2-1-2 مع " +
+                "K_max = Rmax/γc = $kMaxText عند fy = %.0f ن/مم2، ".format(EcpColumnRules.columnFy(fy)) +
+                "مقروءاً هنا عند K = $kText - وهذا النموذج لا ينطبق على عمود يحمل هذا الحمل المحوري: كتلة الضغط عميقة " +
+                "لأن المقطع تحت ضغط، لا لأن الحديد ناقص. " + (if (leverArmCollapsed)
+                    "وعند هذا الحديد فإن ذراع العزم z = d - a/2 غير موجب أصلاً، وهي العبارة نفسها في أسوأ صورها. " else "") +
+                "الحديد والقدرة المحورية والفحوص على هذه الصفحة هي التصميم وهي معروضة أعلاه؛ وهذان الصفان محجوبان " +
+                "لا مطبوعان."
+            reasonEn to reasonAr
+        } else null
+
 
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
             axialCapacityClause = EcpColumnRules.eq412aAxialCapacityLabel(enteredEMm, enteredTMm),
-            momentCapacityX = momentCapX,
-            momentCapacityY = momentCapX,
+            momentCapacityX = if (withheld != null) 0.0 else momentCapX,
+            momentCapacityY = if (withheld != null) 0.0 else momentCapY,
             slendernessRatio = slendernessRatio,
             isSlender = isSlender,
             effectiveLength = effectiveLength,
@@ -726,8 +784,12 @@ class ECPAdvancedColumn(
             punchingCheck = punchingResult,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelWeightPerMeter = steelWeight / unsupportedLength,
-            concreteVolumePerMeter = Ag / 1e6,
+            steelWeightPerMeter = takeoff.steelKgPerM,
+            steelKg = takeoff.steelKg,
+            concreteM3 = takeoff.concreteVolumeM3,
+            concreteVolumePerMeter = takeoff.concreteM3PerM,
+            momentCapacityWithheldEn = withheld?.first,
+            momentCapacityWithheldAr = withheld?.second,
             // 6-4-7 (ب): the longitudinal steel is not more than 4 per cent of Ag at an interior column, 5 at an edge and
             // 6 at a corner, and the engine has always checked it - as a warning. The card prints this row from the
             // result, so leaving the field null meant the ceiling was stated in the warnings list while the
@@ -1110,7 +1172,9 @@ class ECPAdvancedColumn(
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
      * @param effectiveLengthMm H0 for the direction being designed
-     * @param shortLimitMm the Table 6-7 short-column limit for this section shape and bracing state; above it this axis
+     * @param shortLimitLambda the Table 6-7 short-column limit for this section shape and bracing state, a slenderness
+     *        RATIO (15 for a braced rectangular section), not a length - the name said "Mm" and the value never was one;
+     *        above it this axis
      *        is slender and carries Madd, at or below it the axis carries none
      */
     fun additionalMomentMethod(
@@ -1119,14 +1183,14 @@ class ECPAdvancedColumn(
         m1EndKnM: Double,
         sideMm: Double,
         effectiveLengthMm: Double,
-        shortLimitMm: Double
+        shortLimitLambda: Double
     ): AdditionalMomentAxis {
         InputGuard.positive("sideMm", sideMm)
         InputGuard.positive("effectiveLengthMm", effectiveLengthMm)
-        InputGuard.positive("shortLimitMm", shortLimitMm)
+        InputGuard.positive("shortLimitLambda", shortLimitLambda)
         val lambda = effectiveLengthMm / sideMm
         // 6-4-5-2's condition, tested per axis: no slenderness, no delta, no Madd, and 6-38 keeps M2 and P e_min.
-        val slender = lambda > shortLimitMm
+        val slender = lambda > shortLimitLambda
         val delta = if (slender) lambda * lambda * sideMm / 2000.0 else 0.0   // Eq 6-37a / 6-37b
         val madd = if (slender) axialLoadKn * delta / 1000.0 else 0.0         // Eq 6-36, kN.m
         val m2 = firstOrderMomentKnM
@@ -1315,6 +1379,20 @@ class ECPAdvancedColumn(
             analyzeInventory(reinforcementResult, unsupportedLength, inv)
         }
 
+        // The same takeoff the tied path uses, with the spiral's own weight as the tie term: the spiral is the column's
+        // transverse steel here, so it is counted where a tied column's ties are counted.
+        val spiralKgPerM = (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * Detailing.kgPerM(1.0)
+        val spiralTakeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = Ag,
+            memberLengthMm = unsupportedLength * 1000.0,
+            mainBars = reinforcementResult.numberOfBars,
+            mainBarDiameterMm = reinforcementResult.barDiameter,
+            tieCount = 0,
+            tiePerimeterMm = 0.0,
+            tieDiameterMm = 0.0,
+            spiralKg = spiralKgPerM * unsupportedLength
+        )
+
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
@@ -1330,9 +1408,10 @@ class ECPAdvancedColumn(
             punchingCheck = null,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
-                                   (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * 7850.0 / 1e6,
-            concreteVolumePerMeter = Ag / 1e6
+            steelWeightPerMeter = spiralTakeoff.steelKgPerM,
+            steelKg = spiralTakeoff.steelKg,
+            concreteM3 = spiralTakeoff.concreteVolumeM3,
+            concreteVolumePerMeter = spiralTakeoff.concreteM3PerM
         )
     }
 

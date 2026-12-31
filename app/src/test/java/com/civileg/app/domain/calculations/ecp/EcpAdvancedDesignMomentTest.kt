@@ -10,6 +10,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -54,6 +55,54 @@ class EcpAdvancedDesignMomentTest {
         assertNotNull("and about Y", my)
         assertEquals("about X, short, so M2 = 80 kN.m stands", 80.0, mx!!, 1e-6)
         assertEquals("about Y: M1 + Madd = 87.04 kN.m governs", 87.04, my!!, 0.05)
+    }
+
+    /** The unbraced fixture: 400 x 300, fcu 30, fy 420, Pu 1000 kN, Mx 90 kN.m, no moment about Y, fixed ends. */
+    private fun unbraced(lengthM: Double) = ECPAdvancedColumn().designAdvancedColumn(
+        columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
+        columnType = ColumnType.Rectangular(400.0, 300.0),
+        fcu = 30.0, fy = 420.0, axialLoad = 1000.0, momentX = 90.0, momentY = 0.0,
+        unsupportedLength = lengthM,
+        endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
+        connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
+        loadCombination = LoadCombination.DEAD_LIVE, braced = false
+    )
+
+    @Test
+    fun `an unbraced slender column carries 6-38's design moment, formed from Eq 6-34a's He`() {
+        // The braced path above is pinned; this is the one where a magnifier goes wrong quietly, because the length is
+        // longer and every number downstream of it grows with lambda squared. Section 400 x 300, fixed both ends,
+        // UNBRACED, so 6-34a gives He = Ho x min(1.0 + 0.15 (alpha1 + alpha2), 1.3) with alpha = 1 at each end:
+        // He = 1.3 x 5000 = 6500 mm.
+        // About X, t is the depth, 300 mm: lambda = 6500 / 300 = 21.667, above the unbraced limit of 10.
+        //   delta = lambda^2 t / 2000 = 469.444 x 300 / 2000 = 70.417 mm  (6-37a)
+        //   Madd  = P delta = 1000 x 70.417 / 1000 = 70.417 kN.m        (6-36)
+        //   candidates (6-38): M2 = 90, M1 + Madd = 90 + 70.417 = 160.417, M1 + Madd/2 = 125.208,
+        //   P e_min = 1000 x max(0.05 x 300, 20) / 1000 = 20  ->  design moment = 160.417 kN.m, governed by M1 + Madd.
+        // About Y, t is the width, 400 mm, and the entered moment is zero: lambda = 6500 / 400 = 16.25,
+        //   delta = 264.0625 x 400 / 2000 = 52.8125 mm, Madd = 52.8125 kN.m, and with M1 = M2 = 0 the governing
+        //   candidate is Madd itself at 52.8125 kN.m. That is the app's own single-curvature assumption, stated in the
+        //   engine's note, and it is why a zero entered moment does not give a zero design moment on a slender column.
+        val r = unbraced(5.0)
+        val mx = r.designMomentX
+        val my = r.designMomentY
+        assertNotNull("an unbraced slender column carries a design moment about X", mx)
+        assertNotNull("and about Y", my)
+        assertEquals("about X: M1 + Madd = 160.417 kN.m governs", 160.417, mx!!, 0.01)
+        assertEquals("about Y: Madd = 52.8125 kN.m governs", 52.8125, my!!, 0.01)
+        assertTrue(
+            "and it is not the entered moment: 90.0 is what the page was given",
+            mx > 90.0 + 1e-6
+        )
+    }
+
+    @Test
+    fun `a short unbraced column carries none either, because 6-38 is not entered`() {
+        // He = 1.3 x 2000 = 2600 mm: lambda is 2600/300 = 8.667 about X and 2600/400 = 6.5 about Y, both under the
+        // unbraced limit of 10, so the column is short and there is no second-order moment to carry.
+        val r = unbraced(2.0)
+        assertNull("no design moment about X on a short unbraced column", r.designMomentX)
+        assertNull("nor about Y", r.designMomentY)
     }
 
     @Test

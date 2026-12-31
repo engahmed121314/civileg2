@@ -104,6 +104,19 @@ data class AdvancedColumnResult(
     val axialCapacityClause: String? = null,
     val momentCapacityX: Double,
     val momentCapacityY: Double,
+    /**
+     * Why the two moment-capacity fields carry no number, or null when they do. Set where the page's flexure model
+     * cannot answer for the member - a column past ECP 4-2-1-2's K_max, whose block is deep because it is in
+     * compression rather than because its steel is under-reinforced. The steel, the axial capacity and every check
+     * stand: only these two numbers are withheld, and a surface prints this sentence beside the rows instead of a zero
+     * or a dash.
+     *
+     * A pair, not one string with both languages in it: the card prints the reader's language only, so an Arabic page
+     * does not carry an English paragraph above an Arabic one. The report reads the English half, the same way
+     * [ReinforcementResult.warningsEn] is read.
+     */
+    val momentCapacityWithheldEn: String? = null,
+    val momentCapacityWithheldAr: String? = null,
     val slendernessRatio: Double,
     val isSlender: Boolean,
     val effectiveLength: Double,
@@ -115,6 +128,13 @@ data class AdvancedColumnResult(
     val codeNotes: List<String>,
     val steelWeightPerMeter: Double = 0.0,
     val concreteVolumePerMeter: Double = 0.0,
+    /**
+     * The member's own quantities, kg of steel and m3 of concrete, from ColumnSteelTakeoff. These are what a card or a
+     * sheet prints: the per-metre fields above are rates, and a rate on a card reads as a quantity to anyone who does not
+     * notice the unit. Zero on a result saved before this field existed, which prints no row rather than a zero one.
+     */
+    val steelKg: Double = 0.0,
+    val concreteM3: Double = 0.0,
     /**
      * Second-order moment magnification, SBC 304-CR-18 6.6.4.5: the factor of 6.6.4.5.2 (the larger of the two axes),
      * the magnified design moments of 6.6.4.5.1, whether 6.2.6 holds (delta not above 1.4) and whether a finite factor
