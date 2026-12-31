@@ -106,7 +106,7 @@ fun ProfessionalSlabDrawing(
     val L_top_mesh_y = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_top_mesh_y)
     val L_total_weight = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_total_weight)
     val L_title = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_title)
-    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
+    val codeLabel = designCode.version  // e.g. "ECP 203"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

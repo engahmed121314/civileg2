@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.TankBondLengths
 import com.civileg.app.domain.calculations.base.TankJointDetail
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
+import com.civileg.app.domain.entities.StepsBasisNotice
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 import com.civileg.app.domain.calculations.utils.RaftTakeoff
 
@@ -1973,7 +1974,7 @@ object ElementDxfDrawings {
             }
         }
 
-        ex.notes(title, panelLeft + panelW, H0, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
+        ex.notes(title, panelLeft + panelW, H0, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)", StepsBasisNotice.sheetLine(codeLabel)) else emptyList()) + reviewNotes + anchorNotes)
     }
 
     /**

@@ -149,7 +149,7 @@ fun ProfessionalBeamDrawing(
     // ECP 203: φ = 0.87, γ_c = 1.5, γ_s = 1.15, lever arm z = 0.87d
     // ACI 318:  φ = 0.90, strength reduction factor, z = 0.9d
     // SBC 304: adopts ACI φ factors with SBC load combinations
-    val codeLabel = designCode.version  // e.g. "ECP 203 (edition not verified)"
+    val codeLabel = designCode.version  // e.g. "ECP 203"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

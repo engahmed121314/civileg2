@@ -17,7 +17,7 @@ import org.junit.Test
  * ACI and SBC keep one reference for the block: their column clauses have not been read, and five invented numbers would
  * be worse than the one that stood.
  *
- * No reference repeats the code or its edition qualifier any more. "ECP 203 (edition not verified)" on all forty rows
+ * No reference repeats the code or its edition qualifier. "ECP 203 (edition not verified)" on all forty rows
  * was one fact told forty times, and a reader skips a suffix they have read twice; the fact is now printed once above
  * the step table (StepsBasisNotice), where the reader starts on the numbers.
  */

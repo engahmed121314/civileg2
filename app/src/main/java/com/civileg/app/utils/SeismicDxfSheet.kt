@@ -511,6 +511,11 @@ object SeismicDxfSheet {
         // SeismicExportStatus.checks() returns an empty list on every path but an SBC height-limit failure or an SBC
         // SDC-A row, so on the ECP path - the page's default - there is no safety section and a pointer to it would
         // point at nothing.
+        // The sheet names a code in its title block and in its DESIGN CODE row, so it owes the reader the sentence
+        // about what of that name has been checked - the same object the report and the other sheets print, so the
+        // wording cannot drift. It goes first: if the band cannot hold every note, the line that survives longest is
+        // the one about the basis, not the one about the table convention.
+        notes.add("- " + com.civileg.app.domain.entities.StepsBasisNotice.sheetLine(data.codeLabel))
         val basis = basisNotes(data)
         // The names are taken from the lines themselves, so the pointer can neither overclaim a line the sheet never
         // carried nor miss one it did: a result with no exponent on its distribution rows has two lines, and the

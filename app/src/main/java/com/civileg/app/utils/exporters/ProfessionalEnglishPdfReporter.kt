@@ -583,7 +583,7 @@ object ProfessionalEnglishPdfReporter {
                     "$designCode Two-Way Shear",
                     "Critical perimeter at d/2 from column"),
                 defaultStep(8, "Development Length",
-                    "Ld = (0.02 * db * fy) / sqrt(f'c) per code",
+                    "Ld = (0.02 * db * fy) / sqrt(f'c)",
                     "$designCode Development",
                     "Bar development in footing")
             )
@@ -710,7 +710,7 @@ object ProfessionalEnglishPdfReporter {
             )
             else -> listOf(
                 defaultStep(1, "Design Parameters",
-                    "Verify all input parameters per code requirements",
+                    "Verify all input parameters",
                     designCode,
                     "Parameter verification")
             )
