@@ -873,6 +873,7 @@ class BbsGeneratorTest {
         )
         val result = StrapFootingResult(
             code = com.civileg.app.domain.entities.DesignCode.ECP,
+            distanceBetweenColumnsMm = 5000.0,
             footing1 = pad(2000.0, 2000.0),
             footing2 = pad(1800.0, 1800.0),
             strapBeamWidth = 400.0,
@@ -886,7 +887,7 @@ class BbsGeneratorTest {
             utilizationRatio = 0.7
         )
 
-        val entries = BbsGenerator.generateStrapFootingBbs("SF1", result, distanceMm = 5000.0)
+        val entries = BbsGenerator.generateStrapFootingBbs("SF1", result)
 
         // 2 pad directions per pad + strap top and bottom
         assertEquals(6, entries.size)

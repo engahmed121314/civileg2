@@ -372,7 +372,7 @@ fun StrapFootingScreen(
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generateStrapFootingBbs(
-                            "SF1", res, designedDistanceMm ?: return@runCatching emptyList<BbsEntry>()
+                            "SF1", res
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
@@ -381,7 +381,7 @@ fun StrapFootingScreen(
 
                     val boqRows = runCatching {
                         BoqEstimator.strapFootingRows(
-                            res, designedDistanceMm?.div(1000.0) ?: return@runCatching emptyList<BoqRow>(), "SF1"
+                            res, "SF1"
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {

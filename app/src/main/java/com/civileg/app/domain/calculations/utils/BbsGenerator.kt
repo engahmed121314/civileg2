@@ -1185,11 +1185,15 @@ object BbsGenerator {
      */
     fun generateStrapFootingBbs(
         mark: String,
-        result: StrapFootingResult,
-        distanceMm: Double
+        result: StrapFootingResult
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)
-        InputGuard.positive("distance", distanceMm)
+        // The distance comes from the result, never from the caller: a caller that passes its own number can schedule
+        // bars for a distance the design never ran on, and the schedule is what gets signed.
+        val distanceMm = InputGuard.positive(
+            "distanceBetweenColumnsMm",
+            InputGuard.notNull("distanceBetweenColumnsMm", result.distanceBetweenColumnsMm)
+        )
         InputGuard.positive("footing1Length", result.footing1.length)
 
         val entries = mutableListOf<BbsEntry>()

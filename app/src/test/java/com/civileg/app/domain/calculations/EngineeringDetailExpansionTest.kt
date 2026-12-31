@@ -328,7 +328,7 @@ class EngineeringDetailExpansionTest {
             col1W = 300.0, col1D = 600.0, col2W = 300.0, col2D = 700.0,
             soil = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, preferredDiameter = 18
         , coverMm = 50.0)
-        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF", r, 5000.0)
+        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF", r)
         assertEquals(bbs.sumOf { it.totalWeightKg }, r.steelWeight, 1e-6)
     }
 

@@ -178,6 +178,7 @@ class BoqEstimatorTest {
         )
         val result = StrapFootingResult(
             code = com.civileg.app.domain.entities.DesignCode.ECP,
+            distanceBetweenColumnsMm = 5000.0,
             footing1 = pad(2000.0, 2000.0), footing2 = pad(1800.0, 1800.0),
             strapBeamWidth = 400.0, strapBeamDepth = 800.0,
             strapTopReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
@@ -186,7 +187,7 @@ class BoqEstimatorTest {
             concreteVolume = 3.0, steelWeight = 250.0, utilizationRatio = 0.7
         )
 
-        val rows = BoqEstimator.strapFootingRows(result, distanceM = 5.0, mark = "SF1")
+        val rows = BoqEstimator.strapFootingRows(result, mark = "SF1")
 
         assertEquals(3, rows.size)
         // pads: 2*(2+2)*0.5 + 2*(1.8+1.8)*0.5 = 7.6; strap sides: 2*0.8*5 = 8.0

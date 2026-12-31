@@ -45,7 +45,6 @@ class StrapFootingViewModel @Inject constructor(
 
     private var lastFcu: Double = 0.0
     private var lastFy: Double = 0.0
-    private var lastDistanceMm: Double = 0.0
     private var lastInputs: List<Pair<String, String>> = emptyList()
 
     /** Bitmap captured from Compose drawing for PDF export. Set by Screen before calling exportToPdf. */
@@ -79,7 +78,6 @@ class StrapFootingViewModel @Inject constructor(
 
         lastFcu = fcu
         lastFy = fy
-        lastDistanceMm = distance
         lastInputs = listOf(
             "Column 1 Load" to "$col1Load kN",
             "Column 2 Load" to "$col2Load kN",
@@ -221,10 +219,10 @@ class StrapFootingViewModel @Inject constructor(
                     isSafe = res.isSafe,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res, lastDistanceMm)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res)
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.strapFootingRows(
-                        res, lastDistanceMm / 1000.0, "SF1"
+                        res, "SF1"
                     ),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
