@@ -351,6 +351,11 @@ class CalculatorEngine @Inject constructor(
          */
         val coverMm: Double? = null,
         /**
+         * The coating the development lengths on this result were computed for. Carried on the result so the report
+         * and the sheet can say which one they print, instead of each surface assuming uncoated.
+         */
+        val coating: CoatingType = CoatingType.UNCOATED,
+        /**
          * The crack-width check of the live beam page. Never null on a result this engine builds: when the check
          * could not run, [com.civileg.app.domain.entities.CrackWidthCheckResult.notComputed] carries the reason and
          * the page prints that reason instead of a width. A check that did not run is not a pass, and the verdict
@@ -3403,7 +3408,12 @@ class CalculatorEngine @Inject constructor(
         // ECP 4-2-2-1-6 item a keys the web-steel percentage floor to the link steel type. The page supplies it;
         // NOT_ENTERED keeps the plain-steel floor and the sentence that says the type was not entered.
         linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
-            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
+            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
+        // The bar coating the engineer declared. Every caller passed UNCOATED before the page collected one, so the
+        // epoxy factors the three engines already carry were unreachable; the default keeps every existing caller on
+        // the number it had.
+        coating: com.civileg.app.domain.entities.CoatingType =
+            com.civileg.app.domain.entities.CoatingType.UNCOATED
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -3583,7 +3593,7 @@ class CalculatorEngine @Inject constructor(
                         diagram = com.civileg.app.domain.calculations.beam.BeamBentUpBars.MomentDiagram(
                             momentAtSupportKnM = -topMoment, shearAtSupportKn = vu, ends = ends
                         ),
-                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED),
+                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, coating),
                         // The demand this section has to answer and the shear the concrete carries, as this engine
                         // computed them: the bars are placed for the web shear Vu - Vc and nothing else.
                         vuKn = vu, vcKn = vcWithLinks
@@ -4082,6 +4092,7 @@ class CalculatorEngine @Inject constructor(
             calculationSteps = steps,
             bentUp = bentUp,
             coverMm = cover,
+            coating = coating,
             deflectionCheck = defCheck
         )
     }

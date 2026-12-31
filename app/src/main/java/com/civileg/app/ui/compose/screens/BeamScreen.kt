@@ -148,6 +148,10 @@ fun BeamScreen(
     // on "plain steel" is a declaration the engineer never made, and it would move the design toward more steel
     // silently. Null is the page's "not entered", which the engine reads as NOT_ENTERED.
     var linkSteelType by remember { mutableStateOf<com.civileg.app.domain.calculations.beam.LinkSteelType?>(null) }
+    // The bar coating of the main steel. Unlike the exposure class and the link steel type this one opens on a value:
+    // uncoated is what every design used before the selector existed and it is the state in which the engines apply no
+    // coating factor, so a page that opened on nothing would refuse a design it used to run.
+    var coating by remember { mutableStateOf(com.civileg.app.domain.entities.CoatingType.UNCOATED) }
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
@@ -388,6 +392,41 @@ fun BeamScreen(
                 }
             }
 
+            item(key = "beam_coating") {
+                AppText(stringResource(R.string.beam_bar_coating), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                // Tagged by the enum, like the exposure chips: the labels are one word and not unique across the app.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        com.civileg.app.domain.entities.CoatingType.UNCOATED to R.string.beam_coating_uncoated,
+                        com.civileg.app.domain.entities.CoatingType.EPOXY_COATED to R.string.beam_coating_epoxy,
+                        com.civileg.app.domain.entities.CoatingType.GALVANIZED to R.string.beam_coating_galvanized
+                    ).forEach { (type, labelRes) ->
+                        FilterChip(
+                            selected = type == coating,
+                            onClick = {
+                                coating = type
+                                calculatedDiagramInputs = null
+                                viewModel.clearResult()
+                            },
+                            label = {
+                                AppText(
+                                    stringResource(labelRes),
+                                    fontSize = AppFontSize.Medium,
+                                    fontWeight = if (type == coating) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.weight(1f).testTag("beam_coating_" + type.name)
+                        )
+                    }
+                }
+            }
+
             item(key = "beam_rebar") {
                 AppText(stringResource(R.string.beam_rebar_selection), fontWeight = FontWeight.Bold)
                 ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label), { barDiameter = it; touch("barDiameter") }, Modifier.fillMaxWidth())
@@ -453,7 +492,8 @@ fun BeamScreen(
                             selectedSupport,
                             exposureClass,
                             linkSteelType
-                                ?: com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
+                                ?: com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
+                            coating
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

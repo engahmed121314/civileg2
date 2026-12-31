@@ -145,7 +145,11 @@ class BeamViewModel @Inject constructor(
         // declared; an untouched control is NOT_ENTERED, which keeps the plain-steel floor and the sentence saying
         // the type was not entered.
         linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
-            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
+            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
+        // The bar coating the page collects. Uncoated is what every design used before the selector existed, so it is
+        // the default and a caller that does not pass one gets the number it always got.
+        coating: com.civileg.app.domain.entities.CoatingType =
+            com.civileg.app.domain.entities.CoatingType.UNCOATED
     ) {
 
         viewModelScope.launch {
@@ -184,6 +188,7 @@ class BeamViewModel @Inject constructor(
                     supportType = supportType,
                     exposureClass = exposureClass,
                     linkSteelType = linkSteelType,
+                    coating = coating,
                     autoIncludeSelfWeight = true
                 ) }
                 
@@ -575,7 +580,8 @@ class BeamViewModel @Inject constructor(
                             resultsMap["Bent-up bars: basis"] = "a detailing choice of this app, not a code requirement (the code asks for shear " +
                                 "reinforcement, which the stirrups and the bent bars provide together); positions and the shear value from ${bu.reference}; which end takes " +
                                 "the bend is the app's choice"
-                            resultsMap["Bent-up bars: anchorage past the support axis"] = "${Math.ceil(bu.anchorageBeyondAxisMm).toInt()} mm still needed (Ld ${"%.0f".format(java.util.Locale.US, bu.anchorageRequiredMm)} mm)"
+                            resultsMap["Bent-up bars: anchorage past the support axis"] = "${Math.ceil(bu.anchorageBeyondAxisMm).toInt()} mm still needed (Ld ${"%.0f".format(java.util.Locale.US, bu.anchorageRequiredMm)} mm)" +
+                                coatingRow(res.coating)
                             resultsMap["Bent-up bars: stirrups"] = (if (bu.stirrupsReduced)
                                 "designed for the shear the bent bars leave: " + "%.0f".format(java.util.Locale.US, bu.stirrupSpacingUsedMm) +
                                     " mm instead of " + "%.0f".format(java.util.Locale.US, bu.stirrupSpacingFullDemandMm) +
@@ -639,7 +645,8 @@ class BeamViewModel @Inject constructor(
                             supportSpacingMm = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing,
                             midSpacingMm = res.stirrups.spacing, supportZoneMm = res.stirrups.condensationZoneLength,
                             code = res.code.name, fyMpa = lastFy, fcuMpa = lastFcu,
-                            stirrupSpacingNominal = res.stirrups.spacingIsNominal
+                            stirrupSpacingNominal = res.stirrups.spacingIsNominal,
+                            coating = res.coating
                         ) + beamReviewNotes(res).drop(1),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
@@ -707,4 +714,19 @@ class BeamViewModel @Inject constructor(
         }
         LocaleHelper.text("الجدول مرفوض: $field", "Schedule refused: $field")
     }
+
+    /**
+     * What the coating did to the development length printed beside this row. The engines apply a factor for an
+     * epoxy-coated bar and none for a galvanized one, so the sentence says which of the three this number was computed
+     * for and, where the coating is what moved it, says so. An uncoated bar needs no explanation: it is the length the
+     * code's own formula gives.
+     */
+    private fun coatingRow(coating: com.civileg.app.domain.entities.CoatingType): String = when (coating) {
+        com.civileg.app.domain.entities.CoatingType.UNCOATED -> ", computed for an uncoated bar"
+        com.civileg.app.domain.entities.CoatingType.EPOXY_COATED ->
+            ", computed for an epoxy-coated bar: the coating is what makes this length longer than the uncoated one"
+        com.civileg.app.domain.entities.CoatingType.GALVANIZED ->
+            ", computed for a galvanized bar: the app applies no factor for galvanizing, so this is the uncoated length"
+    }
+
 }
