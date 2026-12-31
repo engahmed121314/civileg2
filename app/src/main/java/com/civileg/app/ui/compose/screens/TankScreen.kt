@@ -422,7 +422,16 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
+                            // The figure is printed only when a bar schedule produced it, with the label that says so.
+                            // A design with no schedule printed "Steel (indicative ratio) 0.0 kg" here, over a sentence
+                            // saying no weight is computed: a zero standing in for a number, and a label naming a basis
+                            // the design does not have. The sheet already prints no line at all in that state.
+                            if (res.steelFromSchedule) {
+                                ResultRow(
+                                    stringResource(R.string.tank_steel_schedule_label),
+                                    "${"%.1f".format(res.steelWeight)} kg"
+                                )
+                            }
                             // The basis follows the figure: the schedule's total, or the statement that no schedule was
                             // issued and no weight is computed.
                             // The sentence and its Arabic resource are chosen by one rule, in two functions that
