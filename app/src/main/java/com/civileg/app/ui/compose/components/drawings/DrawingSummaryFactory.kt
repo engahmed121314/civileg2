@@ -190,10 +190,14 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         steelBasis = TankSteelBasis.note(result.steelFromSchedule, result.type.name.contains("CIRCULAR")),
         steelIsQuantity = result.steelFromSchedule,
         codeNotes = listOf(
-            if (result.steelFromSchedule)
-                "Steel weight is the bar schedule's total, count x cutting length x unit weight per row; cost unavailable"
-            else
-                "No steel weight is computed: this design issues no bar schedule; cost unavailable",
+            // One sentence about the steel, from the same function the page prints. The basis line above is gated on a
+            // printed figure (DrawingResultSummary.steelBasisLines), so on a design with no schedule this note is the
+            // sheet's only word on the absence - and it used to be a second, different word: the circular tank's sheet
+            // said "this design issues no bar schedule" over a design whose bars are designed and drawn, which is the
+            // claim TankSteelBasis.CIRCULAR_NOTE exists to replace. Cost is the one thing the basis sentence does not
+            // cover, so the figure's own sentence is not repeated here.
+            if (result.steelFromSchedule) "cost unavailable"
+            else TankSteelBasis.note(result.steelFromSchedule, result.type.name.contains("CIRCULAR")),
             // The same sentence the calculation step prints: the thickness rule is an app assumption, and a sheet that
             // stayed silent about it would read as a code value the reader can rely on.
             TankThicknessBasis.note(result.code, result.type.name.contains("CIRCULAR")),

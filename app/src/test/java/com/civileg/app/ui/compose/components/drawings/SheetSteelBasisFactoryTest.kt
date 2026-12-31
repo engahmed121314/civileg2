@@ -48,6 +48,17 @@ class SheetSteelBasisFactoryTest {
         )
         val summary = tankDrawingSummary(result)
         assertEquals(TankSteelBasis.CIRCULAR_NOTE, summary.steelBasis)
+        // The basis line is gated on a printed figure, so the sheet's notes are the only place this sentence reaches
+        // the paper. It has to be the circular sentence, and the sheet must not add a second one that blames the
+        // design: two excuses for one absence left the reader unsure whether the design failed or the page did.
+        assertTrue(
+            "the sheet's notes carry the circular sentence: ${summary.codeNotes}",
+            summary.codeNotes.contains(TankSteelBasis.CIRCULAR_NOTE)
+        )
+        assertTrue(
+            "and no note says the design issued no schedule: ${summary.codeNotes}",
+            summary.codeNotes.none { it.contains("this design issues no bar schedule") }
+        )
         assertFalse(summary.steelIsQuantity)
         assertEquals(0.0, summary.steelWeight, 0.0)
     }
