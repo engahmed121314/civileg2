@@ -71,7 +71,12 @@ interface SoilStructureInteraction {
         val verdict: String = "",
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
-        val calculationSteps: List<String> = emptyList()
+        val calculationSteps: List<String> = emptyList(),
+        /**
+         * الصفوف نفسها بالإنجليزية. تقرير PDF الإنجليزي يأخذ هذه القائمة؛ تسليمه القائمة العربية يطبع خطوات عربية
+         * على ورقة إنجليزية. فارغة تعني أن المحرك لا يملكها، فيقع المستهلك على العربية كما يفعل محرك فتحات الحوائط.
+         */
+        val calculationStepsEn: List<String> = emptyList()
     )
 
     fun design(inputs: Inputs): Result

@@ -187,7 +187,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     assessmentPending = res.bearingChecksPass,
                     drawingBitmap = drawingBitmap,
                     drawing = dxfDrawing,
-                    calculationNotes = res.calculationSteps,
+                    calculationNotes = res.calculationStepsEn.ifEmpty { res.calculationSteps },
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
                 )
