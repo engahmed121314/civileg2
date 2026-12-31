@@ -67,8 +67,11 @@ class SBCCombinedFootingHandCheckTest {
     }
 
     // Geometry around d/2 = 257.5 (d = 515, qu = 276.85, 400x400 column), 22.6.4.1 printed. A cut edge removes its side of the perimeter
-    // and the area inside the section is along*across; interior alpha_s 40, one cut edge 30; two or more cut edges are not assessed (assessed = false).
-    // The unassessed reason is page copy and its wording is deliberately not pinned here: the rule is that the page states the check that did not run, not a verdict word. Only the clause it names is pinned.
+    // and the area inside the section is along*across; interior alpha_s 40, one cut edge 30, and since 31 Dec a perimeter cut by more
+    // than one footing edge is the corner case - alpha_s 20, 22.6.5.3 - and is assessed rather than declined.
+    // The two multi-cut geometries are NOT the same shape and the note says which one it took: the end edge with both side edges
+    // leaves one plane at the footing width, both side edges with no end cut leave two parallel planes at twice the width. Both are
+    // pinned below, because a single-shape assertion would have passed while the other shape printed a false sentence.
     @Test fun sectionGeometryAroundHalfD() {
         val f = SBCFooting()
         // end overhang 300 >= d/2, width 2100: 4 sides, bo 3660, Vu 768.2 kN, 0.408 MPa
@@ -79,19 +82,23 @@ class SBCCombinedFootingHandCheckTest {
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 200.0, 2100.0).let {
             assertEquals(2630.0, it.criticalPerimeter, 0.01); assertEquals(0.578, it.appliedShear, 0.003)
         }
-        // width 800: both side margins 200 < d/2: no verified method -> assessed = false, reason given (neither PASS nor FAIL)
+        // width 800, end overhang 750 >= d/2 so the end edge does not cut: both side margins 200 < d/2 cut, which is the
+        // two-plane geometry - bo = 2 x across = 2 x 800 = 1600, alpha_s 20, assessed.
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
-            assertEquals(false, it.assessed)
-            // isSafe is not pinned: SBC footing punching answers isSafe = true for a case it declined to check, which is an open row
-            // in its own right, and a test that pins today's answer would break the moment that row is settled.
-            val reason = it.notAssessedReason.orEmpty()
-            assertTrue(reason.isNotBlank() && reason.contains("SBC 304 22.6.5.3"))
+            assertEquals("both side edges cut is assessed, not declined", true, it.assessed)
+            assertEquals("two parallel planes at twice the width", 1600.0, it.criticalPerimeter, 0.01)
+            val note = it.warnings.joinToString(" ")
+            assertTrue("the note names the clause it takes the corner value from: $note", note.contains("22.6.5.3"))
+            assertTrue("and the shape this geometry leaves: $note", note.contains("two parallel planes"))
         }
-        // end overhang 150 on that narrow strip: also unsupported
+        // end overhang 150 < d/2 on that narrow strip: the end edge and both side edges cut, which is the one-plane
+        // geometry - bo = across = 800, alpha_s 20, assessed.
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
-            assertEquals(false, it.assessed)
-            // same reason as above: the wording is page copy, the clause number is the load-bearing part.
-            assertTrue(it.notAssessedReason.orEmpty().contains("SBC 304 22.6.5.3"))
+            assertEquals("the end edge with both side edges is assessed, not declined", true, it.assessed)
+            assertEquals("one plane at the footing width", 800.0, it.criticalPerimeter, 0.01)
+            val note = it.warnings.joinToString(" ")
+            assertTrue("the note names the clause it takes the corner value from: $note", note.contains("22.6.5.3"))
+            assertTrue("and the shape this geometry leaves: $note", note.contains("single plane"))
         }
         // width 915 (margin 257.5 = d/2): not cut, full section
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 915.0).let {
@@ -100,18 +107,25 @@ class SBCCombinedFootingHandCheckTest {
     }
 
     // One cut edge at EACH end column is two separate supported cases (alpha_s 30 each), not a multiple cut on one column.
-    // Multiple cuts on ONE column's own perimeter (both side edges, or end edge plus a side edge) are not assessed.
-    @Test fun oneCutAtEachEndIsAssessedButMultipleCutsAtOneColumnIsNot() {
+    // Multiple cuts on ONE column's own perimeter are the corner case (alpha_s 20) and are assessed, in one of two shapes -
+    // so this test now pins the shape each geometry takes instead of pinning that neither is assessed.
+    @Test fun oneCutAtEachEndIsOneShapeAndBothSideEdgesIsAnother() {
         val f = SBCFooting()
         val left = f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
         val right = f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
         listOf(left, right).forEach {
             assertEquals(true, it.assessed); assertEquals(2530.0, it.criticalPerimeter, 0.01); assertEquals(0.610, it.appliedShear, 0.003)
         }
-        // end edge (150 < d/2) plus both side edges (margin 200 < d/2) on the same column: not assessed
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let { assertEquals(false, it.assessed) }
-        // both side edges only (end overhang 750 >= d/2): still two cut edges on one column, not assessed
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let { assertEquals(false, it.assessed) }
+        // end edge (150 < d/2) plus both side edges (margin 200 < d/2) on the same column: one plane at the width
+        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
+            assertEquals(true, it.assessed); assertEquals(800.0, it.criticalPerimeter, 0.01)
+            assertTrue(it.warnings.joinToString(" ").contains("single plane"))
+        }
+        // both side edges only (end overhang 750 >= d/2): two parallel planes at twice the width
+        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let {
+            assertEquals(true, it.assessed); assertEquals(1600.0, it.criticalPerimeter, 0.01)
+            assertTrue(it.warnings.joinToString(" ").contains("two parallel planes"))
+        }
         // the hand case design has one cut at col 2 only and nothing unassessed
         assertEquals(emptyList<String>(), r.assessmentIncomplete)
     }
