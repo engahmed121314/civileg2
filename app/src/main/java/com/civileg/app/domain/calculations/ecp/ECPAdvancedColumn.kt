@@ -637,7 +637,14 @@ class ECPAdvancedColumn(
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeight / unsupportedLength,
-            concreteVolumePerMeter = Ag / 1e6
+            concreteVolumePerMeter = Ag / 1e6,
+            // 6-38's design moment, the largest of its four candidates, carried on the result so the card can print it.
+            // It exists only where a second-order moment does: a short column never enters 6-38, and a null says that
+            // instead of a number that would read as the first-order moment. SBCAdvancedColumn and ACIAdvancedColumn
+            // carry the same pair, and this engine was leaving it null on every column - so the card's
+            // "Design moment X = delta x M2" row could never appear on ECP while it did on the other two codes.
+            designMomentX = if (isSlender) designMomentX else null,
+            designMomentY = if (isSlender) designMomentY else null
         )
     }
     
