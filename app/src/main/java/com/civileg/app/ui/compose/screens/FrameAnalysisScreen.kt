@@ -3006,7 +3006,7 @@ private fun SlendernessCard(
                     val neglect = c.slendernessClass == SlendernessClass.Short
                     AppText(
                         stringResource(if (neglect) R.string.frame_slender_sbc_neglect else R.string.frame_slender_sbc_consider),
-                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
                         color = if (neglect) ThemeColors.safeColor() else ThemeColors.warningColor()
                     )
                 } else {
