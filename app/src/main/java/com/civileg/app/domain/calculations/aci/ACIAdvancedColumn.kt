@@ -49,8 +49,27 @@ class ACIAdvancedColumn : ColumnDesign {
         private const val EPSILON_CU = 0.003       // ACI 22.2.2.1 - max concrete strain
         private const val EPSILON_T_MIN = 0.005    // tension-controlled limit (ACI 21.2.2)
         private const val EPSILON_TY = 0.002       // compression-controlled limit (ACI Table 21.2.2)
-        private const val NS_LIMIT = 22.0          // tied columns (ACI 22.4.2.1)
-        private const val NS_LIMIT_SPIRAL = 28.0   // spiral columns (ACI 22.4.2.1)
+        /**
+         * ACI 318M-14 6.2.5(a): a column not braced against sidesway may neglect slenderness while k lu / r is not
+         * over 22.
+         */
+        private const val SLENDERNESS_LIMIT_UNBRACED = 22.0
+
+        /**
+         * ACI 318M-14 6.2.5(b): a column braced against sidesway may neglect slenderness while k lu / r is not over
+         * 34 + 12(M1/M2), and the clause caps that at 40.
+         *
+         * This page forms no M1/M2: the moments it holds are an envelope of the load cases, not one case's two end
+         * moments, and a ratio taken from an envelope would be a guess wearing a clause number. So the limit taken is
+         * the branch's floor, 34, which is the conservative end of it.
+         *
+         * The limits were 22 tied and 28 spiral, cited to 22.4.2.1. In the print, 22.4.2 is "Maximum axial compressive
+         * strength" - Table 22.4.2.1 caps Pn at 0.80Po tied and 0.85Po spiral - and 6.2.5 is the slenderness rule. It
+         * has no spiral branch, and 28 appears nowhere in it: a column the code calls slender was being treated as
+         * short and skipped the second-order check. The 0.85 is the spiral factor on the axial cap and grants no
+         * slenderness allowance; the two numbers are separate and are now kept apart.
+         */
+        private const val SLENDERNESS_LIMIT_BRACED = 34.0
         private const val ES = 200_000.0           // Steel modulus of elasticity (MPa)
         private const val LAMBDA = 1.0             // Normal-weight concrete (ACI 19.2.4.1)
         private const val CLEAR_COVER = 40.0       // mm - ACI 20.6.1
@@ -190,7 +209,7 @@ class ACIAdvancedColumn : ColumnDesign {
                 return ACIColumn.SlendernessEffect(
                     assessed = true,
                     slendernessRatio = lam,
-                    isSlender = !isShortColumn(lam, isSpiral),
+                    isSlender = !isShortColumn(lam, isSway),
                     criticalLoadKn = pcKn,
                     // 6.2.5.1 gives a circle its own item (b) and every other shape item (c), and a circle keeps (b):
                     // its sqrt(Ig/Ag) is exactly 0.25 D, so the two rules agree and the clause should say which one the
@@ -203,11 +222,23 @@ class ACIAdvancedColumn : ColumnDesign {
             axisY = effectAbout(false)
         }
         val slendernessRatio = maxOf(axisX.slendernessRatio, axisY.slendernessRatio)
-        val short = isShortColumn(slendernessRatio, isSpiral)
+        val short = isShortColumn(slendernessRatio, isSway)
 
         if (!short) {
             warnings.add("⚠️ عمود نحيف! يجب مراعاة التأثيرات من الدرجة الثانية (P-Delta)")
-            codeNotes.add(String.format("ACI 318-22.4: Slenderness ratio λ=%.1f > %.0f", slendernessRatio, if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT))
+            val slendernessLimitUsed =
+                if (isSway) SLENDERNESS_LIMIT_UNBRACED else SLENDERNESS_LIMIT_BRACED
+            codeNotes.add(String.format(
+                "ACI 318M-14 6.2.5%s: k lu / r = %.1f > %.0f, so second-order effects are considered. %s",
+                if (isSway) "(a)" else "(b)", slendernessRatio, slendernessLimitUsed,
+                if (isSway) {
+                    "The clause permits 22 for a column not braced against sidesway."
+                } else {
+                    "The clause permits 34 + 12(M1/M2) up to 40 for a braced column; this page forms no M1/M2, so it " +
+                        "takes the floor of 34. 6.2.5 has no spiral branch, and 0.85 in Table 22.4.2.1 is the spiral " +
+                        "factor on the axial cap Pn, not a slenderness allowance."
+                }
+            ))
         }
 
         // ── Step 2: Moment magnification for slender columns, each axis on its own Pc ──
@@ -479,11 +510,15 @@ class ACIAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * Check if the column is short per ACI 22.4.2.1
-     * λ ≤ 22 for tied columns, λ ≤ 28 for spiral columns
+     * Check if the column is short per ACI 318M-14 6.2.5.
+     *
+     * Slenderness effects may be neglected while k lu / r is not over 22 for a column not braced against sidesway
+     * (6.2.5a) or 34 + 12(M1/M2) for a braced one (6.2.5b, not above 40). The braced branch is taken at its floor of
+     * 34 - see [SLENDERNESS_LIMIT_BRACED] for why this page does not form the ratio. The section's shape does not
+     * enter the limit: 6.2.5 has no spiral branch.
      */
-    fun isShortColumn(slendernessRatio: Double, isSpiral: Boolean): Boolean {
-        val limit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
+    fun isShortColumn(slendernessRatio: Double, isSway: Boolean): Boolean {
+        val limit = if (isSway) SLENDERNESS_LIMIT_UNBRACED else SLENDERNESS_LIMIT_BRACED
         return slendernessRatio <= limit
     }
 
