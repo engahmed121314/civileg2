@@ -43,8 +43,6 @@ class StrapFootingViewModel @Inject constructor(
     private val _isExporting = MutableLiveData(false)
     val isExporting: LiveData<Boolean> = _isExporting
 
-    private var lastFcu: Double = 0.0
-    private var lastFy: Double = 0.0
     private var lastDistanceMm: Double = 0.0
     private var lastInputs: List<Pair<String, String>> = emptyList()
 
@@ -77,8 +75,6 @@ class StrapFootingViewModel @Inject constructor(
         ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ) {
 
-        lastFcu = fcu
-        lastFy = fy
         lastDistanceMm = distance
         lastInputs = listOf(
             "Column 1 Load" to "$col1Load kN",
@@ -143,10 +139,12 @@ class StrapFootingViewModel @Inject constructor(
             topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,
-            // The design's own materials, carried on the result; the screen's values are the fallback for a result saved
-            // before the result carried them.
-            fyMpa = r.fyMpa.takeIf { it > 0.0 } ?: lastFy,
-            fcuMpa = r.fcuMpa.takeIf { it > 0.0 } ?: lastFcu,
+            // The design's own materials, and only those. The sheet used to fall back to the strengths this view model
+            // happened to hold, so a lap length on a signed drawing could come from a value no design produced; the
+            // fallback is gone and a record that carries none now makes the sheet say so (see strapFootingSheet's
+            // LAP NOT COMPUTED note) instead of borrowing a number from the caller.
+            fyMpa = r.fyMpa,
+            fcuMpa = r.fcuMpa,
             code = when (r.code) {
                 DesignCode.ACI -> "ACI"
                 DesignCode.SBC -> "SBC"
