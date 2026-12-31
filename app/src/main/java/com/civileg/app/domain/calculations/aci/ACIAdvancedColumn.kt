@@ -29,9 +29,9 @@ class ACIAdvancedColumn : ColumnDesign {
     internal fun steelRatioCheck(agMm2: Double, astProvidedMm2: Double, isSeismicZone: Boolean): SteelRatioCheck {
         val limit = if (isSeismicZone) 0.06 else 0.08
         val clause = if (isSeismicZone)
-            "ACI 318M-14 18.7.4.1, column of a special moment frame: Ast at least 0.01Ag and not more than 0.06Ag"
+            "ACI 318 18.7.4.1, column of a special moment frame: Ast at least 0.01Ag and not more than 0.06Ag"
         else
-            "ACI 318M-14 10.6.1.1: Ast at least 0.01Ag and not more than 0.08Ag"
+            "ACI 318 10.6.1.1: Ast at least 0.01Ag and not more than 0.08Ag"
         val ratio = if (agMm2 > 0.0) astProvidedMm2 / agMm2 else 0.0
         return SteelRatioCheck(
             ratioPercent = ratio * 100.0,
