@@ -125,9 +125,23 @@ class PostTensionedTest {
         assertEquals(0.48, p.transferCompRatio, 1e-12)      // Table 5-1 row 3-a: 0.48 fcui
         assertEquals(0.22, p.transferTensionFactor, 1e-12)  // Table 5-1 row 3-c: 0.22 sqrt(fcui)
         assertEquals(0.40, p.serviceCompRatio, 1e-12)       // Table 5-1 row 4-b: 0.40 fcu
-        assertEquals(0.45, p.serviceTensionFactor, 1e-12)   // Table 5-1 row 5-b: k=0.75 x fctr=0.6 sqrt(fcu)
+        assertEquals(0.60, p.serviceTensionFactor, 1e-12)   // Table 5-1 row 5, note: k=1.00 x fctr=0.6 sqrt(fcu)
+        assertEquals(0.45, p.serviceTensionFactorSlab, 1e-12) // same note: k=0.75, flat slabs only
         assertEquals(0.75, p.jackingFpkRatio, 1e-12)        // Table 5-2 row 1: 0.75 fpu
         assertEquals(0.90, p.jackingFp01kRatio, 1e-12)      // Table 5-2 row 1: 0.90 fpy
+    }
+
+    @Test
+    fun `C-11 service tension factor is 1_00 for every member type this page offers`() {
+        // ECP 203-2025 Table 5-1 row 5 and its note: ft <= k x fctr with
+        // fctr = 0.6 sqrt(fcu); k = 0.75 for flat slabs and k = 1.00 for every other section.
+        // None of the nine element types is a flat slab, so all take k = 1.00:
+        // fcu = 40 -> 0.60 x 6.324555 = 3.794733 MPa. The 0.45 (k = 0.75) branch stays for the
+        // flat-slab type that does not exist yet.
+        for (type in PostTensionedElementType.entries) {
+            val input = beamInput().copy(elementType = type)
+            assertEquals(3.794733, ecp.checkStresses(input, ecp.calculateLosses(input)).allowableServiceTens, 1e-6)
+        }
     }
 
     @Test
@@ -182,12 +196,18 @@ class PostTensionedTest {
 
     @Test
     fun `stress check for a well proportioned beam is safe`() {
-        // Under the C-10 ECP limits (transfer tension 0.22√fcui and jacking
-        // 0.75 fpu, Tables 5-1/5-2 printed 5-6/5-7) 9 tendons is the
-        // well-proportioned case: transfer top tension −1.04 ≥ −1.245 and all
-        // service stresses within limits. 11 tendons overstress the top fibre
-        // at transfer (−1.59 < −1.245); the old count assumed 0.80 fpu jacking.
-        val input = beamInput(tendons = 9)
+        // Under the ECP limits (transfer tension 0.22√fcui, jacking 0.75 fpu;
+        // Tables 5-1 and 5-2) the well-proportioned count for this section is 8:
+        // transfer top tension 1.2047 MPa against the 1.2445 MPa limit, and every
+        // service stress inside its limit.
+        // The count was 9 while the service tension factor was 0.45 (k = 0.75).
+        // At k = 1.00 the service tension limit is higher, so the engine adopts a
+        // deeper drape for the same tendons - 232.375 mm becomes 247.000 mm at nine
+        // - and transfer tension rises with the drape. At k = 1.00 nine tendons is
+        // the first count that overstresses the top fibre at transfer (1.5384 >
+        // 1.2445); at 0.45 it was ten (1.2971 > 1.2445). The member did not become
+        // less safe: the old tension limit was holding the drape shallow.
+        val input = beamInput(tendons = 8)
         val losses = ecp.calculateLosses(input)
         val check = ecp.checkStresses(input, losses)
         assertTrue(check.overallSafe)
@@ -200,13 +220,21 @@ class PostTensionedTest {
     fun `allowable stresses follow ECP factors`() {
         val input = beamInput()
         val check = ecp.checkStresses(input, ecp.calculateLosses(input))
-        assertEquals(0.45 * kotlin.math.sqrt(input.fcu), check.allowableServiceTens, 1e-6)
+        assertEquals(0.60 * kotlin.math.sqrt(input.fcu), check.allowableServiceTens, 1e-6)
         assertEquals(0.40 * input.fcu, check.allowableServiceComp, 1e-6)
     }
 
     // ═══════════════════════════════════════════════════════════════
     // Ultimate strength
     // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `C-12 minimum average prestress follows the ECP slab value`() {
+        // ECP 203-2025 5-3-3-3-2: 0.90 N/mm2 on the slab section after total losses.
+        // 300 x 800 = 240000 mm2 -> 0.90 x 240000 / 1000 = 216.0 kN (206.4 kN at the old 0.86).
+        val input = beamInput()
+        assertEquals(216.0, ecp.getMinimumPrestress(input), 1e-6)
+    }
 
     @Test
     fun `flexural capacity is positive and required moment matches statics`() {
@@ -425,6 +453,14 @@ class PostTensionedTest {
     // ═══════════════════════════════════════════════════════════════
     // Deflection
     // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `C-13 deflection limit is L over 450 for a cantilever`() {
+        // ECP 203-2025 4-1-3-4-2: Eq [4-74] L/250 for beams and one- and two-way
+        // slabs, Eq [4-75] L/450 for cantilevers. Span 10 m -> 40.00 mm and 22.222 mm.
+        val cantilever = beamInput().copy(supportType = PTSupportType.Cantilever)
+        assertEquals(22.222222, ecp.calculateDeflection(cantilever, ecp.calculateLosses(cantilever)).allowableDeflection, 1e-6)
+    }
 
     @Test
     fun `prestress deflection is upward and total is within L over 250`() {
