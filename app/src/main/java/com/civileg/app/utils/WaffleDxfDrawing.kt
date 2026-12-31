@@ -88,7 +88,11 @@ object WaffleDxfDrawing {
         val secBand = ly * 0.42
         val dimBand = ly * 0.10
         val hTotal = secBand + ly + dimBand
-        val th = (max(w, hTotal) / 95.0).coerceIn(15.0, 150.0)
+        // The sheet's scale, and the text set in paper millimetres at it. The height used to be a fraction of the
+        // drawing - max(w, hTotal) / 95 - which on a page that needs 1:50 printed every label at 0.65 mm. A sheet's
+        // text is a size on the paper, not a fraction of the thing drawn: see PaperSheet.
+        val sheetScale = PaperSheet.scaleFor(w, hTotal)
+        val th = PaperSheet.at(PaperSheet.BODY_MM, sheetScale)
         val planY = secBand
         val planTop = planY + ly
 
@@ -209,30 +213,18 @@ object WaffleDxfDrawing {
             "Code: ${input.designCode.displayName}. Cover ${f0(input.clearCover)} mm. Rib spacing ${f0(sp)} mm, topping ${f0(ts)} mm, rib height ${f0(h)} mm."
         )
         notes += rowNotes
-        ex.flushDimensionText(th * 0.85)
-        val maxChars = ((w * 0.95) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
-        val wrapped = notes.flatMap { text ->
-            val outLines = mutableListOf<String>()
-            var cur = ""
-            text.split(' ').forEach { word ->
-                if (cur.isNotEmpty() && cur.length + 1 + word.length > maxChars) { outLines.add(cur); cur = word }
-                else cur = if (cur.isEmpty()) word else "$cur $word"
-            }
-            if (cur.isNotEmpty()) outLines.add(cur)
-            outLines
-        }
-        val extra = wrapped.size * th * 1.3 + th * 2.0
-        ex.addSheetFrame(
-            contentWidth = w,
-            contentHeight = hTotal,
+        ex.flushDimensionText(PaperSheet.at(2.2, sheetScale))
+        // The notes go to the shared paper rather than being wrapped and stacked here: it wraps them at the paper's
+        // own text height, hangs the band under the drawing, and names what does not fit in one line pointing at the
+        // report instead of cutting a sentence. The frame it draws is the paper's, not one this sheet asserts.
+        ex.sheet(
             title = "WAFFLE SLAB REVIEW SHEET",
-            subtitle = "Lx ${f0(lx)} x Ly ${f0(ly)} mm",
-            extraBottom = extra
+            widthMm = w,
+            heightMm = hTotal,
+            line1 = "Lx ${f0(lx)} x Ly ${f0(ly)} mm",
+            line2 = "",
+            summaryLines = notes,
+            bandShareOfPaper = 0.45
         )
-        var ny0 = -th * 2.0
-        wrapped.forEach { text ->
-            ex.addText(0.0, ny0, text, th * 0.7, "TEXT")
-            ny0 -= th * 1.3
-        }
     }
 }
