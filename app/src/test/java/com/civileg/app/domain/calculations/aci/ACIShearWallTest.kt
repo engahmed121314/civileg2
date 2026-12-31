@@ -139,10 +139,25 @@ class ACIShearWallTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun calculateFlexuralStrength_longerWall_higherMomentCapacity() {
-        val shortWall = wall.calculateFlexuralStrength(defaultInput(wallLength = 3000.0))
-        val longWall = wall.calculateFlexuralStrength(defaultInput(wallLength = 6000.0))
-        assertTrue("Longer wall should have higher moment capacity", longWall.first > shortWall.first)
+    fun calculateFlexuralStrength_reportsNoCapacityOnThisEngine() {
+        // The helper used to return a moment from a section at d = 0.8 Lw, a shear depth. There is no ACI wall
+        // flexural model, so it returns no number at all - not a zero, and not another code's section.
+        for (length in listOf(3000.0, 6000.0)) {
+            val (mn, pn) = wall.calculateFlexuralStrength(defaultInput(wallLength = length))
+            assertTrue("no moment capacity on a ${length} mm wall", mn.isNaN())
+            assertTrue("and no axial capacity either", pn.isNaN())
+        }
+    }
+
+    @Test
+    fun theWallVerdictIsIncompleteNotFailed() {
+        // A gap is not a failure: the wall's flexure could not be assessed, no row failed, so the verdict is the
+        // middle state and the report says which checks could not run.
+        val result = wall.designWall(defaultInput())
+        assertEquals(com.civileg.app.domain.ShearWallVerdict.INCOMPLETE, result.verdict)
+        assertTrue("no row failed: ${result.safetyChecks.filter { !it.isSafe }}",
+            result.safetyChecks.none { !it.isSafe })
+        assertTrue("and the gap is named", result.unassessed.any { it.startsWith("Flexure (ACI 318)") })
     }
 
     // ═══════════════════════════════════════════════════════════════
