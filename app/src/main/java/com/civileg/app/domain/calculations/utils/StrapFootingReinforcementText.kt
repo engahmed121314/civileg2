@@ -20,9 +20,20 @@ object StrapFootingReinforcementText {
      * Null rather than a sentence: a page whose engine recorded no stirrup draws no sheet at all
      * (`StrapFootingViewModel.buildDxfDrawing` refuses it), so neither surface may print a stirrup line there.
      */
-    fun stirrup(res: CalculatorEngine.StrapFootingResult): String? =
-        if (res.stirrupDiaMm > 0.0 && res.stirrupSpacingMm > 0.0)
-            "Ø${res.stirrupDiaMm.toInt()} @ ${res.stirrupSpacingMm.toInt()} mm" else null
+    fun stirrup(res: CalculatorEngine.StrapFootingResult): String? {
+        if (res.stirrupDiaMm <= 0.0 || res.stirrupSpacingMm <= 0.0) return null
+        val dia = res.stirrupDiaMm.toInt()
+        val spacing = res.stirrupSpacingMm.toInt()
+        // A stirrup row is a callout: count, diameter, spacing. It printed as "Ø8 @ 200 mm" - a diameter and a spacing
+        // with no count - which no reader and no checker can turn into a number of stirrups. The count is the stirrups
+        // across the strap span at this spacing, one at each end included; where the design carries no span, the row
+        // says so in words rather than inventing a count of one.
+        if (res.distanceMm <= 0.0) {
+            return "stirrups: spacing $spacing mm, count not stated (the design carries no span)"
+        }
+        val count = kotlin.math.floor(res.distanceMm / res.stirrupSpacingMm).toInt() + 1
+        return "${count}Ø${dia} @ $spacing mm"
+    }
 
     /**
      * The reinforcement rows of the strap report, in the order the screen card shows them.
