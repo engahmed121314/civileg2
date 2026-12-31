@@ -390,7 +390,23 @@ class BeamViewModel @Inject constructor(
             reviewNotes = beamReviewNotes(res)
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
+        //
+        // And the design's state travels in the file, not only on the page: the sheet's status line goes into the DXF
+        // header as $PROJECTNAME, and the items the review still has open go on a NOTES layer under the drawing. A DXF
+        // is handed to someone who draws from it and never saw the card, and it used to arrive with no mark on it.
+        val stateLine = beamReviewNotes(res).firstOrNull {
+            it.contains("NOT A FABRICATION DETAIL") || it.contains("NOT FOR CONSTRUCTION") || it.contains("PRELIMINARY")
+        }
+        val openItems = buildList {
+            (res.shearCodeReview?.unresolved ?: emptyList()).forEach { add("UNRESOLVED: $it") }
+            res.safetyChecks.filter { it.notAssessed }.forEach { add("NOT ASSESSED: ${it.name}") }
+            if (!res.codeAcceptanceComplete) {
+                add("PRELIMINARY: the code acceptance review of this design is incomplete - see the result card")
+            }
+        }
         return com.civileg.app.utils.DxfDrawable { exporter ->
+            exporter.headerState = stateLine
+            exporter.stateNotes = openItems
             section.exportToDxf(exporter)
         }
     }

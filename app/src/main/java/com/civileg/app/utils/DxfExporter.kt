@@ -827,6 +827,19 @@ class DxfExporter {
     /** Highest Y the drawing has reached (0 when nothing is drawn yet). */
     fun contentMaxY(): Double = if (boundsInitialized) maxY else 0.0
 
+    /**
+     * What this file is, carried in the file itself.
+     *
+     * A DXF is the one export that leaves the app and is drawn from by someone who never saw the page: the PDF and the
+     * sheet are stamped PRELIMINARY, and a DXF used to carry no mark at all. A drawing exported while a check was
+     * unassessed therefore arrived looking like a fabrication drawing. These two fields put the state where a reader of
+     * the file will meet it - [headerState] in the HEADER section as $PROJECTNAME, which every viewer shows, and
+     * [stateNotes] as text on a NOTES layer below the drawing, which is the same statement in the place a draughtsman
+     * looks. Neither adds a line or a shape: the geometry is untouched.
+     */
+    var headerState: String? = null
+    var stateNotes: List<String> = emptyList()
+
     private val usedLayers = linkedSetOf("0")
     private var currentLayer = "0"
     private var handleCounter = FIRST_ENTITY_HANDLE
@@ -972,6 +985,25 @@ class DxfExporter {
         }
     }
 
+    /**
+     * The state of the design as text on a NOTES layer, below the drawing.
+     *
+     * Written after the drawing has run, so it sits clear of the geometry and so the layer is one the file already
+     * uses, and it adds no line and no shape. A DXF is drawn from by someone who never saw the page; this is the
+     * statement the PDF and the sheet already carry, in the file that used to carry nothing.
+     */
+    private fun writeStateNotes() {
+        val lines = stateNotes.filter { it.isNotBlank() }
+        if (lines.isEmpty()) return
+        val height = 100.0
+        val x = if (boundsInitialized) minX else 0.0
+        // Anchored on the drawing's own lower edge, read before the first line moves it.
+        val y0 = (if (boundsInitialized) minY else 0.0) - height * 2.0
+        lines.forEachIndexed { i, line ->
+            addText(x = x, y = y0 - i * height * 1.6, text = line, height = height, layer = "NOTES")
+        }
+    }
+
     /** Serialize a [DxfDrawable] to a DXF string (no file I/O). Useful for tests/validation. */
     fun renderToString(
         drawing: DxfDrawable,
@@ -980,6 +1012,7 @@ class DxfExporter {
     ): String {
         reset()
         drawing.exportToDxf(this)
+        writeStateNotes()
         appendBbsTableToBuffer(bbsEntries, topMarks)
         return buildDocument()
     }
@@ -1892,6 +1925,11 @@ class DxfExporter {
         append("9\n\$PDMODE\n70\n0\n")
         append("9\n\$PDSIZE\n40\n0.0\n")
         append("9\n\$DWGCODEPAGE\n3\nANSI_1252\n")
+        // The state of the design, in the file's own header. $PROJECTNAME is a string header variable every DXF reader
+        // knows, and it is the field a draughtsman looks at when the file arrives without a covering note.
+        headerState?.takeIf { it.isNotBlank() }?.let {
+            append("9\n\$PROJECTNAME\n1\n").append(ascii(it)).append('\n')
+        }
         append("0\nENDSEC\n")
     }
 
