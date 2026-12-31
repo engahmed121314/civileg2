@@ -567,7 +567,7 @@ class PageArtifactTest {
         // The incomplete assessment, reached on purpose, and last so every artefact above is the good design's.
         //
         // The header "ASSESSMENT INCOMPLETE - a check was not performed" prints only when a check was declined and no
-        // listed check failed (footingAssessmentIncomplete, DrawingSummaryFactory.kt:78-85), and the card under it is
+        // listed check failed (footingAssessmentIncomplete, domain/calculations/base/FootingAssessment.kt), and the card under it is
         // what names the check. The declined check is punching: the critical section at d/2 from the column face has
         // to fit inside the footing, the plan comes from the bearing area and is deliberately never widened to make
         // the check fit, and when it does not fit the check is returned not-assessed with its reason
