@@ -2210,10 +2210,20 @@ class PageArtifactTest {
         runCatching { k.scrollTo(button) }
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        // What this page owes, before the page is accused of not producing it. The sentence below used to read "its
+        // contract still asks for <name>" on every page, and it never opened the contract: concrete_mix's line in
+        // tools/ci/page-artifact-contract.txt has no 03-drawing.dxf - the file says in its own words that the mix page
+        // reports a proportion and carries no reinforcement - and the harness told it that it did. A page the contract
+        // excuses a drawing owes no button, and its silence is the contract's answer, not a failure of the page.
+        if (page in pagesOwingNoDxf) {
+            k.write(name + ".txt",
+                "file=none\nreason=the page owes no drawing: its contract line does not ask for " + name + "\n")
+            return true
+        }
         k.write(name + ".txt",
-            "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
+            "file=none\nreason=the page offers no export button for " + name + "\n"
         )
-        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
+        k.failures += "DXF: the page offers no export button for " + name
         return true
     }
 
