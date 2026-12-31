@@ -57,6 +57,21 @@ class ACIAdvancedSlab(
     private fun effectiveDepth(thicknessMm: Double, coverMm: Double, barDiameterMm: Double): Double =
         thicknessMm - coverMm - barDiameterMm / 2.0
 
+    /**
+     * The assumption every effective depth on this page rests on, printed where the depth is formed. `d` needs a bar
+     * and the bar is chosen from the steel `d` produces, so the diameter is an assumption rather than the design's own
+     * bar; the page states it the way it states its other assumptions, instead of leaving a literal in the code.
+     */
+    private fun assumedBarNotes(vararg diameters: Double): List<String> {
+        val bars = diameters.joinToString(" and ") { String.format("\u03a6%.0f", it) }
+        return listOf(
+            String.format(
+                "Effective depth formed on an assumed %s bar: d = h - cover - \u03a6/2. The bar the design selects " +
+                    "for this region may differ.", bars),
+            String.format(
+                "\u0627\u0644\u0639\u0645\u0642 \u0627\u0644\u0641\u0639\u0627\u0644 \u0645\u062d\u0633\u0648\u0628 \u0639\u0644\u0649 \u0633\u064a\u062e \u0645\u0641\u062a\u0631\u0636 %s: d = h - \u0627\u0644\u063a\u0637\u0627\u0621 - \u03a6/2\u060c \u0648\u0642\u062f \u064a\u062e\u062a\u0644\u0641 \u0627\u0644\u0633\u064a\u062e \u0627\u0644\u0630\u064a \u064a\u062e\u062a\u0627\u0631\u0647 \u0627\u0644\u062a\u0635\u0645\u064a\u0645 \u0644\u0647\u0630\u0647 \u0627\u0644\u0645\u0646\u0637\u0642\u0629.", bars))
+    }
+
     private val baseSlab = ACISlab()
 
     companion object {
@@ -183,7 +198,7 @@ class ACIAdvancedSlab(
         codeNotes.add(ACI_DEFLECTION_SCOPE_NOTE_AR)
         // The punching check's own working belongs on the page with every other check's notes: the notes card at the
         // foot of the results prints this list. It was built inside checkPunchingShear and returned to nobody.
-        codeNotes.addAll(punchingCheck?.codeNotes.orEmpty())
+        codeNotes.addAll(punchingCheck?.codeNotes.orEmpty().distinct())
 
         return AdvancedSlabResult(
             slabType = slabType,
@@ -312,6 +327,7 @@ class ACIAdvancedSlab(
         // design chooses this slab's bar from the steel it needs, which is computed from this d, so the chosen bar
         // is the sibling row's work.
         val d = effectiveDepth(h, coverMm, 12.0)
+        codeNotes.addAll(assumedBarNotes(12.0))
 
         // حساب Rn و ρ بطريقة ACI Rn-ρ
         val (rho, asRequired, Rn) = computeRnRho(muMax, fcPrime, fy, d)
@@ -437,6 +453,7 @@ class ACIAdvancedSlab(
         // the steel it needs, computed from these depths, so the chosen bar is the sibling row's work.
         val dDrop = effectiveDepth(hTotal, coverMm, 16.0)
         val dSlab = effectiveDepth(h, coverMm, 12.0)
+        codeNotes.addAll(assumedBarNotes(16.0, 12.0))
 
         // تصميم العزم السالب (منطقة البلاطة المنخفضة - d أكبر)
         val muNegMax = max(muCsNeg, muMsNeg)
@@ -632,6 +649,7 @@ class ACIAdvancedSlab(
         // literal - and the bar row (todo-01M93MND5S4BMGKENW8PP99B9G) settles it for both by taking the region's
         // chosen bar.
         val d = effectiveDepth(toppingThickness, coverMm, 6.0)
+        codeNotes.addAll(assumedBarNotes(6.0))
         val b = 1000.0
         val span_m = ribSpacing / 1000.0
 
@@ -762,6 +780,7 @@ class ACIAdvancedSlab(
         // still a literal - the punching check runs before any bar is chosen - and the sibling row replaces it
         // with the bar the design chose.
         val d = effectiveDepth(h, coverMm, 12.0)
+        codeNotes.addAll(assumedBarNotes(12.0))
         val lambda = 1.0  // ACI 22.6.5.2: λ=1 للخرسانة العادية
 
         // محيط الاختراق عند d/2 من وجه العمود - ACI 22.6.4
@@ -1018,6 +1037,7 @@ class ACIAdvancedSlab(
         // literal - the bar is chosen from the steel this d produces - and the sibling row replaces it with the
         // bar the design chose.
         val d = effectiveDepth(thickness, coverMm, 12.0)
+        codeNotes.addAll(assumedBarNotes(12.0))
         val b = 1000.0
         val Mu_Nmm = Mu * 1e6
 
