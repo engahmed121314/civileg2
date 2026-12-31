@@ -2780,6 +2780,7 @@
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
+    <string name="adv_col_he_basis_aci">k = 1.0 for a nonsway member (6.6.4.4.3), which the clause permits and its commentary recommends for a braced member; a sway member takes k from the alignment chart, at least 1.0. A lower nonsway k needs a frame analysis with Ec from 19.2.2 and I from 6.6.3.1.1, which this page does not run.</string>
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the column is not designed. ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists.</string>
     <string name="column_bracing">Frame bracing</string>

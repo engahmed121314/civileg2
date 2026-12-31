@@ -424,9 +424,11 @@ class ACIAdvancedColumn : ColumnDesign {
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * Calculate effective length factor K from end conditions.
-     * Uses simplified alignment chart values per ACI 22.4.2.
-     * Returns K factor and whether the frame is considered sway.
+     * Calculate effective length factor k from end conditions.
+     *
+     * A nonsway member takes k = 1.0, which ACI 318M-14 6.6.4.4.3 permits and whose commentary recommends for a braced
+     * member. A sway member takes the alignment chart's value, floored at 1.0 as the same clause requires.
+     * Returns the k factor and whether the frame is considered sway.
      */
     fun calculateEffectiveLengthFactor(endConditions: ColumnEndConditions): Pair<Double, Boolean> {
         val kTop = endConditions.topCondition.effectiveLengthFactor
@@ -447,18 +449,16 @@ class ACIAdvancedColumn : ColumnDesign {
             else -> false
         }
 
-        // For non-sway frames, limit K to [0.5, 1.0]
-        // For sway frames, K ≥ 1.0
-        //
-        // OPEN ITEM: both halves of that sentence are this app's own rule. The clause they are supposed to come from
-        // has not been read - no ACI 318 print is in hand - so the numbers stay exactly as they are until someone
-        // reads it. SBC 304-CR-18 6.6.4.4.3, which follows the ACI 318-14 numbering, permits k = 1.0 for nonsway
-        // members and requires at least 1.0 for sway members; that is not the same statement as the clamp below and
-        // does not license changing it.
+        // ACI 318M-14 6.6.4.4.3: for nonsway members k shall be permitted to be taken as 1.0, and for sway members k
+        // shall be at least 1.0. The commentary to that clause recommends 1.0 for a braced member, and adds that a lower
+        // value has to come from a frame analysis with Ec per 19.2.2 and I per 6.6.3.1.1 - an analysis this page does
+        // not run, so 1.0 is both the value the clause permits and the only one this page can support. A sway member
+        // keeps the chart, because there 1.0 is the floor and not the answer, and it is the one case the columns page
+        // cannot form for itself.
         val kEffective = if (isSway) {
             max(1.0, kAvg)
         } else {
-            kAvg.coerceIn(0.5, 1.0)
+            1.0
         }
 
         return Pair(kEffective, isSway)

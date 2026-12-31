@@ -1466,6 +1466,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                         stringResource(R.string.adv_col_he_basis)
                     )
                 }
+                // The same row on the other code whose two doors could disagree about the length. ACI 318M-14 6.6.4.4.3
+                // permits k = 1.0 for a nonsway member and its commentary recommends it for a braced one, and the
+                // advanced page now returns exactly that, so the row states the mechanism instead of leaving the reader
+                // to guess which route the number came from. The reason the other route is not used - a lower k needs a
+                // frame analysis this page does not run - is on the row itself, in one sentence.
+                if (form.colCode == DesignCode.ACI) {
+                    ResultRow(
+                        "\u2066Effective length basis / \u2067أساس الطول الفعال\u2069\u2069",
+                        stringResource(R.string.adv_col_he_basis_aci)
+                    )
+                }
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
                 r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
                 r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
