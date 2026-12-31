@@ -142,6 +142,12 @@ class CalculateElementBoqTest {
         // the app's 3% concrete waste, so the quantity is the ring times 1.03 = 8.36875.
         val wall = items.single { it.itemId == "TNK_WALL_001" }
         assertEquals((4.0 * 3.0 - 3.5 * 2.5) * 2.5 * 1.03, wall.quantity, 1e-9)
+        // The row carries the formula it bills, so a change back to the perimeter model fails on the stated shape and
+        // not on a number the next reader has to re-derive to notice.
+        assertTrue(
+            "the wall row states the ring it bills: ${wall.codeReference}",
+            wall.codeReference?.contains("L - 2t") == true
+        )
 
         // Outer 2*(4+3)*2.5 = 35, inner 2*(3.5+2.5)*2.5 = 30, base edge 2*(4+3)*0.3 = 4.2, so 69.2 m2 of form.
         val formwork = items.single { it.itemId == "TNK_FORM_001" }

@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.tankFixture
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import org.junit.Assert.assertEquals
@@ -29,14 +30,7 @@ class BoqEstimatorTest {
 
     @Test
     fun `tank boq includes wall and base formwork`() {
-        val result = TankResult(
-            type = TankType.UNDERGROUND,
-            length = 4.0, width = 3.0, height = 2.5,
-            wallThickness = 250.0, baseThickness = 300.0, // mm, the unit TankResult carries
-            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
-            isSafe = true, concreteVolume = 12.0, steelWeight = 600.0,
-            cost = 0.0, code = DesignCode.ECP
-        )
+        val result = tankFixture()
 
         val rows = BoqEstimator.tankRows(result, "T1")
 
@@ -52,13 +46,9 @@ class BoqEstimatorTest {
 
     @Test
     fun `a circular tank's base edge formwork is the circumference at the base thickness`() {
-        val result = TankResult(
-            type = TankType.CIRCULAR_UNDERGROUND,
-            length = 6.0, width = 6.0, height = 3.0,
-            wallThickness = 275.0, baseThickness = 600.0, // mm, the unit TankResult carries
-            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
-            isSafe = true, concreteVolume = 33.3, steelWeight = 0.0,
-            cost = 0.0, code = DesignCode.ECP
+        val result = tankFixture(
+            type = TankType.CIRCULAR_UNDERGROUND, lengthM = 6.0, widthM = 6.0, heightM = 3.0,
+            wallMm = 275.0, baseMm = 600.0, concreteVolumeM3 = 33.3, steelWeightKg = 0.0
         )
 
         val rows = BoqEstimator.tankRows(result, "T1")

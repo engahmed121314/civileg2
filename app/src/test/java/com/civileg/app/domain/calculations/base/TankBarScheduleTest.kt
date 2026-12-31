@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.calculations.tankFixture
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
-import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -19,13 +19,7 @@ class TankBarScheduleTest {
     private fun rectangular(
         coverMm: Double = 35.0,
         horizontalBars: Boolean = true
-    ) = CalculatorEngine.TankResult(
-        type = CalculatorEngine.TankType.UNDERGROUND,
-        length = 4.0, width = 3.0, height = 2.5,
-        wallThickness = 0.25, baseThickness = 0.30,
-        wallReinforcement = CalculatorEngine.ReinforcementBar(diameter = 12, spacing = 200.0),
-        baseReinforcement = CalculatorEngine.ReinforcementBar(diameter = 12, spacing = 200.0),
-        isSafe = true, concreteVolume = 12.0, steelWeight = 600.0, cost = 0.0, code = DesignCode.ECP,
+    ) = tankFixture(
         coverMm = coverMm,
         wallHorizontalBar = if (horizontalBars) {
             CalculatorEngine.ReinforcementBar(diameter = 10, spacing = 250.0)
