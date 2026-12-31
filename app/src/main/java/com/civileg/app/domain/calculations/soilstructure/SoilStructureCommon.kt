@@ -101,10 +101,8 @@ internal object SoilStructureCommon {
         val thicknessBelowMinimum = thicknessMinimumMm > 0.0 && inputs.foundationThicknessMm < thicknessMinimumMm
         if (thicknessMinimumMm > 0.0) {
             steps.add("سماكة القاعدة (البند \u200e6-7-1\u200e item 5): المطلوب لا يقل عن ${n0(thicknessFloorMm)} مم ولا عن البعد الأصغر للعمود ${n0(columnSmallerMm)} مم، فالحد ${n0(thicknessMinimumMm)} مم، والمُدخل ${n0(inputs.foundationThicknessMm)} مم: " + if (thicknessBelowMinimum) "أقل من الحد" else "لا يقل عن الحد")
-            stepsEn.add("Footing thickness (clause 6-7-1 item 5): not less than ${n0(thicknessFloorMm)} mm and not less than the smaller column dimension ${n0(columnSmallerMm)} mm, so the minimum is ${n0(thicknessMinimumMm)} mm against ${n0(inputs.foundationThicknessMm)} mm entered: " + if (thicknessBelowMinimum) "below the minimum" else "at or above it")
         } else {
             steps.add("سماكة القاعدة (البند \u200e6-7-1\u200e item 5): الحد لا يُكوَّن بدون قطاع العمود، ولم يُدخل، فلا يُحكم على السماكة هنا")
-            stepsEn.add("Footing thickness (clause 6-7-1 item 5): the minimum cannot be formed without the column section, which was not entered, so thickness is not judged here")
         }
         if (thicknessBelowMinimum) {
             warnings.add("سماكة القاعدة ${n0(inputs.foundationThicknessMm)} مم أقل من الحد الأدنى ${n0(thicknessMinimumMm)} مم للبند \u200e6-7-1\u200e item 5.")
@@ -120,7 +118,6 @@ internal object SoilStructureCommon {
         }
         val minSteelPerMetre = minSteelRatio * inputs.foundationThicknessMm * 1000.0
         steps.add("أدنى نسبة تسليح للقاعدة (البند \u200e6-7-1\u200e item 2): fy = ${n0(inputs.fy)} وfcu = ${n0(inputs.fcu)} ← ${n2(minSteelRatio * 100)}% من القطاع الفعلي = ${n0(minSteelPerMetre)} مم²/م على شريط عرضه متر وسماكته ${n0(inputs.foundationThicknessMm)} مم" + (if (noSteelColumn) "، ولا عمود للدرجة ${n0(inputs.fy)} في البند فأُخذت النسبة الأكبر" else "") + ". الصفحة تطبع هذا الحد ولا تصمم تسليح القاعدة")
-        stepsEn.add("Minimum footing reinforcement (clause 6-7-1 item 2): fy = ${n0(inputs.fy)} and fcu = ${n0(inputs.fcu)} give ${n2(minSteelRatio * 100)}% of the actual section = ${n0(minSteelPerMetre)} mm2/m on a strip one metre wide by ${n0(inputs.foundationThicknessMm)} mm deep" + (if (noSteelColumn) "; the clause has no column for fy = ${n0(inputs.fy)}, so the larger column is taken" else "") + ". The page prints this minimum and does not design the footing steel")
 
         // FS values are information only: no sourced limit exists, so they do not enter the verdict.
         // Overall stability has no sourced acceptance criteria (overturning/sliding), so the
@@ -144,7 +141,6 @@ internal object SoilStructureCommon {
         // gross-or-net question belongs to the soil mechanics code, which this app does not hold, so the page states
         // that it is open instead of choosing a reading.
         steps.add("أساس معاملي الأمان (البند \u200e6-7-1\u200e item 1 يحيل مسألة الضغط المسموح إلى كود ميكانيكا التربة والأساسات): الانقلاب P·(L/2)/M والانزلاق P·tanφ/H مكوّنان على حمل العمود وحده، بدون وزن القاعدة ولا وزن التربة فوقها، والضغط المسموح يُقارن كما أُدخل تمامًا دون بيان إن كان إجماليًا أم صافيًا")
-        stepsEn.add("Basis of the two safety factors (clause 6-7-1 item 1 sends the allowable-pressure question to the soil mechanics and foundations code): overturning P·(L/2)/M and sliding P·tanφ/H are formed on the column load alone, with neither the footing's own weight nor the soil above it counted, and the allowable pressure is compared exactly as entered, with no statement whether it is gross or net")
 
         val notes = mutableListOf(codeTitle)
         notes.add("حدود معامل الأمان للانقلاب والانزلاق غير مصدّرة: القيمتان للعلم فقط ولا تدخلان في النتيجة")
