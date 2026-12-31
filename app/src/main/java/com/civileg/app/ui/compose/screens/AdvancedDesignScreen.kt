@@ -1548,6 +1548,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     }
             }
         }
+        item {
+            // The member's own quantities, from the one column takeoff the sheet also reads. A page that designs a member
+            // and prints no quantity leaves the engineer to work it out from the bars, which is what the advanced page
+            // did until now: its steel and concrete fields existed and no row read them. The unit is the member, not the
+            // metre, because that is what a quantity is and what every other surface prints.
+            if (r.steelKg > 0.0 || r.concreteM3 > 0.0) {
+                ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
+                    if (r.steelKg > 0.0) {
+                        ResultRow(
+                            "\u2066Steel, this member / \u2067حديد هذا العنصر\u2069\u2069",
+                            "%.1f kg".format(r.steelKg),
+                            bold = true
+                        )
+                    }
+                    if (r.concreteM3 > 0.0) {
+                        ResultRow(
+                            "\u2066Concrete, this member / \u2067خرسانة هذا العنصر\u2069\u2069",
+                            "%.2f m\u00b3".format(r.concreteM3)
+                        )
+                    }
+                }
+            }
+        }
         r.punchingCheck?.let { p ->
             item {
                 ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {

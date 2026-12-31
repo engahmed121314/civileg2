@@ -2625,7 +2625,7 @@ class CalculatorEngine @Inject constructor(
             res.astProvided <= maxReinforcement + 1e-6
         val axialSafe = axialAssessed && puDesign <= axialCapacity + 1e-6
 
-        val concreteVolume = grossArea * memberLengthMm / 1e9
+        val concreteVolume = ColumnSteelTakeoff.concreteVolumeM3(grossArea, memberLengthMm)
 
         // ── Shear on the section: ECP 203/2025 4-2-2-1 ──
         // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-2-1 is the code's shear clause - chapter 6 has
@@ -2764,10 +2764,19 @@ class CalculatorEngine @Inject constructor(
                 floor(middleLen / seismicZone.spacingOutsideZoneMm).toInt() else 0
             2 * perEnd + inMiddle
         }
-        val tieWeight = tieCount * tiePerimeterMm *
-            (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
-        val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
-        val steelWeight = mainSteelWeight + tieWeight
+        // The member's steel, from the one column takeoff: the bars this design places and the ties counted above, in
+        // kilograms for the member. The columns page has printed this figure since before the takeoff existed; what
+        // changed is that the arithmetic now has one home instead of one per engine.
+        val takeoff = ColumnSteelTakeoff.takeoff(
+            grossAreaMm2 = grossArea,
+            memberLengthMm = memberLengthMm,
+            mainBars = res.numberOfBars,
+            mainBarDiameterMm = res.barDiameter,
+            tieCount = tieCount,
+            tiePerimeterMm = tiePerimeterMm,
+            tieDiameterMm = res.tiesDiameter
+        )
+        val steelWeight = takeoff.steelKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // Second-order validity: an unstable column (Pu >= Pcr) has no valid design. ACI 318M-14 / SBC 304
@@ -2829,12 +2838,17 @@ class CalculatorEngine @Inject constructor(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
                 numBars = res.numberOfBars, diameter = res.barDiameter.toInt(),
-                spacing = (res.spacing ?: 200.0).toDouble(), weightKg = mainSteelWeight
+                spacing = (res.spacing ?: 200.0).toDouble(),
+                    // The main bars' weight from the one takeoff. An analysed inventory answers for the main bars - it is
+                    // that schedule's own weight - and the takeoff carries it, so the row reads it here rather than a second
+                    // arithmetic beside the takeoff's.
+                    weightKg = takeoff.inventorySteelKg ?: takeoff.mainSteelKg
             ),
             stirrups = StirrupReinforcement(
                 diameter = res.tiesDiameter.toInt(),
                 spacing = tieSpacing,
-                weightKg = tieWeight,
+                // The ties' weight: the takeoff's own count and perimeter, which an inventory never answers for.
+                weightKg = takeoff.tieSteelKg,
                 // The confined zone, in the shape the sheet and the BBS already read: the zone length at each end, the two
                 // spacings, and the three zones of the height as ranges. Empty on a column with no seismic case, which is
                 // the state every stored result and every non-seismic column keeps.
