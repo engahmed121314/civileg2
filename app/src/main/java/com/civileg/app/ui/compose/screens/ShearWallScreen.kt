@@ -3,6 +3,7 @@ package com.civileg.app.ui.compose.screens
 import com.civileg.app.domain.calculations.ShearWallTypeChoice
 import com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.compose.components.drawings.shearWallDrawingSummary
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -778,6 +779,9 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             AppText("Inputs changed since this result: recalculate (drawing shows the last calculation) / تغيرت المدخلات، أعد الحساب",
                 color = Color(0xFFFFB74D), modifier = Modifier.padding(8.dp))
         }
+        // The sheet's own title block reads from the result, not from a layout constant: the code family, the checks
+        // the engine ran, the utilisation and the quantities, with the storey figures scaled to the storeys drawn.
+        val sheetCode = runCatching { DesignCode.valueOf(uiState.designCode) }.getOrDefault(DesignCode.ECP)
         ProfessionalShearWallDrawing(
             wallLength = inp.wallLength,
             wallThickness = inp.wallThickness,
@@ -796,6 +800,8 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             axialLoad = inp.axialLoad,
             shearForce = inp.shearForce,
             bendingMoment = inp.bendingMoment,
+            resultSummary = shearWallDrawingSummary(result, sheetCode, inp.numberOfStories),
+            designCodeLabel = sheetCode.version,
             modifier = Modifier.fillMaxWidth()
         )
     }

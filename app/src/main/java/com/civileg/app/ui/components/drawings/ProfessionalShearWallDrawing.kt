@@ -22,6 +22,9 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.ui.compose.components.drawings.DrawingColors
 import com.civileg.app.ui.compose.components.drawings.DrawingColorDefaults
 import com.civileg.app.ui.compose.components.drawings.DrawingResultSummary
+import com.civileg.app.ui.compose.components.drawings.drawingDimensionsConfig
+import com.civileg.app.ui.compose.components.drawings.drawMeasuredSheetBlock
+import com.civileg.app.ui.compose.components.drawings.drawTextAnnotatedStyled
 import kotlin.math.*
 
 // ─── Color Palette ───────────────────────────────────────────────
@@ -75,6 +78,8 @@ fun ProfessionalShearWallDrawing(
     shearForce: Double,
     bendingMoment: Double,
     resultSummary: DrawingResultSummary? = null,
+    /** The code label the title block prints on its CODE row; blank prints no CODE row. */
+    designCodeLabel: String = "",
     modifier: Modifier = Modifier
 ) {
     // ── InputGuard: validate key dimensions before drawing ─────────────────
@@ -84,6 +89,8 @@ fun ProfessionalShearWallDrawing(
     InputGuard.positive("wallThickness", wallThickness)
     InputGuard.positive("totalHeight", totalHeight)
     InputGuard.positive("storyHeight", storyHeight)
+
+    val cfg = drawingDimensionsConfig()
 
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203-2020: shear wall per ECP Chapter 8, boundary element per ECP
@@ -133,6 +140,18 @@ fun ProfessionalShearWallDrawing(
             C.White, 18f, center = true, bold = true)
         drawTextAnnotated("SECTION A-A", sectionLeft + halfW / 2f, pad + 16f,
             C.White, 18f, center = true, bold = true)
+
+        // ── Measured title block (bottom-right) ────────────────────────────────
+        // The same merged result strip and title block the beam sheet draws, measured rather than fixed: the block
+        // sizes itself to its longest row and anchors to the corner passed in, so a wall's rows decide its box.
+        drawMeasuredSheetBlock(
+            summary = resultSummary,
+            drawingTitle = "Shear Wall Detail",
+            designCode = designCodeLabel,
+            right = w - cfg.margin * 0.3f,
+            bottom = h - cfg.margin * 0.3f,
+            cfg = cfg
+        )
     }
 }
 
@@ -564,6 +583,14 @@ private fun DrawScope.drawTextAnnotated(
     center: Boolean = false, bold: Boolean = false,
     rotation: Float = 0f
 ) {
+    // This file draws in dp-scaled units; the shared renderer works in pixels, so the numbers are scaled here.
+    // Arabic goes through it because Paint.drawText lays the letters out disconnected and in the wrong order: this
+    // was the only drawing file in the package with its own copy of the helper, and so the only sheet where an
+    // Arabic label could render unshaped. The Latin path below is untouched.
+    if (text.any { it.code in 0x0600..0x06FF || it.code in 0x0750..0x077F || it.code in 0xFB50..0xFDFF || it.code in 0xFE70..0xFEFF }) {
+        drawTextAnnotatedStyled(text, x * density, y * density, color, textSize * density, center, bold, rotation)
+        return
+    }
     drawContext.canvas.nativeCanvas.apply {
         val paint = android.graphics.Paint().apply {
             this.color = color.toArgb()
