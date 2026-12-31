@@ -1508,8 +1508,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     )
                 }
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
-                r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
-                r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
+                // The row names the mechanism the code on the page actually uses. SBC 304 6.6.4.5.1 and ACI 318
+                // 6.6.4.5.1 magnify the first-order moment by delta, so "delta x M2" is what the number is. ECP does not
+                // magnify that way: 6-4-5-2 adds Madd (Eq 6-36) and 6-38 makes the design moment the largest of M2,
+                // M1 + Madd, M1 + Madd/2 and Pu e_min. A row labelled delta x M2 on an ECP page names an equation this
+                // code does not have, and the delta row above it is absent for the same reason.
+                val designMomentLabelX = if (form.colCode == DesignCode.ECP)
+                    "\u2066Design moment X, largest of 6-38 / \u2067عزم التصميم X، أكبر قيمة من 6-38\u2069\u2069"
+                else "Design moment X = delta x M2"
+                val designMomentLabelY = if (form.colCode == DesignCode.ECP)
+                    "\u2066Design moment Y, largest of 6-38 / \u2067عزم التصميم Y، أكبر قيمة من 6-38\u2069\u2069"
+                else "Design moment Y = delta x M2"
+                r.designMomentX?.let { ResultRow(designMomentLabelX, "%.1f kN.m".format(it), bold = true) }
+                r.designMomentY?.let { ResultRow(designMomentLabelY, "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
