@@ -474,7 +474,7 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("totalDepth", totalDepth)
         InputGuard.positive("fy", fy)
 
-        // ECP 203-2025 Table 4-10 (printed 4-65): a computed deflection may be
+        // ECP 203-2025 Table 4-10: a computed deflection may be
         // skipped when the clear span to total depth ratio does not exceed the tabulated value, for
         // spans up to 6 m (cantilevers up to 2 m) under ordinary loads. The joists row, as printed:
         // simply supported 12, continuous one side 14, continuous both sides 16, cantilever 5.
@@ -537,7 +537,7 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
 
-        // ECP 203-2025 البند ٤-٢-٥-٤-١ والمعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ و٤-٨ و٤-٩ (مطبوع ٤-٥٠ إلى ٤-٥٣):
+        // ECP 203-2025 البند ٤-٢-٥-٤-١ والمعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ و٤-٨ و٤-٩:
         // one ECP Ld formula for the whole app, RcDevelopmentLength.ecpTension (fbu = 0.30*sqrt(fcu/1.5), beta 0.75 deformed,
         // eta 1.3 for top bars, minimum max(40 phi, 300 mm)). The former 0.6*sqrt(fcu) expression had no clause.
         // Hand calc fcu 25, fy 360, db 16, bottom: fbu = 0.30*sqrt(16.667) = 1.2247; Ld = 0.75*(360/1.15)/(4*1.2247)*16 = 766.8 mm; min 640/300; rounded up to 50 = 800 mm.

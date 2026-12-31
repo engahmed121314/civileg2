@@ -100,7 +100,7 @@ class SBCBeam : BeamDesign {
         }
 
         // ── SBC 304 الغطاء الخرساني (Section 4) ──
-        // Table 20.6.1.3.1, printed 165. Not exposed to weather: beams 40 mm. Exposed to weather or in
+        // Table 20.6.1.3.1. Not exposed to weather: beams 40 mm. Exposed to weather or in
         // contact with ground: 50 mm for Dia 18 through Dia 50 bars, 40 mm for Dia 16 and smaller.
         // Cast against and permanently in contact with ground: 75 mm. The table carries no saline,
         // severe or coastal row and no 65 mm value.
