@@ -117,7 +117,16 @@ object ElementDxfDrawings {
          * so the spacing on this sheet is the code maximum or the minimum-detailing spacing. The number is unchanged;
          * the sheet says which of the two it is instead of printing it as a designed spacing.
          */
-        stirrupSpacingNominal: Boolean = false
+        stirrupSpacingNominal: Boolean = false,
+        /**
+         * Side (skin) bars the design layer answered: bars on each face, their diameter, and the length of face they are
+         * spread over measured from the tension face. Zero draws none, which is what a beam the code exempts at its depth
+         * passes, so an exempted beam and a beam nobody asked about look the same here only because the page has already
+         * said which is which.
+         */
+        sideBarsPerFace: Int = 0,
+        sideBarDiaMm: Double = 0.0,
+        sideBarExtentMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         // The sheet's text belongs to the paper here too. Sized off the beam - depth / 9, clamped to 50..110 model mm -
         // its labels printed at 1.00 to 2.20 mm on paper depending only on how deep the beam was, and the fit chose the
@@ -130,7 +139,7 @@ object ElementDxfDrawings {
         var tried = 0
         while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
             val scratch = DxfExporter()
-            val fitted = beamSheetInto(scratch, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * denominator)
+            val fitted = beamSheetInto(scratch, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * denominator, sideBarsPerFace, sideBarDiaMm, sideBarExtentMm)
             if (fitted == null) {
                 val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
                 denominator = next
@@ -174,7 +183,10 @@ object ElementDxfDrawings {
         code: String,
         bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result?,
         stirrupSpacingNominal: Boolean,
-        textHeightMm: Double
+        textHeightMm: Double,
+        sideBarsPerFace: Int = 0,
+        sideBarDiaMm: Double = 0.0,
+        sideBarExtentMm: Double = 0.0
     ): Int? {
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
@@ -408,6 +420,18 @@ object ElementDxfDrawings {
                     val topShown = (if (topCount > 0 && topDiaMm > 0.0) topCount else 0) + bentN
                     layers(topShown, if (topCount > 0 && topDiaMm > 0.0) topDiaMm else bent!!.barDiaMm, false, "0_REBAR_TOP")
                 } else if (topCount > 0 && topDiaMm > 0.0) layers(topCount, topDiaMm, false, "0_REBAR_TOP")
+                // Side (skin) bars, both faces, over the extent the design layer answered and measured from the tension
+                // face, which is the bottom here. Drawn on the office standard's distribution layer, which is what it
+                // calls face steel, so the sheet needs no new layer and no new colour for a bar that is not main steel.
+                if (sideBarsPerFace > 0 && sideBarDiaMm > 0.0 && sideBarExtentMm > 0.0) {
+                    val sdDia = sideBarDiaMm * f
+                    val ext = sideBarExtentMm * f
+                    for (faceX in listOf(x0 + sIns + sdDia / 2.0, x0 + sw - sIns - sdDia / 2.0)) {
+                        for (k in 1..sideBarsPerFace) {
+                            ex.rebar(faceX, secBottom + sIns + ext * k / (sideBarsPerFace + 1), sdDia, "0_REBAR_DISTRIBUTION")
+                        }
+                    }
+                }
                 // Dimensions outside the section, on their own line with the ticks at each end: the vertical one sits
                 // clear of the outline, which the old 150 mm offset crossed.
                 ex.addDimensionH(x0, x0 + sw, secBottom - 320.0, fmt(widthMm), offset = 100.0)
@@ -422,6 +446,12 @@ object ElementDxfDrawings {
                     markOnBar(ex, "2", x0 + sIns + topDiaMm * f * 1.15, secBottom + sd - sIns - topDiaMm * f / 2.0, rc, "0_REBAR_TOP")
                 }
                 markOffLine(ex, "3", x0 + sc + rc * 2.6, secBottom + sd * 0.5, x0 + sc, secBottom + sd * 0.5, rc, "0_REBAR_STIRRUP")
+                if (sideBarsPerFace > 0 && sideBarDiaMm > 0.0 && sideBarExtentMm > 0.0) {
+                    markOnBar(
+                        ex, "6", x0 + sIns + sideBarDiaMm * f * 0.75,
+                        secBottom + sIns + sideBarExtentMm * f / (sideBarsPerFace + 1.0), rc, "0_REBAR_DISTRIBUTION"
+                    )
+                }
                 if (part == BeamSheetPart.SECTION) {
                     val lh = r * 0.6
                     val lx = x0 + sw + 900.0
@@ -432,6 +462,9 @@ object ElementDxfDrawings {
                     if (atSupportBent) leg("MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
                     if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
                     leg("3 STIRRUP " + SheetBarCallout.spacingText(0, stirrupDiaMm, shownSpacing) + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
+                    if (sideBarsPerFace > 0 && sideBarDiaMm > 0.0 && sideBarExtentMm > 0.0) {
+                        leg("6 SIDE ${sideBarsPerFace}\u00D8${fmt(sideBarDiaMm)} EACH FACE OVER ${fmt(sideBarExtentMm)} mm FROM THE TENSION FACE")
+                    }
                     when (cut) {
                         BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
                         BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
