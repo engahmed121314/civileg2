@@ -587,8 +587,11 @@ class CalculatorEngine @Inject constructor(
      * priced or saved - every quantity is zero and [FootingResult.isSafe] is false. [FootingResult.refusalEn] is the
      * channel every reader checks first, so a refusal returned this way is not a design with a warning beside it.
      */
-    private fun refusedResult(type: FootingType, code: DesignCode, en: String, ar: String): FootingResult =
+    private fun refusedResult(type: FootingType, code: DesignCode, en: String, ar: String, fcuMpa: Double, fyMpa: Double): FootingResult =
         FootingResult(
+            // The grade the design was refused at, not a default: a refusal that says "fy = 500 was entered" already
+            // knows the number, so the result states it and the reader never has to guess which grade was refused.
+            fcuMpa = fcuMpa, fyMpa = fyMpa,
             type = type, width = 0.0, length = 0.0, thickness = 0.0,
             soilPressure = 0.0, allowablePressure = 0.0,
             reinforcementBottom = ReinforcementBar(numBars = 0, diameter = 0, spacing = 0.0, weightKg = 0.0),
@@ -625,6 +628,13 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume: Double, val steelWeight: Double, val cost: Double,
         val isOptimal: Boolean = true,
         val efficiencyScore: Double = 100.0,
+        /**
+         * The concrete strength and steel grade the design was formed at, as entered. Stated on the result so a reader
+         * of it - a sheet, a schedule, a record - can name the grade without being told it by the caller. 0.0 means the
+         * result does not state one, and a reader prints nothing rather than "fy 0 MPa".
+         */
+        val fcuMpa: Double = 0.0,
+        val fyMpa: Double = 0.0,
         val barsX: Int = 10, val barsY: Int = 10, val barDiameter: Int = 16,
         /**
          * The pad's second direction, as the engine designed it: its own moment, its own rate, its own count and its
@@ -832,6 +842,9 @@ class CalculatorEngine @Inject constructor(
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
         val punchingSafe: Boolean = true, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val minThickness: Double = 0.0,
+        /** The concrete strength and steel grade the design was formed at, as entered; 0.0 means the result states none. */
+        val fcuMpa: Double = 0.0,
+        val fyMpa: Double = 0.0,
         override val utilizationRatio: Double = 0.0,
         /**
          * TRUE when [utilizationRatio] is a stand-in the engine could not measure (a failed or not-formed check),
@@ -4151,6 +4164,7 @@ class CalculatorEngine @Inject constructor(
                 val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
 
                 return SlabResult(
+                    fcuMpa = fcu, fyMpa = fy,
                     unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                     type = type, thickness = ts, isSafe = res.isSafe, code = code,
                     reinforcementMain = ReinforcementBar(spacing = res.barSpacing, diameter = res.barDiameter.toInt()),
@@ -4212,6 +4226,7 @@ class CalculatorEngine @Inject constructor(
                 val barDiameter = 0
 
                 return SlabResult(
+                    fcuMpa = fcu, fyMpa = fy,
                     type = type,
                     thickness = ts,
                     isSafe = waffleResult.isSafe,
@@ -4502,6 +4517,7 @@ class CalculatorEngine @Inject constructor(
             )
 
             return SlabResult(
+                fcuMpa = fcu, fyMpa = fy,
                 type = type,
                 thickness = ts,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
@@ -4554,6 +4570,7 @@ class CalculatorEngine @Inject constructor(
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
+                fcuMpa = fcu, fyMpa = fy,
                 // A calculation that threw measured nothing, so its 0.0 must not be printed as 0% either.
                 utilizationIsFailureMarker = true,
                 utilizationMarkerCheck = "the calculation did not complete",
@@ -4630,7 +4647,8 @@ class CalculatorEngine @Inject constructor(
                         "A combined footing designed with one column's dimensions for both is a footing sized on the wrong " +
                         "loads and looks like a design, so it is refused instead.",
                     "قاعدة مشتركة: لم يُدخل عرض العمود الثاني وعمقه، فلا يصدر تصميم. القاعدة المصممة بأبعاد عمود واحد " +
-                        "للعمودين مقاسة على أحمال غير أحمالها وتبدو تصميماً، فترفض بدلاً من ذلك."
+                        "للعمودين مقاسة على أحمال غير أحمالها وتبدو تصميماً، فترفض بدلاً من ذلك.",
+                    fcuMpa = fcu, fyMpa = fy
                 )
             }
             secondColumnWidthMm = col2B
@@ -4733,7 +4751,7 @@ class CalculatorEngine @Inject constructor(
                     "ولا يقوم أي ثابت مقامهما."
         }
         // All three refusals leave by the same door: a result carrying the sentence, and no design behind it.
-        if (coverRefusalEn != null) return refusedResult(type, code, coverRefusalEn!!, coverRefusalAr ?: coverRefusalEn!!)
+        if (coverRefusalEn != null) return refusedResult(type, code, coverRefusalEn!!, coverRefusalAr ?: coverRefusalEn!!, fcu, fy)
         footingEngine.coverMm = ecpCoverRead?.mm ?: coverMm
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
@@ -4842,6 +4860,7 @@ class CalculatorEngine @Inject constructor(
                 }
             )
             return FootingResult(
+                fcuMpa = fcu, fyMpa = fy,
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
                 soilPressure = combinedRes.soilPressure, allowablePressure = soil,
                 reinforcementBottom = ReinforcementBar(
@@ -5116,6 +5135,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         return FootingResult(
+            fcuMpa = fcu, fyMpa = fy,
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
             // The engine's own notes travel with its own numbers: the page and the report read the same list.
@@ -5443,6 +5463,7 @@ class CalculatorEngine @Inject constructor(
         return StrapFootingResult(
             code = code,
             footing1 = FootingResult(
+                fcuMpa = fcu, fyMpa = fy,
                 type = FootingType.ISOLATED, width = res.footing1.width, length = res.footing1.length, thickness = res.footing1.thickness,
                 reinforcementBottom = ReinforcementBar(
                     numBars = res.footing1.reinforcement.numberOfBars,
@@ -5485,6 +5506,7 @@ class CalculatorEngine @Inject constructor(
                 safetyChecks = footing1Checks
             ).let { it.copy(bottomDevelopment = padDevelopment(it, col1W, col1D, "pad 1")) },
             footing2 = FootingResult(
+                fcuMpa = fcu, fyMpa = fy,
                 type = FootingType.ISOLATED, width = res.footing2.width, length = res.footing2.length, thickness = res.footing2.thickness,
                 reinforcementBottom = ReinforcementBar(
                     numBars = res.footing2.reinforcement.numberOfBars,

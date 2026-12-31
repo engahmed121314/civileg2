@@ -120,6 +120,9 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         steelBasis = if (result.steelWeight > 0.0) SlabSteelBasis.NOTE else SlabSteelBasis.NOTE_NONE,
         steelIsQuantity = result.steelWeight > 0.0,
         designCodeLabel = result.code.version,
+        // The grade the slab was designed at. A result that states none prints nothing: `fy 0 MPa` would be the same
+        // defect as any other number the engine never computed.
+        steelYieldMpa = result.fyMpa.takeIf { it > 0.0 },
         // Acceptance needs serviceability assessed, which is verdictComplete on the result itself; a listed
         // failure (isSafe false) still outranks it on the label. The scan of codeNotes for "NOT ASSESSED" or
         // "unverified" that used to sit here was a second name for the same fact, and a phrase is not a signal.
