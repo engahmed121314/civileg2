@@ -19,7 +19,8 @@ import kotlin.math.*
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) ومعاملات Ct (ECP 201 Annex 8-B، Eq. B-1، قُرئت
  *    2026-12-10): الكود نفسه
  *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
- *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
+ *  - توزيع القوى على الأدوار: Fi = Fb × ui Wi / Σ(uj Wj) (معادلة 8-17)، وبالشكل الخطي Fi = Fb × zi Wi / Σ(zj Wj)
+ *    (معادلة 8-18، البند 8-3-7-2-3 فقرة 4): الكود نفسه، والبند لا يطبع أي أس k
  *  - الإزاحة النسبية بين الأدوار وحدودها: drv = dr·ν ≤ 0.0050h / 0.0075h / 0.01h حسب فئة العناصر غير
  *    الإنشائية (بند 8-8-3-2، المعادلات 8-30 و8-31 و8-32، وν من الجدول 8-10، قُرئت 2026-12-10): الكود نفسه
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
@@ -607,7 +608,9 @@ class ECPSeismic(
         val results = mutableListOf<SeismicForceDistribution>()
         // ECP 201's own distribution has no period exponent: Fi = Fb wi Hi / sum(wj Hj) is the h^1 form. The period
         // is accepted for the shared signature and stated here so the row cannot be read as the 12.8.3 exponent.
-        val kBasis = "ECP 201 distribution Fi = Fb x wi Hi / sum(wj Hj): no period exponent applies" +
+        val kBasis = "ECP 201 8-3-7-2-3 item 4, Eq. 8-18: Fi = Fb zi Wi / sum(zj Wj), the clause's linear " +
+            "approximation for a fundamental mode taken as a linear mode shape. The clause prints no exponent k. " +
+            "This page does not check the mode shape: Eq. 8-17's route on the u of the masses is not an input here" +
             (fundamentalPeriod?.let { " (T = ${"%.3f".format(it)} s)" } ?: "")
 
         val forces = DoubleArray(n) { i -> if (whSum > 0) (floorWeights[i] * floorHeights[i] / whSum) * baseShear else 0.0 }
