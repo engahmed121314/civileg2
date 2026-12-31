@@ -416,7 +416,17 @@ object FlatSlabDxfSheet {
             // so that is the width the count belongs to; the two bands below carry shares of it.
             val midStripWidthMm = (spanMm - colStripWidth).coerceAtLeast(0.0)
             val y0 = baseY + stubH // slab soffit
-            ex.addViewTitle(secX0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
+            // The heading sits to the RIGHT of the section, on the section's own top row, and neither above the slab
+            // nor in the gap between the sections. Above the slab is where the section's own TOP callouts go, at
+            // y0 + t + 400 and y0 + t + 900, so a title there is inside a row of callouts by arithmetic. Left of the
+            // section is the callout column: it starts at planX0 + lx + 900 and its widest label runs 4638 mm, to
+            // within 228 mm of secX0, while this title is tag.length x 0.62 x viewH = 4464 mm at viewH 240 against a
+            // clear gap of 2653 mm - so no x left of the section holds it. Below is the section stack: the gap
+            // between the two sections is 1450 mm on the 4.5 m panel and 750 mm of it is reserved for the two
+            // sections' interleaved callouts, so a title under the upper section's bottom row lands on the lower
+            // section's slab. To the right, every other entity on that row is left of secX0, and the frame is drawn
+            // from the content, so the sheet widens instead of the title crossing anything.
+            ex.addViewTitle(secX0 + spanMm + 300.0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
             ex.addPolyline(listOf(secX0 to y0, secX0 + spanMm to y0, secX0 + spanMm to y0 + t, secX0 to y0 + t), LAYER_SLAB, closed = true)
             val colX = secX0 + colCentre
             // The drop and the column are rectangles, so each cut sees its own width: the X cut sees the Y dimensions.
@@ -463,7 +473,7 @@ object FlatSlabDxfSheet {
                 if (botText != null) {
                     if (botLabelRightLimitMm == null) {
                         ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 1050.0,
-                            botText, LAYER_TEXT, callH)
+                            botText, LAYER_TEXT, callH, textToLeftOfElbow = true)
                     } else {
                         // Right-aligned to end a clearance short of the climb, so the label sits left of it instead of
                         // under it. If that would put its left end outside the section, the label does not fit the gap:
