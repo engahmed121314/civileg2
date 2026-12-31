@@ -31,10 +31,10 @@ class AciColumnOneBiaxialVerdictTest {
 
     private val engine = ACIAdvancedColumn()
 
-    private fun advanced(side: Double, mx: Double, my: Double, pu: Double = 1500.0) = engine.designAdvancedColumn(
+    private fun advanced(side: Double, mx: Double, my: Double, pu: Double = 1500.0, lengthM: Double = 3.0) = engine.designAdvancedColumn(
         columnType = ColumnType.Rectangular(side, side),
         fcu = 30.0, fy = 420.0, axialLoad = pu, momentX = mx, momentY = my,
-        unsupportedLength = 3.0,
+        unsupportedLength = lengthM,
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.FLAT, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
@@ -47,7 +47,11 @@ class AciColumnOneBiaxialVerdictTest {
 
     @Test
     fun `the section the sizing accepts is not condemned by a second method`() {
-        val result = advanced(400.0, 60.0, 200.0)
+        // 2.4 m keeps this a verdict case rather than a slenderness case: at k = 1.0 (6.6.4.4.3) a 400 square is short
+        // up to 2.64 m, so nothing is magnified, the contour sizes on the demand as entered, and the steel stays the
+        // 7854 this case has always pinned. At 3.0 m the door now magnifies and the steel becomes 9651, which would make
+        // this a second copy of the sizing test's divergence case instead of the verdict regression it is here.
+        val result = advanced(400.0, 60.0, 200.0, lengthM = 2.4)
         assertEquals("the contour's steel", 7854.0, result.reinforcementResult.astProvided, 1.0)
         assertTrue("the sizing accepted this section", result.reinforcementResult.isSafe)
         val verdict = result.biaxialCheck
