@@ -543,7 +543,25 @@ class ECPAdvancedColumn(
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("Column Cap provided - improved punching resistance")
         
-        val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
+        // The weight of the steel this design actually places, not a percentage of the section. It used to read
+        // (Ag x 0.01 x 7850 / 1e6) x L whenever no inventory was passed - one per cent of Ag whatever the bars were - so a
+        // column designed at 2.8 per cent was priced at 1 per cent here, while the columns page priced the same column
+        // from the bars it provided plus its ties. One member, two weights, and the smaller one on the page that draws
+        // the section. The bars and the ties are both on the result above, so both are counted here.
+        val lengthMm = unsupportedLength * 1000.0
+        val tieSpacingMm = reinforcementResult.tiesSpacing.coerceIn(75.0, 300.0)
+        val tieCount = (lengthMm / tieSpacingMm).toInt() + 1
+        val tiePerimeterMm = if (columnType is ColumnType.Circular) {
+            PI * (columnType.diameter - 2.0 * coverMm).coerceAtLeast(50.0)
+        } else {
+            2.0 * ((sectionWidth - 2.0 * coverMm).coerceAtLeast(50.0) +
+                (sectionDepth - 2.0 * coverMm).coerceAtLeast(50.0))
+        }
+        val tieWeightKg = tieCount * tiePerimeterMm *
+            (PI / 4.0 * reinforcementResult.tiesDiameter * reinforcementResult.tiesDiameter) * 7850.0 / 1e9
+        val mainSteelWeightKg = reinforcementResult.astProvided * lengthMm * 7850.0 / 1e9
+        // An inventory, when the caller passes one, already answers for the bars: it is the design's own bar schedule.
+        val steelWeight = inventoryAnalysis?.totalWeight ?: (mainSteelWeightKg + tieWeightKg)
         
         // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
         // The depth the moment capacity is formed on: the section less the cover this design is read at and the ties
@@ -957,7 +975,9 @@ class ECPAdvancedColumn(
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
      * @param effectiveLengthMm H0 for the direction being designed
-     * @param shortLimitMm the Table 6-7 short-column limit for this section shape and bracing state; above it this axis
+     * @param shortLimitLambda the Table 6-7 short-column limit for this section shape and bracing state, a slenderness
+     *        RATIO (15 for a braced rectangular section), not a length - the name said "Mm" and the value never was one;
+     *        above it this axis
      *        is slender and carries Madd, at or below it the axis carries none
      */
     fun additionalMomentMethod(
@@ -966,14 +986,14 @@ class ECPAdvancedColumn(
         m1EndKnM: Double,
         sideMm: Double,
         effectiveLengthMm: Double,
-        shortLimitMm: Double
+        shortLimitLambda: Double
     ): AdditionalMomentAxis {
         InputGuard.positive("sideMm", sideMm)
         InputGuard.positive("effectiveLengthMm", effectiveLengthMm)
-        InputGuard.positive("shortLimitMm", shortLimitMm)
+        InputGuard.positive("shortLimitLambda", shortLimitLambda)
         val lambda = effectiveLengthMm / sideMm
         // 6-4-5-2's condition, tested per axis: no slenderness, no delta, no Madd, and 6-38 keeps M2 and P e_min.
-        val slender = lambda > shortLimitMm
+        val slender = lambda > shortLimitLambda
         val delta = if (slender) lambda * lambda * sideMm / 2000.0 else 0.0   // Eq 6-37a / 6-37b
         val madd = if (slender) axialLoadKn * delta / 1000.0 else 0.0         // Eq 6-36, kN.m
         val m2 = firstOrderMomentKnM
