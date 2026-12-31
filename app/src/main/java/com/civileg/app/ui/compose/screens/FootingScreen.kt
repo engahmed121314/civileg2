@@ -647,9 +647,9 @@ fun FootingScreen(
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.
                     // same rule as the drawing status box: a failing listed check outranks the engine's overall flag, and a check that
                     // was not performed is its own state - it is neither "passed" nor "unsafe", so the header says the assessment is incomplete.
-                    val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
+                    val footingFailed = com.civileg.app.domain.calculations.base.footingListedChecksFailed(res)
                     val footingIncomplete = !footingFailed &&
-                        com.civileg.app.ui.compose.components.drawings.footingAssessmentIncomplete(res)
+                        com.civileg.app.domain.calculations.base.footingAssessmentIncomplete(res)
                     val ecoColor = when {
                         footingFailed -> Color(0xFFC62828)
                         footingIncomplete -> MaterialTheme.colorScheme.onSurfaceVariant

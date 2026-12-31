@@ -65,9 +65,13 @@ class DesignRepository @Inject constructor(
             put("colDepth", result.column1Size.second)
             // History status, producer side only (the list/summary consumers map it): FAIL when a computed check fails, INCOMPLETE when something
             // was not assessed or the footing acceptance is still pending, COMPLETE otherwise. `isSafe` below is unchanged so nothing reads as failed by shortcut.
-            val failing = !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
+            // One rule, the same one the report band and the drawing read. The overall isSafe flag used to be a term
+            // here as well, so a computed failure that declined checks explain read FAIL in history and incomplete on
+            // the page, and a passing footing was stamped INCOMPLETE by the standing note below.
+            val failing = com.civileg.app.domain.calculations.base.footingListedChecksFailed(result)
+            val pending = com.civileg.app.domain.calculations.base.footingAssessmentIncomplete(result)
             val reasons = result.assessmentIncomplete.orEmpty().toMutableList()
-            if (!failing && !result.isCombined) reasons.add("Footing acceptance pending: the punching demand model, its constants and the layer order are unverified")
+            if (!failing && pending && reasons.isEmpty()) reasons.add("Footing acceptance pending: a check this design needs did not run")
             put("assessment", if (failing) "FAIL" else if (reasons.isNotEmpty()) "INCOMPLETE" else "COMPLETE")
             put("assessmentReasons", org.json.JSONArray(reasons))
         }.toString()
