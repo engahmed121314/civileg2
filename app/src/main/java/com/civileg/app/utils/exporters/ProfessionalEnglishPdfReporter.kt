@@ -819,7 +819,10 @@ object ProfessionalEnglishPdfReporter {
         else String.format(Locale.US, "%.2f", check.calculated)
 
     internal fun limitCellText(check: SafetyCheck): String =
-        if (check.limit.isNaN() || check.limit.isInfinite()) "---"
+        // A row that measured nothing prints no limit either. The Value cell already reads "---" for a check that did
+        // not run; a "0.00" beside it in the Limit column was the same defect one cell over, and a reader comparing
+        // the two sees a comparison with nothing on one side of it.
+        if (check.notAssessed || check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
     private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String, basis: List<String> = emptyList()) {
