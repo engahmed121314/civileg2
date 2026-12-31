@@ -440,6 +440,10 @@ object PageLabels {
 
     /** The drawing control on every page that sets a tag, by the same pattern: <page>_export_dxf. */
     val dxfTag: Map<String, String> = mapOf(
+        // The wind page tags its own drawing control (WindLoadScreen.kt:332). It was in pdfTag and in no dxf table,
+        // so the artifact case fell back to the drawing pages' shared content description and reported a page with no
+        // export button on a page that carries one.
+        "wind_load" to "wind_load_export_dxf",
         "strip" to "strip_export_dxf",
         "raft" to "raft_export_dxf",
         "seismic" to "seismic_export_dxf",
