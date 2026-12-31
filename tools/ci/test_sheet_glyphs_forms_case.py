@@ -50,11 +50,18 @@ FORMULA = "Equation: ka = tan\\U+00B2(45\\U+00B0 - %%c/2)"
 
 # Every text the 55-drawing corpus still reports, by the finding it earns. Named, not counted: a number alone lets
 # the next widening pass silently, a name list makes it justify itself.
+# Two of the recorded findings were anchorage sentences, not callouts: "ANCHORAGE: main %%c12 Ld = 575 mm" states a bar
+# and the development length it develops, and an equals sign is arithmetic in prose rather than a callout. They are held
+# here as prose the checker lists and does not judge, which is a burn-down of two findings and not a raised ceiling: the
+# count-less callout the checker exists for - "WALL MAIN %%c12 @ 140" - is still reported below.
+PROSE_OK = [
+    'ANCHORAGE: main %%c12 Ld = 575 mm; top %%c10 Ld = 479 mm, extension into the span 1129 mm (ECP 203 4-2-5-1, Eq. 4-66)',
+    'main %%c12 Ld = 575 mm; top %%c10 Ld = 479 mm, extension into the span 1129 mm',
+]
+
 PINNED = [
-    ('a bar with a diameter and no count', 'ANCHORAGE: main %%c12 Ld = 575 mm; top %%c10 Ld = 479 mm, extension into the span 1129 mm (ECP 203 4-2-5-1, Eq. 4-66)'),
     ('a bar with a diameter and no count', 'Tie dia %%c10: SBC 25.7.2.2(a) min %%c10 up to %%c32 bars OK; min 8 mm'),
     ('a bar with a diameter and no count', 'Tie dia %%c10: SBC 25.7.2.2(a) min %%c10 up to %%c32 bars OK; min 8 mm (the design reference, ECP 6-4-7 g) OK'),
-    ('a bar with a diameter and no count', 'main %%c12 Ld = 575 mm; top %%c10 Ld = 479 mm, extension into the span 1129 mm'),
     ('a bar with a diameter and no count', 'mm usable width, against the 30.0 mm minimum clear spacing (ECP 203-2025 7-3-3-1, 20 mm nominal maximum aggregate assumed); %%c32 would'),
     ('a bar with a diameter and no count', 'the 30.0 mm minimum clear spacing (ECP 203-2025 7-3-3-1, 20 mm nominal maximum aggregate assumed); %%c32 would place 4 bars in this width'),
     ('a bar with a diameter and no count', 'usable width, against the 30.0 mm minimum clear spacing (ECP 203-2025 7-3-3-1, 20 mm nominal maximum aggregate assumed); %%c32 would place'),
@@ -103,12 +110,12 @@ def dxf(texts):
     return "\n".join(lines)
 
 
-def run_dxf(glyphs, texts):
+def run_dxf(glyphs, texts, prose_sink=None):
     path = pathlib.Path(tempfile.mkdtemp(prefix="glyph-forms-")) / "sheet.dxf"
     path.write_text(dxf(texts), encoding="utf-8")
     return glyphs.check("dxf", glyphs.dxf_texts(str(path)), glyphs.CALL_OUT_DXF, forbid_escapes=False,
                         bar_mark=glyphs.BAR_MARK_DXF, cell=glyphs.CELL_DXF, token=glyphs.TOKEN_DXF,
-                        sign=glyphs.SIGN_WITH_NUMBER_DXF, spacing=glyphs.SPACING_DXF)
+                        sign=glyphs.SIGN_WITH_NUMBER_DXF, spacing=glyphs.SPACING_DXF, prose_sink=prose_sink)
 
 
 def main():
@@ -126,7 +133,7 @@ def main():
         ("a callout whose token does not parse", LOST_SIGN, "a callout that does not parse"),
         ("a diameter the app does not offer", DIAMETER_OFF_LIST, "is not a bar the app offers"),
         ("a callout with no count", NO_COUNT_CALLOUT, "a callout that does not parse"),
-        ("a bar with a diameter and no count", NO_COUNT_STATEMENT, "a bar with a diameter and no count"),
+        ("a bar with a diameter and no count", NO_COUNT_CALLOUT, "a callout that does not parse"),
     ]:
         problems, _ = run_dxf(glyphs, [body])
         if not any(wanted in p for p in problems):
@@ -181,6 +188,18 @@ def main():
         failures.append(f"no longer reported: {kind} {text!r}")
     for kind, text in sorted(reported - pinned):
         failures.append(f"newly reported: {kind} {text!r}")
+
+    # The sentence is listed, and the callout beside it still fails: the difference between prose and a bar line that
+    # lost its count is the whole point of the rule.
+    prose = []
+    problems, _ = run_dxf(glyphs, [NO_COUNT_STATEMENT], prose_sink=prose)
+    if problems:
+        failures.append(f"an anchorage sentence reported {problems!r}; it states a bar and is prose")
+    if not prose:
+        failures.append("an anchorage sentence was not listed as prose, so the checker silently ignored it")
+    problems, _ = run_dxf(glyphs, [NO_COUNT_CALLOUT])
+    if not any("does not parse" in p for p in problems):
+        failures.append(f"a count-less callout {NO_COUNT_CALLOUT!r} reported {problems!r}; it must still fail")
 
     if failures:
         print("sheet glyphs forms: FAILED")
