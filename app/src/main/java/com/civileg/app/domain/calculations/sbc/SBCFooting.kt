@@ -53,6 +53,44 @@ class SBCFooting : FootingDesign {
         // SBC 304 follows ACI 318 for footing design
         // معاملات أمان ACI/SBC
         private const val MIN_THICKNESS = 300.0  // mm
+
+        /**
+         * The sentence a critical perimeter cut by more than one footing edge prints beside its numbers, English, for the
+         * sheet and the DXF (which are English-only by ADR-005/009).
+         *
+         * It states two things the number cannot: that alpha_s = 20 is taken because the perimeter is cut by more than one
+         * edge, and what shape the reduced perimeter is. The shape differs between the two multi-cut geometries this
+         * function can reach - the end edge with both side edges leaves one plane, the two side edges with no end cut leave
+         * two parallel planes - so there is a sentence for each rather than one that would be wrong in one of them.
+         */
+        const val MULTI_CUT_NOTE_EN_ONE_PLANE =
+            "alpha_s = 20, the corner value of SBC 304 22.6.5.3 (Table 22.6.5.2), is taken because this column's " +
+                "critical perimeter is cut by more than one footing edge: the section stops at the end edge and at both " +
+                "side edges, so the reduced perimeter is a single plane, bo = %.0f mm."
+        const val MULTI_CUT_NOTE_EN_TWO_PLANES =
+            "alpha_s = 20, the corner value of SBC 304 22.6.5.3 (Table 22.6.5.2), is taken because this column's " +
+                "critical perimeter is cut by more than one footing edge: the section stops at both side edges and not " +
+                "at the end edge, so the reduced perimeter is two parallel planes, bo = 2 x %.0f = %.0f mm."
+        /** The Arabic twin of [MULTI_CUT_NOTE_EN_ONE_PLANE], printed by the page for the same geometry. */
+        const val MULTI_CUT_NOTE_AR_ONE_PLANE =
+            "تُؤخذ قيمة الزاوية alpha_s = 20 من البند 22.6.5.3 (الجدول 22.6.5.2) من SBC 304 لأن محيط القص الحرج لهذا " +
+                "العمود مقطوع بأكثر من حافة من حواف القاعدة: المقطع يتوقف عند حافة الطرف وعند حافتي الجانبين، فيكون " +
+                "المحيط المختزل مستوى واحداً، bo = %.0f مم."
+        /** The Arabic twin of [MULTI_CUT_NOTE_EN_TWO_PLANES]. */
+        const val MULTI_CUT_NOTE_AR_TWO_PLANES =
+            "تُؤخذ قيمة الزاوية alpha_s = 20 من البند 22.6.5.3 (الجدول 22.6.5.2) من SBC 304 لأن محيط القص الحرج لهذا " +
+                "العمود مقطوع بأكثر من حافة من حواف القاعدة: المقطع يتوقف عند حافتي الجانبين ولا يتوقف عند حافة الطرف، " +
+                "فيكون المحيط المختزل مستويين متوازيين، bo = 2 × %.0f = %.0f مم."
+
+        /** The English note for one geometry; see [MULTI_CUT_NOTE_EN_ONE_PLANE]. */
+        fun multiCutNoteEn(boMm: Double, acrossMm: Double, onePlane: Boolean): String =
+            if (onePlane) String.format(MULTI_CUT_NOTE_EN_ONE_PLANE, boMm)
+            else String.format(MULTI_CUT_NOTE_EN_TWO_PLANES, acrossMm, boMm)
+
+        /** The Arabic note for the same geometry; the page prints this where the engine's English one would go. */
+        fun multiCutNoteAr(boMm: Double, acrossMm: Double, onePlane: Boolean): String =
+            if (onePlane) String.format(MULTI_CUT_NOTE_AR_ONE_PLANE, boMm)
+            else String.format(MULTI_CUT_NOTE_AR_TWO_PLANES, acrossMm, boMm)
         // The half-bar the first pass assumes before any bar has been chosen: 10 mm, the half of a Dia 20 bar. It is
         // only a seed - the second pass uses the half of the bar the first pass actually picked.
         private const val HALF_BAR_STAND_IN_MM = 10.0
@@ -384,7 +422,9 @@ class SBCFooting : FootingDesign {
     /**
      * Punching at a footing END column of a combined footing, where the footing edge can lie closer than d/2 to the column face.
      * Critical section (SBC 304-CR-18 22.6.4.1, printed): perimeter bo minimal, not closer than d/2 to the column faces; where a
-     * footing edge (end or side) is nearer than d/2 the section stops at that edge, alpha_s 30 with one cut edge; more cut edges are reported not assessed (22.6.5.3, printed; Table 22.6.5.2 printed); otherwise 4 sides, alpha_s = 40.
+     * footing edge (end or side) is nearer than d/2 the section stops at that edge: alpha_s 30 with one cut edge, 20 with more
+     * than one (22.6.5.3, printed; Table 22.6.5.2 printed), and a note saying why the corner value is taken and what shape the
+     * reduced perimeter is; otherwise 4 sides, alpha_s = 40.
      * Vu = Pu - qu * (area enclosed by the section). Rectangular columns: cLong along the footing length, cTrans across it.
      * eOut = clear distance from the column face to the footing end edge, widthMm = footing width.
      */
@@ -403,23 +443,27 @@ class SBCFooting : FootingDesign {
         var bo = 2.0 * (along + across)
         if (endCut) bo -= across
         if (sideCut) bo -= 2.0 * along
-        // 22.6.5.3 tabulates interior 40 and edge 30 only. 'cuts' counts the footing edges that cut THIS column's perimeter (the end edge counts 1,
-        // the two side edges count 2 together). One cut at each of the two end columns is two separate supported cases, not a multiple cut.
-        // More than one cut on one column (both sides, or end plus a side) is outside what has been verified: neither approved nor failed.
+        // 'cuts' counts the footing edges that cut THIS column's perimeter (the end edge counts 1, the two side edges count
+        // 2 together). One cut at each of the two end columns is two separate supported cases, not a multiple cut.
         val cuts = (if (endCut) 1 else 0) + (if (sideCut) 2 else 0)
-        if (cuts >= 2) {
-            // The sentence is the reason the page prints for the check that did not run, so it opens with the condition rather than
-            // with a verdict, and names the clause: 22.6.5.3 tabulates the interior (40) and edge (30) cases only.
-            val reason = "this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges); SBC 304 22.6.5.3 tabulates the interior (alpha_s = 40) and edge (alpha_s = 30) cases only, so no verified critical section covers this column - increase the footing width or length"
-            // Fail closed: nothing was verified for this geometry, so isSafe must not say it passed. A consumer that reads
-            // isSafe alone would otherwise print a pass for a check that never ran. assessed = false and the reason below are
-            // what keep the combined path from turning this into a failure: the row stays neither pass nor fail.
-            return ShearCheckResult(
-                appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = bo,
-                warnings = listOf(reason), assessed = false, notAssessedReason = reason
-            )
+        // 22.6.5.3 tabulates 40 interior, 30 edge and 20 corner, and a perimeter cut by more than one footing edge is the
+        // corner case: the corner value applies. Because sideMargin is symmetric this function cannot represent a perimeter
+        // cut by ONE side edge, so cuts >= 2 is reached two ways only - the end edge with both side edges, or both side
+        // edges with no end cut - and the reduced bo computed above is kept as it is in both. What the reduction leaves is
+        // not the same shape in the two, which is why the note is built from the geometry rather than written once.
+        val alphaS = when {
+            cuts >= 2 -> 20.0
+            cuts == 1 -> 30.0
+            else -> 40.0
         }
-        val alphaS = if (cuts == 1) 30.0 else 40.0
+        // The sentence this geometry owes the reader: why the corner value is taken, and what shape the reduced perimeter
+        // is - the part a reader cannot recover from the number. English here for the sheet and the DXF; the page prints
+        // multiCutNoteAr for the same geometry.
+        val multiCutNote: String? = when {
+            endCut && sideCut -> multiCutNoteEn(boMm = bo, acrossMm = across, onePlane = true)
+            sideCut -> multiCutNoteEn(boMm = bo, acrossMm = across, onePlane = false)
+            else -> null
+        }
         val vu = (pu - qu * along * across / 1e6).coerceAtLeast(0.001)
         val fcPrime = fcu
         val beta = max(cLong, cTrans) / min(cLong, cTrans).coerceAtLeast(1.0)
@@ -435,7 +479,7 @@ class SBCFooting : FootingDesign {
             isSafe = vu * 1000.0 / (bo * d) <= phi * vc,
             utilizationRatio = (vu * 1000.0 / (bo * d)) / (phi * vc),
             criticalPerimeter = bo,
-            warnings = emptyList()
+            warnings = listOfNotNull(multiCutNote)
         )
     }
 
@@ -781,6 +825,11 @@ class SBCFooting : FootingDesign {
         // the declined branch returned isSafe = true for the check and the aggregate took it, so a geometry the engine refused to
         // check read as a pass on the page.
         val incomplete = listOfNotNull(punching1.notAssessedReason?.let { "Column 1: $it" }, punching2.notAssessedReason?.let { "Column 2: $it" })
+        // The corner-value note is the one sentence these checks carry that is not a failure: a row that is now assessed has
+        // no reason field to print it from, so it goes into the design's notes, where the page and the sheet both read it.
+        listOf(punching1, punching2).flatMap { it.warnings }
+            .filter { it.contains("alpha_s = 20") }
+            .forEach { codeNotes.add(it) }
         val shownPunching = listOf(punching1, punching2).let { l ->
             l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
         }
