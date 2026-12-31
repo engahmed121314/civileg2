@@ -281,9 +281,12 @@ class SBCAdvancedColumn : ColumnDesign {
         )
 
         // ===== 4. حساب التسليح =====
+        // The section's own area, not the rectangle around it: a circle arrives here as (D, D), and sizing it on
+        // D x D puts the 8 per cent ceiling at 10.2 per cent of the section.
         val reinforcementResult = baseDesign.calculateReinforcement(
             fcu, fy, width, depth,
-            axialLoad, magnifiedMomentX, magnifiedMomentY, loadCombination
+            axialLoad, magnifiedMomentX, magnifiedMomentY, loadCombination,
+            grossAreaMm2 = Ag
         )
 
         // تعديل الكانات للزلازل

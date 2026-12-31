@@ -526,12 +526,52 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         momentX: Double,
         momentY: Double,
         loadCombination: LoadCombination
+    ): ReinforcementResult = calculateReinforcement(
+        fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination,
+        grossAreaMm2 = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
+    )
+
+    /**
+     * The same design, on a gross area the caller forms.
+     *
+     * Every ratio on this path is a ratio of that area - the 1 per cent minimum, the 8 per cent ceiling, the axial
+     * seed at Eq. (10-1) - and a section whose area is not width x depth must not be sized on a rectangle drawn
+     * around it. A circular column is that case: its caller holds pi D^2 / 4 and this function, handed (D, D), used
+     * to form D x D. On a 600 mm circle that is 27.3 per cent more area, so the minimum steel was conservative but
+     * the CEILING was not - 8 per cent of the square is 10.2 per cent of the circle, and a column could be
+     * reinforced past the code's limit with the page testing it against a ceiling on an area it does not have.
+     */
+    fun calculateReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        grossAreaMm2: Double
+    ): ReinforcementResult = sizeReinforcement(
+        fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination, grossAreaMm2
+    )
+
+    /** The one body both entry points run, so the two cannot drift apart. */
+    private fun sizeReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        grossAreaMm2: Double
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
-        val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
+        val Ag = grossAreaMm2
         val Pu = axialLoad * 1000.0  // N - الحمل المحوري التصميمي (مضروب في معامل التحميل بالفعل)
         
         val warnings = mutableListOf<String>()
