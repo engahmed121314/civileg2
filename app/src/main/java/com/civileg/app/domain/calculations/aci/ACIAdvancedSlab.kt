@@ -41,7 +41,7 @@ class ACIAdvancedSlab(
     private val coverMm: Double = (coverRow ?: noCoverRow()).coverMm
 
     private fun noCoverRow(): Nothing = throw IllegalArgumentException(
-        "SBC 304-CR-18 Table 20.6.1.3.1 gives the cover by exposure condition and bar size, so this design needs " +
+        "SBC 304 Table 20.6.1.3.1 gives the cover by exposure condition and bar size, so this design needs " +
             "the printed row that matches the member: pass coverRow. The engine has no default. / " +
             "\u062d\u062f\u062f \u0635\u0641 \u0627\u0644\u062a\u0639\u0631\u0636 \u0645\u0646 \u062c\u062f\u0648\u0644 20.6.1.3.1: \u0627\u0644\u063a\u0637\u0627\u0621 \u064a\u0639\u062a\u0645\u062f \u0639\u0644\u0649 \u062d\u0627\u0644\u0629 \u0627\u0644\u062a\u0639\u0631\u0636 \u0648\u0642\u0637\u0631 \u0627\u0644\u0633\u064a\u062e\u060c \u0648\u0644\u0627 \u064a\u062e\u062a\u0627\u0631 \u0627\u0644\u0645\u062d\u0631\u0643 \u0635\u0641\u0627\u064b \u0628\u062f\u0644\u0627\u064b \u0645\u0646\u0643."
     )
