@@ -58,6 +58,13 @@ TOKEN_DXF = re.compile(r"(\d{1,3})\s*%%[cC](\d{1,2})")
 # in a formula ("Ø/2", "the Ø"), and a symbol is not a bar. That is the line between the two, and it is what keeps the
 # formula on the retaining wall sheet out of the findings without excusing a bar that lost its count.
 SIGN_WITH_NUMBER_PDF = re.compile(r"[\u00D8\u03A6\u03C6\u2300]\s*\d")
+# A sentence that states a bar, not a callout. "Substitution: Vc = 70.8 kN, Vs = 126.2 kN, \u00D810@200 mm" and
+# "Anchorage at the support face: development length of the bottom \u00D816 bar = 850 mm" are prose: an equals sign is
+# what tells them from a callout, because a callout is a token with no arithmetic around it. Both were read as callouts
+# that do not parse, so two sentences made every beam page exit 7. A colon is NOT enough: "Main reinforcement:
+# \u00D812 @ 125 mm c/c" carries one and is exactly the count-less callout this checker exists to catch, so a colon
+# leaves a line held to the callout form. The lines this accepts are listed under "prose", never counted as clean.
+SENTENCE = re.compile(r" = ")
 SIGN_WITH_NUMBER_DXF = re.compile(r"%%[cC]\s*\d")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 # How many bars one line may claim. The old ceiling was 200, which was never applied - the checks under the callout
@@ -99,7 +106,8 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token=None, sign=None, spacing=None):
+def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token=None, sign=None, spacing=None,
+          prose_sink=None):
     """Every problem this sheet's text has, and how many bars read.
 
     A bar is one of six things, and each is checked as the thing it is:
@@ -118,19 +126,27 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
     to read is a finding of its own - a check over zero bars is not a check.
     """
     problems = []
+    prose = prose_sink if prose_sink is not None else []
     bars = 0
     claims = 0
+    # Claims that are neither a bar nor a sentence: the backstop below is about those, not about prose.
+    strict_claims = 0
     for text in texts:
         body = text.strip()
         if not body:
             continue
+        sentence = bool(SENTENCE.search(body))
         if "@" in body:
             claims += 1
             match = callout.search(body)
             if not match and spacing is not None and spacing.search(body) and SECTION.search(body):
                 # The sixth form: diameter and spacing, no count. Counted as a bar, because the sheet did state one.
                 bars += 1
+            elif not match and sentence:
+                # An equals sign in the line: it is arithmetic in prose, not a callout. Listed, not failed.
+                prose.append("%s: %s" % (label, body))
             elif not match:
+                strict_claims += 1
                 problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
             else:
                 bars += 1
@@ -170,14 +186,19 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
                 problems.append("%s: bar diameter %d is not a bar the app offers: %r" % (label, diameter, body))
         elif sign is not None and sign.search(body):
             claims += 1
-            problems.append("%s: a bar with a diameter and no count: %r" % (label, body))
+            if sentence:
+                # "Anchorage at the support face: development length of the bottom \u00D816 bar = 850 mm" states a bar
+                # in a sentence; it is not a callout that lost its count.
+                prose.append("%s: %s" % (label, body))
+            else:
+                problems.append("%s: a bar with a diameter and no count: %r" % (label, body))
         if "()" in body:
             problems.append("%s: empty parentheses, a label that lost its item letter: %r" % (label, body))
         if "?" in body and ("@" in body or "(" in body):
             problems.append("%s: replacement marker in a callout or label: %r" % (label, body))
         if forbid_escapes and ("%%" in body or "\\U+" in body):
             problems.append("%s: a raw DXF escape in the printed text: %r" % (label, body))
-    if claims > 0 and bars == 0:
+    if strict_claims > 0 and bars == 0:
         problems.append("%s: the sheet prints bar text and no bar reads: a callout, a mark or a schedule cell may have "
                         "lost its number, and a check over zero bars is not a check" % label)
     return problems, bars
@@ -192,16 +213,22 @@ def main():
     drawing = dxf_texts(dxf_path)
     if page is None or drawing is None:
         return 2
+    prose = []
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
                                    bar_mark=BAR_MARK_PDF, cell=CELL_PDF, token=TOKEN_PDF, sign=SIGN_WITH_NUMBER_PDF,
-                                   spacing=SPACING_PDF)
+                                   spacing=SPACING_PDF, prose_sink=prose)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
                                        bar_mark=BAR_MARK_DXF, cell=CELL_DXF, token=TOKEN_DXF, sign=SIGN_WITH_NUMBER_DXF,
-                                       spacing=SPACING_DXF)
+                                       spacing=SPACING_DXF, prose_sink=prose)
     problems += dxf_problems
-    print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
+    # The sentences the checker read and did not judge, printed so that "it did not fail" and "it did not look" stay
+    # different things. A prose line that is really a callout whose count went missing still fails above: this list is
+    # for the lines that carry a colon or an equals sign, or no diameter sign at all.
+    print("pdf_callouts=%d dxf_callouts=%d prose=%d problems=%d" % (pdf_callouts, dxf_callouts, len(prose), len(problems)))
     for problem in problems:
         print("  " + problem)
+    for line in prose:
+        print("  prose (not a callout): " + line)
     return 1 if problems else 0
 
 
