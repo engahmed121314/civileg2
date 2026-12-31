@@ -112,7 +112,10 @@ class ShearWallBarBasisTest {
         val shear = ACIShearWall().designWall(wall(shearForce = 1200.0))
         assertEquals("the shear set the horizontal bars on the ACI lane too",
             true, shear.horizontalBarsSizedFromDemand)
-        assertTrue("the flexure of that wall still passes, so the verdict is not a failure",
-            shear.safetyChecks.first { it.name.startsWith("Flexure") }.isSafe)
+        // The ACI lane has no flexure row to pass: its flexure is a named gap, so the basis sentence is the only claim
+        // this page makes about the bars it chose.
+        assertTrue("the ACI lane prints no flexure row: ${shear.safetyChecks.map { it.name }}",
+            shear.safetyChecks.none { it.name.startsWith("Flexure") })
+        assertTrue("and names the gap instead", shear.unassessed.any { it.startsWith("Flexure (ACI 318)") })
     }
 }

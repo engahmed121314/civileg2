@@ -234,9 +234,6 @@ object ShearWallNoteArabic {
         rule("""^φMn = (\S+) kN\.m \(Mu = (\S+) kN\.m\)$""") {
             "φMn = ${it.groupValues[1]} ك.ن.م (Mu = ${it.groupValues[2]} ك.ن.م)"
         },
-        rule("""^φPn = (\S+) kN \(Pu = (\S+) kN\)$""") {
-            "φPn = ${it.groupValues[1]} ك.ن (Pu = ${it.groupValues[2]} ك.ن)"
-        },
         rule("""^Neutral axis c = (\S+) mm, a = β1×c = (\S+) mm$""") {
             "محور التعادل c = ${it.groupValues[1]} مم، a = β1 × c = ${it.groupValues[2]} مم"
         },
@@ -424,8 +421,6 @@ object ShearWallNoteArabic {
         rule("""^Horizontal steel, both faces \((.+)\)$""") { "التسليح الأفقي في الوجهين (بند ${it.groupValues[1]})" },
         rule("""^Horizontal bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الأفقي (بند ${it.groupValues[1]})" },
         rule("""^Vertical bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الرأسي (بند ${it.groupValues[1]})" },
-        rule("""^Flexure \(Mu/φMn\)$""") { "الانحناء (Mu/φMn)" },
-        rule("""^Axial \(Pu/φPn\)$""") { "المحوري (Pu/φPn)" },
         rule("""^Flexure Mu <= phi Mn \((ACI 318 via SBC 304|SBC) 22\.4\)$""") {
             "الانحناء: Mu ≤ phi Mn (${it.groupValues[1]} بند 22.4)"
         },

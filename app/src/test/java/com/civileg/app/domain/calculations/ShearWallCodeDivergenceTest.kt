@@ -53,7 +53,9 @@ class ShearWallCodeDivergenceTest {
         assertNotNull("SBC result should not be null", sbcRes)
 
         assertTrue("ECP moment capacity > 0", ecpRes.momentCapacity > 0)
-        assertTrue("ACI moment capacity > 0", aciRes.momentCapacity > 0)
+        // The ACI page reports no wall flexural capacity: it has no ACI flexural model, so it neither prints a row nor
+        // a number. A capacity here would be another code's section under an ACI label.
+        assertTrue("ACI reports no wall flexural capacity of its own", aciRes.momentCapacity.isNaN())
         assertTrue("SBC moment capacity > 0", sbcRes.momentCapacity > 0)
 
         // No code reports a kN wall-shear capacity: ECP has no sourced kN rule (Eq 6-65 is a stress
@@ -85,9 +87,11 @@ class ShearWallCodeDivergenceTest {
         val aciRes = aciWall.designWall(input)
         val sbcRes = sbcWall.designWall(input)
 
-        val maxCap = maxOf(ecpRes.momentCapacity, aciRes.momentCapacity, sbcRes.momentCapacity)
-        val minCap = minOf(ecpRes.momentCapacity, aciRes.momentCapacity, sbcRes.momentCapacity)
+        // ACI is out of the comparison by construction: it reports no capacity, so there is nothing of its to compare.
+        val maxCap = maxOf(ecpRes.momentCapacity, sbcRes.momentCapacity)
+        val minCap = minOf(ecpRes.momentCapacity, sbcRes.momentCapacity)
 
-        assertTrue("Moment capacities positive (ECP Mn nominal, ACI/SBC phi Mn: not comparable)", minCap > 0)
+        assertTrue("Moment capacities positive (ECP Mn nominal, SBC phi Mn: not comparable)", minCap > 0)
+        assertTrue("and ACI contributes none", aciRes.momentCapacity.isNaN())
     }
 }
