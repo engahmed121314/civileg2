@@ -157,6 +157,87 @@ class ECPAdvancedColumn(
         slabDepthMm: Double? = null,
         /** The slab's bar diameter, mm, when the page collected one: the half bar the effective depth is short by. */
         slabBarDiameterMm: Double? = null
+    , barDiameterMm: Double = ECPColumn.NOMINAL_BAR_MM
+    ): AdvancedColumnResult {
+        val first = designAt(
+            columnType = columnType,
+            fcu = fcu,
+            fy = fy,
+            axialLoad = axialLoad,
+            momentX = momentX,
+            momentY = momentY,
+            unsupportedLength = unsupportedLength,
+            endConditions = endConditions,
+            connectedSlab = connectedSlab,
+            hasCap = hasCap,
+            inventory = inventory,
+            loadCombination = loadCombination,
+            columnPlacement = columnPlacement,
+            braced = braced,
+            slabDepthMm = slabDepthMm,
+            slabBarDiameterMm = slabBarDiameterMm, barDiameterMm = barDiameterMm
+        )
+        // 6-4-5-1 and the steel's centroid: the bar is an output of this design, so the first pass forms d' at the
+        // bar the diagram assumes and, if the design prints a different bar, the pass is run once more at that bar.
+        // Bounded at two passes, and the second one is skipped when the bar came back as the nominal one, which is
+        // the majority of designs. Two passes rather than a loop: the bar set is five diameters and the change in d'
+        // is at most 2.5 mm, so a third pass cannot move the bar again in practice, and the sheet prints the bar the
+        // second pass is at.
+        val printedBar = first.reinforcementResult.barDiameter
+        if (barDiameterMm != ECPColumn.NOMINAL_BAR_MM || printedBar == ECPColumn.NOMINAL_BAR_MM) return first
+        return designAt(
+            columnType = columnType,
+            fcu = fcu,
+            fy = fy,
+            axialLoad = axialLoad,
+            momentX = momentX,
+            momentY = momentY,
+            unsupportedLength = unsupportedLength,
+            endConditions = endConditions,
+            connectedSlab = connectedSlab,
+            hasCap = hasCap,
+            inventory = inventory,
+            loadCombination = loadCombination,
+            columnPlacement = columnPlacement,
+            braced = braced,
+            slabDepthMm = slabDepthMm,
+            slabBarDiameterMm = slabBarDiameterMm, barDiameterMm = printedBar
+        )
+    }
+
+    private fun designAt(
+        columnType: ColumnType,
+        fcu: Double,
+        fy: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        unsupportedLength: Double,  // m
+        endConditions: ColumnEndConditions,
+        connectedSlab: ConnectedSlabType,
+        hasCap: Boolean,
+        inventory: RebarInventory?,
+        loadCombination: LoadCombination,
+        columnPlacement: ColumnPlacement,
+        /**
+         * Whether the column is part of a braced building (مقيد) or an unbraced one (غير مقيد). Required, with no
+         * default: Tables 6-7 and 6-8 are indexed by it - 15/30 rectangular braced against 10/23 unbraced, 12/25
+         * against 8/18 circular, 50/100 against 35/70 general - and the Table 6-9 extension rows are picked by it too.
+         * A default here would be a design decision, and the favourable one: a braced column is allowed a slimmer
+         * section than the same column unbraced, so assuming braced for an unbraced member understates the second-order
+         * effect it is exposed to. The page refuses to design until it is chosen.
+         */
+        braced: Boolean,
+        /**
+         * The thickness of the slab this column punches through, mm. Null when the page did not collect one, and the
+         * punching check then reports that it was not evaluated rather than computing on a default: a capacity formed
+         * on a slab nobody entered looks exactly like the design's own number, and a reader has no way to see the
+         * assumption inside it.
+         */
+        slabDepthMm: Double? = null,
+        /** The slab's bar diameter, mm, when the page collected one: the half bar the effective depth is short by. */
+        slabBarDiameterMm: Double? = null
+    , barDiameterMm: Double
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -314,20 +395,20 @@ class ECPAdvancedColumn(
         val reinforcementResult = when(columnType) {
             is ColumnType.Rectangular -> baseDesign.calculateReinforcement(
                 fcu, fy, columnType.width, columnType.depth, axialLoad, designMomentX, designMomentY, loadCombination,
-                circular = false, position = steelPosition
+                circular = false, position = steelPosition, barDiameterMm = barDiameterMm
             )
             is ColumnType.Circular -> {
                 // تقريب دائري لمربع مكافئ
                 val side = sqrt(Ag)
                 baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
                     circular = false, position = steelPosition,
-                    slenderLambdaB = if (isSlender) slendernessRatio else null)
+                    slenderLambdaB = if (isSlender) slendernessRatio else null, barDiameterMm = barDiameterMm)
             }
             else -> {
                 val side = sqrt(Ag)
                 baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
                     circular = false, position = steelPosition,
-                    slenderLambdaB = if (isSlender) slendernessRatio else null)
+                    slenderLambdaB = if (isSlender) slendernessRatio else null, barDiameterMm = barDiameterMm)
             }
         }
 
@@ -584,7 +665,7 @@ class ECPAdvancedColumn(
         // capacity at one bar while the steel was sized at another is the false-red shape: a design that satisfies the
         // clause would print below its own demand. The pass that re-forms d' at the bar this design prints, and sizes
         // again at it, is the next commit on this branch.
-        val dPrimeCentroid = centroidDepthMm(coverMm, reinforcementResult.tiesDiameter, ECPColumn.NOMINAL_BAR_MM)
+        val dPrimeCentroid = centroidDepthMm(coverMm, reinforcementResult.tiesDiameter, barDiameterMm)
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
