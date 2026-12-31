@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.FieldNumber
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -84,13 +86,18 @@ fun SiteLayoutScreen() {
             onClick = {
                 try {
                     siteError = null
-                    recommendation = LayoutOptimizer.analyzeLayout(
-                        plotWidth.toDoubleOrNull() ?: 20.0,
-                        plotLength.toDoubleOrNull() ?: 30.0,
-                        columns,
-                        soilCapacity.toDoubleOrNull() ?: 200.0,
-                        DesignCode.ECP
-                    )
+                    val inputs = readPlotInputs(plotWidth, plotLength, soilCapacity)
+                    if (inputs == null) {
+                        siteError = plotInputsMissingMessage(plotWidth, plotLength, soilCapacity)
+                    } else {
+                        recommendation = LayoutOptimizer.analyzeLayout(
+                            inputs.widthM,
+                            inputs.lengthM,
+                            columns,
+                            inputs.soilKpa,
+                            DesignCode.ECP
+                        )
+                    }
                 } catch (e: Throwable) {
                     siteError = "خطأ في التحليل: ${e.message?.take(100) ?: "Unknown"}"
                 }
@@ -109,15 +116,20 @@ fun SiteLayoutScreen() {
                 onClick = {
                     try {
                         siteError = null
+                        val inputs = readPlotInputs(plotWidth, plotLength, soilCapacity)
+                        if (inputs == null) {
+                            siteError = plotInputsMissingMessage(plotWidth, plotLength, soilCapacity)
+                        } else {
                         val dxfExporter = DxfExporter.forExport(context)
                         val file = dxfExporter.exportSiteLayout(
                             columns,
-                            plotWidth.toDoubleOrNull() ?: 20.0,
-                            plotLength.toDoubleOrNull() ?: 30.0,
-                            soilCapacity.toDoubleOrNull() ?: 200.0,
+                            inputs.widthM,
+                            inputs.lengthM,
+                            inputs.soilKpa,
                             File(context.cacheDir, "Site_Layout.dxf").absolutePath
                         )
                         ExportUtils.openFile(context, file, "application/dxf")
+                        }
                     } catch (e: Throwable) {
                         siteError = "خطأ في التصدير: ${e.message?.take(100) ?: "Unknown"}"
                     }
@@ -172,4 +184,34 @@ fun RecommendationCard(rec: LayoutRecommendation) {
             }
         }
     }
+}
+
+/**
+ * The three fields this page designs on, read once.
+ *
+ * A blank field used to become 20 m of frontage, 30 m of depth and 200 kPa of soil, and the page then drew a site
+ * nobody entered and exported it as a DXF. Nothing here supplies a number: if a field does not read, the page says
+ * which one and runs nothing. The seeds the fields start with ("20", "30", "200") stay - an engineer can see those and
+ * change them - but the moment the number is read it is the field's or it is nothing.
+ */
+private data class PlotInputs(val widthM: Double, val lengthM: Double, val soilKpa: Double)
+
+private fun readPlotInputs(widthText: String, lengthText: String, soilText: String): PlotInputs? {
+    val width = FieldNumber.orNull(widthText) ?: return null
+    val length = FieldNumber.orNull(lengthText) ?: return null
+    val soil = FieldNumber.orNull(soilText) ?: return null
+    return PlotInputs(width, length, soil)
+}
+
+/** Which field stopped the page, in the app's language, so the reader knows what to fill in. */
+private fun plotInputsMissingMessage(widthText: String, lengthText: String, soilText: String): String {
+    val field = when {
+        FieldNumber.orNull(widthText) == null -> LocaleHelper.text("عرض قطعة الأرض", "plot width")
+        FieldNumber.orNull(lengthText) == null -> LocaleHelper.text("طول قطعة الأرض", "plot length")
+        else -> LocaleHelper.text("قدرة تحمل التربة", "soil bearing capacity")
+    }
+    return LocaleHelper.text(
+        "أدخل $field: الصفحة لا تُصمّم ولا تُصدّر على قيمة لم تُدخل",
+        "Enter the $field: this page designs and exports nothing on a value that was not entered"
+    )
 }
