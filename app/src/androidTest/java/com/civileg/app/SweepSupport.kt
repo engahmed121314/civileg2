@@ -430,11 +430,13 @@ object PageLabels {
         "waffle_slab" to "waffle_slab_export_pdf",
         "wind_load" to "wind_load_export_pdf",
         "concrete_mix" to "concrete_mix_export_pdf",
-        // The control that writes the file, not one that opens a dialog in front of it: steel_export_pdf_section
-        // (SteelDesignScreen.kt:1144) calls exportToPdf directly, while steel_export_pdf_warehouse only opens a
-        // dialog and _warehouse_now is inside it. The name this used to carry, steel_export_pdf_connection_bolt,
-        // is not a tag on the page at all.
-        "steel" to "steel_export_pdf_section",
+        // The control on the tab the case designs on. steel_export_pdf_connection_bolt is SteelDesignScreen.kt:2236,
+        // inside ConnectionDesignTab, and it is composed once the connection has been designed - which the case now
+        // does before it presses. The name this carried, steel_export_pdf_section, is SteelDesignScreen.kt:1236 inside
+        // SteelSectionTab and composed only after a section design: with the connections tab open it is not composed
+        // at all, which is why the report step failed with "no node on the page matches this control". The comment
+        // this replaces said the connections tag was not on the page at all; it is.
+        "steel" to "steel_export_pdf_connection_bolt",
         "frame" to "frame_export_pdf_menu"
     )
 
