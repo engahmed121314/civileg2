@@ -11,6 +11,10 @@
 # Paths are relative to the repository root.
 
 tools/guards/resource_apostrophes.py
+# The contrast and theme guard was in the workflow and not in this manifest, so a run of run_gates said 13/0
+# while a change that added a hardcoded colour sat one step away from red. It belongs here, where the manifest
+# is what a person runs before pushing.
+tools/guards/contrast_check.py .
 tools/guards/test_resource_apostrophes_case.py
 tools/guards/shear_wall_note_rules.py
 tools/guards/test_shear_wall_note_rules_case.py
@@ -23,3 +27,9 @@ tools/harness/resource_xml_check.py --self-test
 tools/harness/resource_xml_check.py .
 tools/guards/test_close_carrier_case.py
 tools/guards/check_reason_pieces.py
+
+# Last, because it is the slow one: compile the Kotlin. No other gate here compiles anything, which is how a branch
+# that did not build passed thirteen green gates and went to CI to be caught. The case test above it holds the gate's
+# own three outcomes - it compiles, it fails on a Kotlin error, and it refuses rather than passes with no toolchain.
+tools/ci/test_kotlin_compile_case.py
+tools/guards/kotlin_compile.py
