@@ -38,7 +38,9 @@ import org.junit.Test
  *
  * THE SWAY CASE IS THE OTHER HALF OF THE SAME CLAUSE. 1.0 is the floor there, not the answer, so the chart stays: a
  * frame-end column must still come out longer than its clear height, and this test asserts the length the advanced
- * page reports is the chart factor's own product rather than a second 1.0.
+ * page reports is the chart factor's own product rather than a second 1.0. The chart factor itself is the LARGER of the
+ * two end factors, which is the convention ECP and SBC already use in this app: a cantilever is free at one end, and
+ * averaging that end away understates He, and with it the slenderness and the second-order moment.
  */
 class AciColumnFrontDoorsAgreeTest {
 
@@ -116,6 +118,11 @@ class AciColumnFrontDoorsAgreeTest {
             "6.6.4.4.3 puts k at 1.0 or more for a sway member; the chart gave $chartFactor",
             chartFactor > 1.0
         )
+        // 2.0, the free end's own factor, because the governing end is the one that sways. Averaging it with the 0.65 at
+        // the fixed end would give 1.325 and an He of 4637.5 mm on this 3.5 m member - a length 34 per cent short of the
+        // cantilever's, on the member whose free end is the reason it is a sway member at all.
+        assertEquals("the governing end sets k, not the average of the two", 2.0, chartFactor, 1e-9)
+        assertEquals("and He is that factor's own product", 7000.0, chartFactor * heightMm, 1e-6)
 
         val advanced = advanced(EndCondition.FREE, EndCondition.FIXED)
         assertEquals(

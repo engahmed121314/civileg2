@@ -427,17 +427,20 @@ class ACIAdvancedColumn : ColumnDesign {
      * Calculate effective length factor k from end conditions.
      *
      * A nonsway member takes k = 1.0, which ACI 318M-14 6.6.4.4.3 permits and whose commentary recommends for a braced
-     * member. A sway member takes the alignment chart's value, floored at 1.0 as the same clause requires.
+     * member. A sway member takes the LARGER of its two end factors, floored at 1.0 as the same clause requires.
      * Returns the k factor and whether the frame is considered sway.
      */
     fun calculateEffectiveLengthFactor(endConditions: ColumnEndConditions): Pair<Double, Boolean> {
         val kTop = endConditions.topCondition.effectiveLengthFactor
         val kBottom = endConditions.bottomCondition.effectiveLengthFactor
 
-        // Use the average of top and bottom, or the more critical value
-        // For braced (non-sway) frames: 0.5 ≤ K ≤ 1.0
-        // For unbraced (sway) frames: 1.0 ≤ K ≤ ∞
-        val kAvg = (kTop + kBottom) / 2.0
+        // The governing end, not the average of the two. A cantilever is FREE at one end, and averaging that 2.0 with the
+        // 0.65 at the other gives 1.325 for a member whose free end is the whole reason it sways: the end that governs is
+        // the one being averaged away. A shorter He is a smaller slenderness and a smaller second-order moment, so the
+        // average errs in the permissive direction, which is the direction that matters. ECP and SBC in this app already
+        // take the larger end factor, and the clause tabulates nothing by end condition, so the convention is the app's
+        // own either way: one rule across the three codes beats a per-engine preference, and this is the conservative one.
+        val kGoverning = max(kTop, kBottom)
 
         // Sway determination: if both ends are fixed or partially fixed → non-sway
         val isSway = when {
@@ -456,7 +459,7 @@ class ACIAdvancedColumn : ColumnDesign {
         // keeps the chart, because there 1.0 is the floor and not the answer, and it is the one case the columns page
         // cannot form for itself.
         val kEffective = if (isSway) {
-            max(1.0, kAvg)
+            max(1.0, kGoverning)
         } else {
             1.0
         }

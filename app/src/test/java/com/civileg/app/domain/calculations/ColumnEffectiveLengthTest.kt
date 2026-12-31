@@ -26,8 +26,9 @@ import org.junit.Test
  *    [0.5, 1.0], which is the alignment-chart value for a member with a frame analysis behind it and is 35 per cent
  *    short of this one on He. The nonsway branch now returns 1.0 and the sway branch keeps the chart floored at 1.0:
  *        FIXED/FIXED   2275 -> 3500 mm   (k 0.65 -> 1.00)
- *        FIXED/PINNED  3500 mm           (the chart gives 0.825, the sway floor lifts it to 1.00)
+ *        FIXED/PINNED  3500 mm           (the governing end gives 0.80, the sway floor lifts it to 1.00)
  *        PINNED/PINNED 3500 mm           (sway, so k is not below 1.00)
+ *        FREE/FIXED    4637.5 -> 7000 mm (k 1.325 -> 2.00: the sway branch takes the larger end factor, not the average)
  */
 class ColumnEffectiveLengthTest {
 
@@ -102,7 +103,14 @@ class ColumnEffectiveLengthTest {
         assertEquals(3500.0, aci(EndCondition.PINNED, EndCondition.PINNED), 1e-6)
     }
 
-    @Test fun `ACI fixed-pinned averages 0_825 but sway lifts it to 1_00`() {
+    @Test fun `ACI fixed-pinned takes the governing end 0_80, and sway lifts it to 1_00`() {
         assertEquals(3500.0, aci(EndCondition.FIXED, EndCondition.PINNED), 1e-6)
+    }
+
+    @Test fun `ACI free at the top takes 2_00, not the average 1_325`() {
+        // A cantilever is free at one end, and that end is the whole reason it sways. max(2.0, 0.65) = 2.0 gives 7000 mm;
+        // the average, 1.325, gives 4637.5 mm on the same 3.5 m member - 34 per cent short, and short in the permissive
+        // direction, since a shorter He is a smaller slenderness and a smaller second-order moment.
+        assertEquals(7000.0, aci(EndCondition.FREE, EndCondition.FIXED), 1e-6)
     }
 }
