@@ -324,31 +324,32 @@ fun FootingScreen(
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                // ECP: the environment row the cover's durability floor is read from. Each chip carries the condition the
-                // table states, because that is what the engineer is choosing between, and the answer prints the table and
-                // the row it read. No row is preselected: a row nobody chose is a fabricated input, and on a cover it stays
-                // silent because 35 mm looks plausible.
+                // ECP: the environment row the cover's durability floor is read from. The chip carries the condition
+                // and nothing else - not the table it comes from, not the cover it yields - because those are the app's
+                // answers to give, and the answer below prints the number with the table and the row it was read from.
+                // No row is preselected: a row nobody chose is a fabricated input, and on a cover it stays silent
+                // because 35 mm looks plausible.
                 if (selectedCode == DesignCode.ECP) {
-                    val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
                     val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.footing_cover_row_label), style = MaterialTheme.typography.labelMedium)
-                    durabilityTables.forEach { table ->
-                        Text("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            durabilityRows.filter { it.table == table }.forEach { row ->
-                                FilterChip(
-                                    selected = durabilityRow == row.name,
-                                    onClick = { durabilityRow = if (durabilityRow == row.name) "" else row.name },
-                                    label = { Text("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", style = MaterialTheme.typography.labelSmall) }
-                                )
-                            }
+                    // One list of conditions, not three lists headed by the code's own tables. The engineer picks the
+                    // condition he recognises; the app resolves it to the table, the row and the cover, and the answer
+                    // below prints all three. One flat list is safe on this enum only because the eleven condition
+                    // phrases are distinct (CARBONATION_VERY_DRY through SEA_WATER_IMMERSED_CAST_IN_PLACE), so no two
+                    // chips read the same - a row added with a phrase that repeats another's would need this revisited.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        durabilityRows.forEach { row ->
+                            FilterChip(
+                                selected = durabilityRow == row.name,
+                                onClick = { durabilityRow = if (durabilityRow == row.name) "" else row.name },
+                                label = { Text("${row.labelEn} / ${row.labelAr}", style = MaterialTheme.typography.labelSmall) }
+                            )
                         }
-                        Spacer(Modifier.height(6.dp))
                     }
                     result?.let { r ->
                         val rowText = r.coverRow
