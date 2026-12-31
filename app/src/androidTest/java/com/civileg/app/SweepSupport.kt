@@ -440,6 +440,9 @@ object PageLabels {
 
     /** The drawing control on every page that sets a tag, by the same pattern: <page>_export_dxf. */
     val dxfTag: Map<String, String> = mapOf(
+        // Steel's drawing export lives in the shop-drawing preview on the section tab (SteelDesignScreen.kt:3806) and
+        // is enabled only once a member has been designed there, which is why the case designs one before pressing it.
+        "steel" to "steel_export_dxf",
         "strip" to "strip_export_dxf",
         "raft" to "raft_export_dxf",
         "seismic" to "seismic_export_dxf",
