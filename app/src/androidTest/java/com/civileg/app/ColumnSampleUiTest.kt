@@ -30,15 +30,23 @@ class ColumnSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val k by lazy { SampleKit(rule, "column") }
 
-    private fun design(case: String) {
+    private fun design(
+        case: String,
+        cardAnchor: SemanticsMatcher = k.R_("column_applied_pu"),
+        boqAnchor: SemanticsMatcher? = k.R_("column_boq_title")
+    ) {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
-        k.shotCard("$case-results", k.R_("column_applied_pu"))
-        k.shotCard("$case-boq", k.R_("column_boq_title"))
+        // The card the frame anchors on is the caller's, because not every case designs a column: the refusal case
+        // exists to pin a page that prints "No layout fits", and it has no results card and no bill of quantities to
+        // photograph. It used to call this and shot both, so the frame it wrote was a note saying the anchor was not
+        // laid out - evidence for a card the page never had.
+        k.shotCard("$case-results", cardAnchor)
+        if (boqAnchor != null) k.shotCard("$case-boq", boqAnchor)
     }
 
     @Test fun columnOwnerCases() {
@@ -132,7 +140,10 @@ class ColumnSampleUiTest {
             k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Clear Height Between Beam Faces (m)", "3.0")
             k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
-            design("unbraced")
+            // The refusal card, anchored on the sentence it prints: this case photographs a page that refuses, and
+            // there is no results card or bill of quantities on it. Substring, because the page prints the sentence
+            // with the section's own number after it.
+            design("unbraced", cardAnchor = k.L("No layout fits", substring = true), boqAnchor = null)
             // The sentence, with the number the section can actually carry: 2513 is the most steel that fits, and a
             // page that prints "increase the section" without it leaves the reader unable to tell a tight section
             // from a wrong engine.
@@ -163,6 +174,70 @@ class ColumnSampleUiTest {
      * a label cut at the card edge still appears complete in the semantics dump, so the dump cannot show the defect the
      * row was opened for, and only the frame can.
      */
+    /**
+     * The M1/M2 field, and the braced limit the criterion gives when it is filled.
+     *
+     * SBC 304 and ACI 318 6.2.5 give a column braced against sidesway 34 + 12(M1/M2), capped at 40, and 22 to one that
+     * is not. The page had no end-moment input, so every non-ECP column was checked against 22 - the criterion's own
+     * value at M1/M2 = -1, its conservative end - and a double-curvature column could never be credited with the limit
+     * the clause gives it. The field is what closes that, and this case is the frame that shows it: the field with a
+     * ratio in it, and the note the engine prints for that ratio.
+     *
+     * A case of its own rather than a line inside columnOwnerCases, and the reason is not tidiness: that case designs an
+     * ECP column, and the field is not in the tree at all on ECP (`!ecpSlenderness && bracing == "BRACED"`). It cannot
+     * be set there without switching that case's code, which would change every figure it asserts. So this one run is
+     * the price of photographing the field, and it is one run.
+     *
+     * 0.0 rather than -1.0: -1 forms 22, which is what the page printed before the patch, so a frame of 22 would prove
+     * nothing. 0 forms 34.0, which cannot appear on a tree without the field.
+     */
+    @Test fun columnBracedEndMomentRatio() {
+        k.step("end-moment-ratio") {
+            k.open("home_column_biaxial")
+            k.waitVisible(k.L("Design Column Now"), 30000)
+            // SBC, not ECP: the field exists only on the non-ECP side, and only for a braced column.
+            k.tapClickable(k.RN("code_saudi"))
+            k.tapClickable(k.RN("column_bracing_braced"))
+            k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Clear Height Between Beam Faces (m)", "3.0")
+            k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            // The field carries its hint as its label and has no test tag, so the hint is the only handle. Resolved in
+            // the language the page is composed in, for the same reason the chip taps above use RN.
+            k.setField(arabicText(R.string.column_end_moment_ratio_hint), "0.0")
+            k.tapClickable(k.L("Design Column Now"))
+            // Wait for the line the recompute prints, not for the spinner. waitGone(calculating) returns the moment the
+            // spinner clears and the results land after that, so the dump that followed could still carry the previous
+            // design's note - in this run it carried "Slenderness limit applied: 22 ... M1/M2 has not been entered"
+            // while the recompute a moment later printed 34.0 seven times down the page. Any wait keyed on the spinner
+            // loses that race however long the timeout is, so this one is keyed on the line itself: it is bounded, it
+            // scrolls the results into composition while it waits, and if the line never arrives it fails naming the
+            // line rather than passing on a stale dump.
+            k.waitVisible(k.L("Slenderness limit applied: 34.0", substring = true), 30000)
+            // The dump is what fills lastDump, and expect() reads lastDump: expecting before dumping asserted against
+            // an empty string, so this case could only fail whatever the page said.
+            k.dump("end-moment-ratio-result")
+            // The note the engine prints for an entered ratio. Its opening cannot appear on a tree without the field,
+            // and 34.0 is not the 22 the page printed before it.
+            k.expect("end-moment-ratio", "Slenderness limit applied: 34.0")
+            // The frame: the bracing card with the field, its sign and its value in it. The anchor is the card's own
+            // title - laid out when the card is, and at the card's top - so the capture shows the card from its first
+            // row instead of from the middle of a card whose top is above the window.
+            k.shotCard("end-moment-ratio-bracing", k.R_("column_bracing_title"))
+            assertTrue(
+                "the bracing card frame was not written, so the M1/M2 field is unproved",
+                File(k.out, "end-moment-ratio-bracing.png").length() > 0
+            )
+        }
+        k.finish()
+    }
+
+    /** A string resource in the language the page is composed in, for a field whose label is its own hint. */
+    private fun arabicText(@androidx.annotation.StringRes id: Int): String {
+        val config = android.content.res.Configuration(k.context.resources.configuration)
+        config.setLocale(java.util.Locale("ar"))
+        return k.context.createConfigurationContext(config).getString(id)
+    }
+
     @Test fun columnChipRowArabic() {
         k.step("chips-ar") {
             // try/finally rather than runCatching: a failure in the case has to fail it, and the locale has to go back

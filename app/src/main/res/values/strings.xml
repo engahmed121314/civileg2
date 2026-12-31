@@ -2802,6 +2802,8 @@
     <string name="column_he_out_of_plane_hint">Blank: the full member length</string>
     <string name="column_beta_dns_label">beta_dns - sustained share of the factored axial load</string>
     <string name="column_beta_dns_hint">1.0 unless the sustained share is known</string>
+    <string name="column_end_moment_ratio_label">M1/M2 - end moment ratio (braced column)</string>
+    <string name="column_end_moment_ratio_hint">Negative in single curvature, e.g. -1.0; blank keeps 22</string>
     <string name="column_slenderness_axes_row">Slenderness by axis</string>
     <string name="column_slenderness_axes_fmt">about X (in plane) %1$s, about Y (out of plane) %2$s. %3$s governs.</string>
     <string name="column_slenderness_axis_x">The in-plane axis</string>
