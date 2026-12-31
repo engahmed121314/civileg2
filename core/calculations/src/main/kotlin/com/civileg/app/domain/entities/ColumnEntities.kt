@@ -133,6 +133,17 @@ data class AdvancedColumnResult(
      */
     val betaDnsUsed: Double? = null,
     /**
+     * The effective length factor k the design actually used, when the engine formed one. Null on an engine that does
+     * not report it and on a result saved before the field existed.
+     *
+     * It is on the result because a card that prints the effective length and the slenderness ratio without the k that
+     * produced them leaves a reader unable to check either number against the clause: k = 1.0 and k = 0.65 are the same
+     * card with two different lengths, and only one of them is what ACI 318M-14 6.6.4.4.3 permits for a nonsway member.
+     */
+    val effectiveLengthFactorUsed: Double? = null,
+    /** Whether the frame the effective length factor was formed for was classified as sway. Null with the factor. */
+    val effectiveLengthIsSway: Boolean? = null,
+    /**
      * The critical buckling load of 6.6.4.4.2 about each axis, in kN, when the engine forms one per axis. Null where it
      * forms none, and on a result saved before the field existed. A single value would hide the axis the check used,
      * which is the mistake these two fields exist to make impossible.

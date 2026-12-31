@@ -34,7 +34,7 @@ class AciColumnOneBiaxialVerdictTest {
     private fun advanced(side: Double, mx: Double, my: Double, pu: Double = 1500.0) = engine.designAdvancedColumn(
         columnType = ColumnType.Rectangular(side, side),
         fcu = 30.0, fy = 420.0, axialLoad = pu, momentX = mx, momentY = my,
-        unsupportedLength = 3.0,
+        unsupportedLength = 2.0,
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.FLAT, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
