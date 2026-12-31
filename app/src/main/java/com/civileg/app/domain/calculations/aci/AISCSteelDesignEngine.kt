@@ -57,7 +57,9 @@ data class SteelCompressionResult(
     val warnings: List<String>,
     /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
     val warningsEn: List<String> = emptyList(),
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    /** The same rows in English, index-parallel with codeNotes: the English report prints these. */
+    val codeNotesEn: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize
@@ -74,6 +76,8 @@ data class SteelFlexuralResult(
     /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
     val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>,
+    /** The same rows in English, index-parallel with codeNotes: the English report prints these. */
+    val codeNotesEn: List<String> = emptyList(),
     val calculationTrace: @RawValue List<String> = emptyList()
 ) : Parcelable
 
@@ -997,6 +1001,24 @@ class AISCSteelDesignEngine {
      * @param Kx, Ky Effective length factors
      * @param Lx, Ly Unbraced lengths in mm
      */
+    /**
+     * One note in both languages, written in one call.
+     *
+     * The member path threads this through every helper that writes a note, so a row cannot be added to the Arabic list
+     * and forgotten in the English one: both are appended here. The English report reads [en]; the screen and the
+     * Arabic report read [ar]. A row that is language-neutral (a code reference, a line of numbers) passes the same
+     * text to both by leaving the English argument out.
+     */
+    private class NoteBook {
+        val ar = mutableListOf<String>()
+        val en = mutableListOf<String>()
+
+        fun both(arText: String, enText: String = arText) {
+            ar.add(arText)
+            en.add(enText)
+        }
+    }
+
     fun designCompressionMember(
         section: SteelSectionType,
         grade: SteelGrade,
@@ -1017,7 +1039,7 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Ly", Ly)
 
         val warnings = mutableListOf<Warn>()
-        val codeNotes = mutableListOf<String>()
+        val notes = NoteBook()
         val Ag = section.area  // mm²
         val Fy = grade.fy
         val rx = section.rx
@@ -1028,11 +1050,11 @@ class AISCSteelDesignEngine {
         val lambdaY = (Ky * Ly) / ry.coerceAtLeast(0.1)
         val lambdaMax = maxOf(lambdaX, lambdaY)
 
-        codeNotes.add(CodeReference.ACI.STEEL_COLUMN_COMPRESSION)
-        codeNotes.add("AISC 360 Chapter E: تصميم عضو الضغط")
-        codeNotes.add("Fy = ${Fy.toInt()} MPa, Ag = ${"%.0f".format(Ag)} mm²")
-        codeNotes.add("λx = ${"%.1f".format(lambdaX)}, λy = ${"%.1f".format(lambdaY)}")
-        codeNotes.add("نسبة النحافة الحاكمة λ = ${"%.1f".format(lambdaMax)}")
+        notes.both(CodeReference.ACI.STEEL_COLUMN_COMPRESSION)
+        notes.both("AISC 360 Chapter E: تصميم عضو الضغط", "AISC 360 Chapter E: compression member design")
+        notes.both("Fy = ${Fy.toInt()} MPa, Ag = ${"%.0f".format(Ag)} mm²")
+        notes.both("λx = ${"%.1f".format(lambdaX)}, λy = ${"%.1f".format(lambdaY)}")
+        notes.both("نسبة النحافة الحاكمة λ = ${"%.1f".format(lambdaMax)}", "Governing slenderness ratio λ = ${"%.1f".format(lambdaMax)}")
 
         // Slenderness check (AISC D1)
         if (lambdaMax > MAX_SLENDERNESS_COMPRESSION) {
@@ -1076,12 +1098,12 @@ class AISCSteelDesignEngine {
             else -> "انبعاج مرن حول المحور الضعيف (Flexural Buckling — E3, Y-axis)"
         }
 
-        codeNotes.add("Fe = ${"%.1f".format(Fe)} MPa (Euler)")
-        codeNotes.add("Fcr = ${"%.1f".format(Fcr)} MPa")
-        codeNotes.add("Qs = ${"%.3f".format(Qs)}, Qa = ${"%.3f".format(Qa)}")
-        codeNotes.add("Fcr (مُعدّل) = ${"%.1f".format(FcrAdjusted)} MPa")
-        codeNotes.add("φPn = ${"%.1f".format(phiPn)} kN")
-        codeNotes.add("نسبة الإجهاد = ${"%.3f".format(utilizationRatio)}")
+        notes.both("Fe = ${"%.1f".format(Fe)} MPa (Euler)")
+        notes.both("Fcr = ${"%.1f".format(Fcr)} MPa")
+        notes.both("Qs = ${"%.3f".format(Qs)}, Qa = ${"%.3f".format(Qa)}")
+        notes.both("Fcr (مُعدّل) = ${"%.1f".format(FcrAdjusted)} MPa", "Fcr (adjusted) = ${"%.1f".format(FcrAdjusted)} MPa")
+        notes.both("φPn = ${"%.1f".format(phiPn)} kN")
+        notes.both("نسبة الإجهاد = ${"%.3f".format(utilizationRatio)}", "Stress ratio = ${"%.3f".format(utilizationRatio)}")
 
         if (utilizationRatio > 1.0) {
             warn(warnings, "المقطع غير كافٍ للضغط — اختر مقطعاً أكبر", "The section is not adequate in compression: choose a larger section")
@@ -1103,7 +1125,8 @@ class AISCSteelDesignEngine {
             isSafe = utilizationRatio <= 1.0,
             warnings = warnings.map { it.display },
             warningsEn = warnings.map { it.en },
-            codeNotes = codeNotes
+            codeNotes = notes.ar,
+            codeNotesEn = notes.en
         )
     }
 
@@ -1270,35 +1293,35 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Cb", Cb)
 
         val warnings = mutableListOf<Warn>()
-        val codeNotes = mutableListOf<String>()
+        val notes = NoteBook()
         val trace = mutableListOf<String>()
         val Fy = grade.fy
 
         val classification = classifySection(section, grade)
-        codeNotes.add(CodeReference.ACI.STEEL_BEAM_FLEXURE)
-        codeNotes.add("AISC 360 Chapter F: تصميم الكمرة")
+        notes.both(CodeReference.ACI.STEEL_BEAM_FLEXURE)
+        notes.both("AISC 360 Chapter F: تصميم الكمرة", "AISC 360 Chapter F: beam design")
         trace.add("1. تصنيف المقطع: ${classification.overall}")
         trace.add("   λf = ${"%.2f".format(classification.flangeSlenderness)} (Limit λp = ${"%.2f".format(classification.flangeCompactLimit)})")
         trace.add("   λw = ${"%.2f".format(classification.webSlenderness)} (Limit λp = 3.76√(E/Fy) = 106.3)")
 
         // ---- Strong axis flexure (F2, F3, F4, F6, F7) ----
-        val Mnx = calculateNominalMomentX(section, grade, Lb, Cb, isLaterallyBraced, classification, warnings, codeNotes)
+        val Mnx = calculateNominalMomentX(section, grade, Lb, Cb, isLaterallyBraced, classification, warnings, notes)
         val phiMnx = PHI_FLEXURE * Mnx
         trace.add("2. العزم الإسمي Mn_x = ${"%.1f".format(Mnx)} kN.m")
         trace.add("   φMn_x = 0.9 × Mn_x = ${"%.1f".format(phiMnx)} kN.m")
 
         // ---- Weak axis flexure (F3, F6, F7) ----
-        val Mny = calculateNominalMomentY(section, grade, classification, warnings, codeNotes)
+        val Mny = calculateNominalMomentY(section, grade, classification, warnings, notes)
         val phiMny = PHI_FLEXURE * Mny
         trace.add("3. العزم الإسمي Mn_y = ${"%.1f".format(Mny)} kN.m")
 
         // ---- Shear (Chapter G) ----
-        val phiVnx = calculateShearCapacityX(section, grade, warnings, codeNotes)
+        val phiVnx = calculateShearCapacityX(section, grade, warnings, notes)
         trace.add("4. مقاومة القص φVn_x = ${"%.1f".format(phiVnx)} kN")
 
         // ---- LTB capacity (reported separately) ----
         val ltbCapacity = if (Lb > 0 && !isLaterallyBraced) {
-            calculateLTBCapacity(section, grade, Lb, Cb, classification, codeNotes)
+            calculateLTBCapacity(section, grade, Lb, Cb, classification, notes)
         } else {
             Mnx  // No LTB concern
         }
@@ -1335,7 +1358,8 @@ class AISCSteelDesignEngine {
             governingCheck = governingCheck,
             warnings = warnings.map { it.display },
             warningsEn = warnings.map { it.en },
-            codeNotes = codeNotes,
+            codeNotes = notes.ar,
+            codeNotesEn = notes.en,
             calculationTrace = trace
         )
     }
@@ -1349,16 +1373,16 @@ class AISCSteelDesignEngine {
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
         warnings: MutableList<Warn>,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val Fy = grade.fy
 
         return when (section) {
             is SteelSectionType.ISection -> {
-                calculateMomentISection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes)
+                calculateMomentISection(section, Fy, Lb, Cb, isLaterallyBraced, classification, notes)
             }
             is SteelSectionType.CSection -> {
-                calculateMomentCSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes)
+                calculateMomentCSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, notes)
             }
             is SteelSectionType.RHS -> {
                 // AISC F6: Rectangular HSS
@@ -1381,7 +1405,7 @@ class AISCSteelDesignEngine {
             }
             is SteelSectionType.TSection -> {
                 // AISC F4: Singly symmetric I-shapes (T-sections)
-                calculateMomentTSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes)
+                calculateMomentTSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, notes)
             }
             is SteelSectionType.BuiltUp -> {
                 section.zx * Fy / 1e6  // Simplified
@@ -1398,7 +1422,7 @@ class AISCSteelDesignEngine {
         Cb: Double,
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val Zx = section.zx
         val Sx = section.sx
@@ -1416,24 +1440,24 @@ class AISCSteelDesignEngine {
         val rt = sqrt(sqrt(Iy * Cw) / Sx.coerceAtLeast(1.0))  // mm
         val Lr = 1.95 * rt * sqrt(E_STEEL / (0.7 * Fy))  // mm, F2-6
 
-        codeNotes.add("Lp = ${"%.0f".format(Lp)} mm, Lr = ${"%.0f".format(Lr)} mm, rt = ${"%.1f".format(rt)} mm")
-        codeNotes.add("Lb = ${"%.0f".format(Lb)} mm, Cb = ${"%.2f".format(Cb)}")
+        notes.both("Lp = ${"%.0f".format(Lp)} mm, Lr = ${"%.0f".format(Lr)} mm, rt = ${"%.1f".format(rt)} mm")
+        notes.both("Lb = ${"%.0f".format(Lb)} mm, Cb = ${"%.2f".format(Cb)}")
 
         val Mn = if (isLaterallyBraced || Lb <= Lp) {
             // Fully braced or within plastic range: Mn = Mp
-            codeNotes.add("Lb ≤ Lp → Mn = Mp (قدرة بلاستيكية كاملة)")
+            notes.both("Lb ≤ Lp → Mn = Mp (قدرة بلاستيكية كاملة)", "Lb ≤ Lp → Mn = Mp (full plastic capacity)")
             Mp
         } else if (Lb <= Lr) {
             // Inelastic LTB — AISC F2-2
             val MnLr = 0.7 * Fy * Sx / 1e6  // kN.m
             val MnLtb = Cb * Mp - (Cb * Mp - MnLr) * ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0))
-            codeNotes.add("Lp < Lb ≤ Lr → انبعاج لدن (Inelastic LTB) — F2-2")
+            notes.both("Lp < Lb ≤ Lr → انبعاج لدن (Inelastic LTB) — F2-2", "Lp < Lb ≤ Lr → inelastic LTB — F2-2")
             MnLtb.coerceAtMost(Mp)  // Cb * Mn ≤ Mp
         } else {
             // Elastic LTB — AISC F2-3, F2-4
             val FcrLtb = Cb * PI * PI * E_STEEL / ((Lb / ry.coerceAtLeast(1.0)).pow(2))  // MPa
             val MnLtb = FcrLtb * Sx / 1e6  // kN.m
-            codeNotes.add("Lb > Lr → انبعاج مرن (Elastic LTB) — F2-4, Fcr = ${"%.1f".format(FcrLtb)} MPa")
+            notes.both("Lb > Lr → انبعاج مرن (Elastic LTB) — F2-4, Fcr = ${"%.1f".format(FcrLtb)} MPa", "Lb > Lr → elastic LTB — F2-4, Fcr = ${"%.1f".format(FcrLtb)} MPa")
             MnLtb.coerceAtMost(Mp)
         }
 
@@ -1469,7 +1493,7 @@ class AISCSteelDesignEngine {
         Cb: Double,
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val Zx = section.zx
         val Sx = section.sx
@@ -1478,7 +1502,7 @@ class AISCSteelDesignEngine {
         val Mp = Fy * Zx / 1e6
         val Lp = 1.76 * ry * sqrt(E_STEEL / Fy)
 
-        codeNotes.add("Lp = ${"%.0f".format(Lp)} mm, Lb = ${"%.0f".format(Lb)} mm")
+        notes.both("Lp = ${"%.0f".format(Lp)} mm, Lb = ${"%.0f".format(Lb)} mm")
 
         val Mn = if (isLaterallyBraced || Lb <= Lp) {
             Mp
@@ -1486,7 +1510,7 @@ class AISCSteelDesignEngine {
             // Elastic LTB for channels (conservative)
             val FcrLtb = Cb * PI * PI * E_STEEL / ((Lb / ry.coerceAtLeast(1.0)).pow(2))
             val MnLtb = minOf(FcrLtb * Sx / 1e6, Mp)
-            codeNotes.add("انبعاج مرن للقناة (Elastic LTB) — Fcr = ${"%.1f".format(FcrLtb)} MPa")
+            notes.both("انبعاج مرن للقناة (Elastic LTB) — Fcr = ${"%.1f".format(FcrLtb)} MPa", "Elastic LTB of the channel — Fcr = ${"%.1f".format(FcrLtb)} MPa")
             MnLtb
         }
 
@@ -1569,7 +1593,7 @@ class AISCSteelDesignEngine {
         Cb: Double,
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val Zx = section.zx
         val Sx = section.sx
@@ -1582,14 +1606,14 @@ class AISCSteelDesignEngine {
         // Simplified LTB for T-sections
         val Lp = 1.76 * ry * sqrt(E_STEEL / Fy)
         if (Lb <= Lp) {
-            codeNotes.add("T-section: Lb ≤ Lp → Mn = Mp")
+            notes.both("T-section: Lb ≤ Lp → Mn = Mp")
             return Mp
         }
 
         // Elastic LTB (conservative for T-sections)
         val FcrLtb = Cb * PI * PI * E_STEEL / ((Lb / ry.coerceAtLeast(1.0)).pow(2))
         val MnLtb = minOf(FcrLtb * Sx / 1e6, Mp)
-        codeNotes.add("T-section: انبعاج مرن — Fcr = ${"%.1f".format(FcrLtb)} MPa")
+        notes.both("T-section: انبعاج مرن — Fcr = ${"%.1f".format(FcrLtb)} MPa", "T-section: elastic LTB — Fcr = ${"%.1f".format(FcrLtb)} MPa")
         return MnLtb
     }
 
@@ -1600,11 +1624,11 @@ class AISCSteelDesignEngine {
         Lb: Double,
         Cb: Double,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         return calculateNominalMomentX(
             section, grade, Lb, Cb, false, classification,
-            mutableListOf(), codeNotes
+            mutableListOf(), notes
         )
     }
 
@@ -1614,7 +1638,7 @@ class AISCSteelDesignEngine {
         grade: SteelGrade,
         classification: SectionClassification,
         warnings: MutableList<Warn>,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val Fy = grade.fy
         val Zy = getZy(section)
@@ -1643,16 +1667,16 @@ class AISCSteelDesignEngine {
         section: SteelSectionType,
         grade: SteelGrade,
         warnings: MutableList<Warn>,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val Fy = grade.fy
 
         return when (section) {
             is SteelSectionType.ISection -> {
-                calculateWebShear(section.h, section.tw, section.tf, Fy, codeNotes)
+                calculateWebShear(section.h, section.tw, section.tf, Fy, notes)
             }
             is SteelSectionType.CSection -> {
-                calculateWebShear(section.h, section.tw, section.tf, Fy, codeNotes)
+                calculateWebShear(section.h, section.tw, section.tf, Fy, notes)
             }
             is SteelSectionType.TSection -> {
                 // Shear through the stem
@@ -1699,7 +1723,7 @@ class AISCSteelDesignEngine {
         tw: Double,
         tf: Double,
         Fy: Double,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val hw = (h - 2.0 * tf).coerceAtLeast(0.001)
         val Aw = hw * tw  // mm²
@@ -1736,9 +1760,9 @@ class AISCSteelDesignEngine {
         val Vn = 0.6 * Fy * Aw * Cv / 1000.0  // kN
         val phiVn = PHI_SHEAR * Vn
 
-        codeNotes.add(CodeReference.ACI.STEEL_BEAM_SHEAR)
-        codeNotes.add("القص: h/tw = ${"%.1f".format(hOverTw)}, Cv = ${"%.3f".format(Cv)}, Aw = ${"%.0f".format(Aw)} mm²")
-        codeNotes.add("φVn = ${"%.1f".format(phiVn)} kN")
+        notes.both(CodeReference.ACI.STEEL_BEAM_SHEAR)
+        notes.both("القص: h/tw = ${"%.1f".format(hOverTw)}, Cv = ${"%.3f".format(Cv)}, Aw = ${"%.0f".format(Aw)} mm²", "Shear: h/tw = ${"%.1f".format(hOverTw)}, Cv = ${"%.3f".format(Cv)}, Aw = ${"%.0f".format(Aw)} mm²")
+        notes.both("φVn = ${"%.1f".format(phiVn)} kN")
 
         return phiVn
     }
@@ -1748,7 +1772,7 @@ class AISCSteelDesignEngine {
         section: SteelSectionType,
         grade: SteelGrade,
         warnings: MutableList<Warn>,
-        codeNotes: MutableList<String>
+        notes: NoteBook
     ): Double {
         val Fy = grade.fy
         val t = section.flangeThickness
