@@ -150,7 +150,8 @@ class CalculateElementBoqTest {
 
         // The base is cast on blinding, and the blinding is now billed: (4 + 0.2) x (3 + 0.2) x 0.1 = 1.344 m3.
         val blinding = items.single { it.itemId == "TNK_PC_001" }
-        assertEquals(1.344, blinding.quantity, 1e-9)
+        // The takeoff is 1.344 m3; blinding carries the same 3% spillage as every other concrete row, so the row bills 1.38432.
+        assertEquals(1.38432, blinding.quantity, 1e-9)
         assertEquals("m³", blinding.unit)
     }
 }
