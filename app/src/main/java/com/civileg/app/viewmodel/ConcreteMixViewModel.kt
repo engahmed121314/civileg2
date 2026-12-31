@@ -191,6 +191,15 @@ class ConcreteMixViewModel @Inject constructor(
                     // the checks are empty. False states "not asserted safe" rather than claiming one.
                     isSafe = false,
                     drawingBitmap = drawingBitmap,
+                    // The sheet beside the bitmap: the same two maps the report prints, drawn as geometry so the DXF
+                    // carries a drawing rather than a picture of one.
+                    drawing = com.civileg.app.utils.DataSheetDxf.draw(
+                        title = "CONCRETE MIX DESIGN",
+                        subtitle = "Proportioning & Volumetric Yield Analysis",
+                        inputs = inputsMap,
+                        results = resultsMap,
+                        notes = res.notes
+                    ),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: a mix design here carries no calculation steps.
                     defaultCalculationSteps = false,
