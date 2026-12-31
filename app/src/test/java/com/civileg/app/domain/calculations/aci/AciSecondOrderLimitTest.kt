@@ -48,56 +48,46 @@ class AciSecondOrderLimitTest {
         )
 
     @Test
-    fun theDecisiveCaseReportsItsMagnifierAndFailsTheLimit() {
+    fun aBracedColumnPastItsStabilityLimitIsNotDesignable() {
         val r = advanced(300.0)
 
         assertTrue("300 x 300 at 5.0 m is slender", r.isSlender)
-        assertEquals("slenderness ratio", 36.111111111111114, r.slendernessRatio, 1e-6)
+        // k = 1.0 for a braced member (6.6.4.4.3), so the effective length is the full 5000 mm and the ratio is
+        // 5000 / 90.0, where the old averaged 0.65 gave 3250 / 90.0 = 36.11.
+        assertEquals("slenderness ratio at He = 5000 mm", 55.55555555555556, r.slendernessRatio, 1e-6)
 
+        // This is the state the page could not reach while k was 0.65, and the reason this fixture stays where it is.
+        // 6.6.4.4.4(a): EI = 0.4 Ec Ig / (1 + beta_dns) = 2.780240e12 N.mm2, so Pc = pi^2 x 2.780240e12 / 5000^2 =
+        // 1098 kN and 0.75 Pc = 823 kN. Pu is 1000 kN, which is above it: there is no finite magnifier to report and
+        // the member is not designable at this length, whatever the demand moment is.
+        assertFalse("0.75 Pc is below Pu, so the member is past its stability limit", r.secondOrderStable)
+        assertFalse("and the second-order row cannot pass", r.secondOrderOk)
+
+        // The magnifier is the engine's own failure cap rather than a computed value, and the test says so rather than
+        // pretending the 10.0 is a delta: calculateMomentMagnification returns 10.0 when Pu / (0.75 Pc) >= 1.
         val delta = r.secondOrderDelta
-        assertNotNull("a slender ACI column reports its magnifier", delta)
-        // 2.0544, derived from this call site's own inputs rather than copied from the engine:
-        //   section 300 x 300, fcu 24 -> f'c = 19.2, Ec = 4700 sqrt(19.2) = 20594.37 MPa
-        //   Ig  = 300 x 300^3 / 12                     = 6.750000e8 mm4
-        //   EI  = 0.4 x 20594.37 x 6.750000e8 / (1 + 1.0) = 2.780240e12 N.mm2   (6.6.4.4.4(a), beta_dns = 1.0 default)
-        //   K   = 0.65 (FIXED/FIXED, EndCondition.FIXED), Lu = 5000 mm -> K Lu = 3250 mm
-        //   Pc  = pi^2 x 2.780240e12 / 3250^2           = 2597.857 kN           (6.6.4.4.2)
-        //   Cm  = 1.0 (calculateMomentMagnification's default), Pu = 1000 kN
-        //   delta = 1 / (1 - 1000 / (0.75 x 2597.857))   = 1 / (1 - 0.513244) = 2.054415     (6.6.4.5.2)
-        // The 1.74 this used to pin was not reproducible from these inputs at the old beta_dns of 0.6 either: the same
-        // expression gives 1.6966 there, and 1.1493 on the 400 below against the 1.16 it pinned. Those were engine
-        // values copied into a golden, which is the thing this test is no longer allowed to do.
-        assertEquals("magnifier about both axes", 2.0544, delta!!, 0.005)
-        assertTrue("the magnifier is above the 1.4 limit", delta > 1.4)
-
-        assertTrue("0.75 Pc is still above Pu, so a finite factor exists", r.secondOrderStable)
-        assertFalse("the row must fail past 1.4", r.secondOrderOk)
-
-        // The design moment is the honest magnified one, not a clamped number.
-        assertEquals("design moment X is delta times the first-order M2", 20.0 * delta, r.designMomentX!!, 1e-9)
-        assertEquals("design moment Y is delta times the first-order M2", 10.0 * delta, r.designMomentY!!, 1e-9)
-
-        // The page says why, in the reader's language, next to the numbers it qualifies.
-        assertTrue(
-            "the page warns that the magnifier is past the limit",
-            r.warnings.any { it.contains("1.4") && it.contains("2.05") }
-        )
+        assertNotNull("the row still reports the value it used", delta)
+        assertEquals("the magnifier is the failure cap, not a computed factor", 10.0, delta!!, 1e-9)
     }
 
     @Test
-    fun aColumnBelowTheLimitStillPassesTheRow() {
+    fun aColumnThatSatBelowTheLimitAtTheOldKIsPastItAtOnePointZero() {
         val r = advanced(400.0)
 
         val delta = r.secondOrderDelta
         assertNotNull(delta)
-        // Same derivation, 400 x 400:
+        // Same derivation, 400 x 400, at the full length:
         //   Ig  = 400 x 400^3 / 12 = 2.133333e9 mm4
         //   EI  = 0.4 x 20594.37 x 2.133333e9 / 2 = 8.786930e12 N.mm2
-        //   Pc  = pi^2 x 8.786930e12 / 3250^2 = 8210.511 kN
-        //   delta = 1 / (1 - 1000 / (0.75 x 8210.511)) = 1 / (1 - 0.162393) = 1.193878
-        assertEquals("400 x 400 magnifier", 1.19388, delta!!, 0.005)
-        assertTrue("below 1.4 passes", r.secondOrderOk)
-        assertTrue("no warning below the limit", r.warnings.none { it.contains("1.4") })
+        //   Pc  = pi^2 x 8.786930e12 / 5000^2 = 3468.9 kN      (He = 5000 mm at k = 1.0, was 3250)
+        //   delta = 1 / (1 - 1000 / (0.75 x 3468.9)) = 1 / (1 - 0.38437) = 1.624334
+        // At the old averaged k the effective length was 3250 mm, Pc 8210.5 kN and this column sat at 1.1939, below
+        // the 1.4 limit - which is why the test was named for a column below it. It is not below it any more.
+        assertEquals("400 x 400 magnifier at k = 1.0", 1.624334, delta!!, 0.005)
+        assertTrue("0.75 Pc is still above Pu, so a finite factor exists", r.secondOrderStable)
+        assertFalse("1.624 is past the 1.4 limit of 6.2.5.3, so the row fails", r.secondOrderOk)
+        assertTrue("and the page says so, with the number",
+            r.warnings.any { it.contains("1.4") && it.contains("1.62") })
     }
 
     @Test
