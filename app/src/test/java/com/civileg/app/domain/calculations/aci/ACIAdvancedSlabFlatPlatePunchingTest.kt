@@ -20,7 +20,7 @@ import org.junit.Test
  * vu = 679.17e3 / (2296 x 174) = 1.7000 MPa against phi vc = 0.75 x 1.6167 = 1.2125 MPa, utilization 1.402: FAIL.
  */
 class ACIAdvancedSlabFlatPlatePunchingTest {
-    private val engine = ACIAdvancedSlab()
+    private val engine = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
 
     private fun design(panel: Double = 6.0, column: Double = 400.0) = engine.designSlab(
         SlabType.FlatPlate(200.0, panel, panel, column), 30.0, 420.0, 8.4, 5.6, null, LoadCombination.DEAD_LIVE

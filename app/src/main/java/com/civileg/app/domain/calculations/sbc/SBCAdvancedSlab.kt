@@ -778,7 +778,11 @@ class SBCAdvancedSlab {
         // Effective depth for rib (main reinforcement)
         val cover = coverRow.coverMm
         val effectiveDepthRib = ribDepth - cover - 10.0  // cover + half bar (estimated ~10mm for d~25)
-        val effectiveDepthTopping = toppingThickness - 20.0 - 6.0  // top bars in topping
+        // The topping bar is a literal on both pages and the two literals disagree: ACIAdvancedSlab subtracts half of a
+        // Dia 6 bar on this line, SBCAdvancedSlab subtracts half of a Dia 12 for the same member. Neither literal is
+        // defended by anything in this code, so both stay exactly as they are and the bar row
+        // (todo-01M93MND5S4BMGKENW8PP99B9G) settles it for both by taking the region's chosen bar.
+        val effectiveDepthTopping = toppingThickness - cover - 6.0
 
         // Self-weight of ribbed slab (per m²)
         val ribAreaPerMeter = ribWidth * ribDepth * 1000.0 / ribSpacing  // mm²/m of rib concrete

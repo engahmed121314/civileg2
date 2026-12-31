@@ -163,7 +163,7 @@ object CalculationFactory {
 
     fun getAdvancedSlabDesign(code: DesignCode) = when (InputGuard.notNull("code", code)) {
         DesignCode.ECP -> ECPAdvancedSlab()
-        DesignCode.ACI -> ACIAdvancedSlab()
+        DesignCode.ACI -> ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
         DesignCode.SBC -> SBCAdvancedSlab()
     }
 
