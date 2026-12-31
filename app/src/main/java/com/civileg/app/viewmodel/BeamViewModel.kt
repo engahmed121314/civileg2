@@ -364,6 +364,10 @@ class BeamViewModel @Inject constructor(
         // and a sheet drawn at a cover the design did not use would print cut lengths 10 mm short at each end.
         val designCoverMm = res.coverMm ?: return null
         val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
+        // Side bars reach the sheet only where the design layer issued them. An exempted beam, a result nobody asked
+        // about and a missing printed cap all draw none here, and the page has already said which of the three it was.
+        val side = res.sideReinforcement
+        val sideIssued = side.state == com.civileg.app.domain.calculations.utils.CalculatorEngine.SideReinforcementState.ISSUED
         val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
             title = "BEAM ${lastSupportType.displayNameEn}",
             widthMm = res.width,
@@ -387,7 +391,10 @@ class BeamViewModel @Inject constructor(
             code = res.code.name,
             bentUp = res.bentUp,
             stirrupSpacingNominal = res.stirrups.spacingIsNominal,
-            reviewNotes = beamReviewNotes(res)
+            reviewNotes = beamReviewNotes(res),
+            sideBarsPerFace = if (sideIssued) side.barsPerFace else 0,
+            sideBarDiaMm = if (sideIssued) side.diameterMm.toDouble() else 0.0,
+            sideBarExtentMm = if (sideIssued) side.extentMm else 0.0
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         //

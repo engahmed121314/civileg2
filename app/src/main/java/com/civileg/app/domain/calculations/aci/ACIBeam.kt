@@ -18,6 +18,10 @@ class ACIBeam : BeamDesign {
         private const val SHALLOW_DEPTH_EXEMPT_MM = 250.0
         private const val ACI_MIN_DEVELOPMENT_LENGTH = 300.0  // mm — ACI 318 §25.4.2.1 minimum
         private const val DEFAULT_FY = 420.0  // MPa — Grade 60
+        /** 9.7.2.3: skin reinforcement is required when h exceeds 900 mm. */
+        private const val ACI_SKIN_DEPTH_MM = 900.0
+        /** R9.7.2.3: No. 10 to No. 16 are typically provided; the app issues the smallest of that range. */
+        private const val ACI_SKIN_BAR_MM = 10
     }
 
     override fun calculateFlexureReinforcement(
@@ -723,4 +727,55 @@ class ACIBeam : BeamDesign {
     override fun getDeflectionLimit(span: Double): Double {
         return (span * 1000) / 240
     }
+
+    /**
+     * Skin reinforcement, clause 9.7.2.3: a beam with h exceeding 900 mm takes longitudinal skin reinforcement
+     * uniformly distributed on both side faces for a distance h/2 from the tension face, spaced not more than s of
+     * 24.3.2 with cc taken to the skin bar.
+     *
+     * The clause prints no area minimum and no bar size: R9.7.2.3 puts the size at No. 10 to No. 16 and records that
+     * the spacing, not the bar size, is what research ties to crack width. So the app issues the smallest bar of that
+     * range and claims no area minimum, and it takes the 24.3.2 spacing cap from the caller rather than computing a
+     * second copy of the table here. With no cap it issues no number and says which one is missing.
+     */
+    override fun sideReinforcement(
+        width: Double,
+        totalDepth: Double,
+        effectiveDepth: Double,
+        tensionSteelArea: Double,
+        crackSpacingLimitMm: Double?
+    ): SideReinforcementAnswer {
+        if (totalDepth <= ACI_SKIN_DEPTH_MM) {
+            return SideReinforcementAnswer.NoneRequired(
+                clause = "ACI 318 §9.7.2.3",
+                basisNote = "ACI 318 §9.7.2.3 asks for skin reinforcement only where h exceeds 900 mm, so at this depth the " +
+                    "clause asks for none."
+            )
+        }
+        val extent = totalDepth / 2.0
+        if (crackSpacingLimitMm == null || crackSpacingLimitMm <= 0.0) {
+            return SideReinforcementAnswer.NotIssued(
+                "ACI 318 §9.7.2.3 spaces the skin bars at s of 24.3.2, and that cap has not been computed for this section, " +
+                    "so no spacing is issued rather than one nobody printed."
+            )
+        }
+        val barsPerFace = maxOf(1, ceil(extent / crackSpacingLimitMm).toInt() - 1)
+        val spacing = extent / (barsPerFace + 1)
+        return SideReinforcementAnswer.Issued(
+            SideReinforcement(
+                barsPerFace = barsPerFace,
+                diameterMm = ACI_SKIN_BAR_MM,
+                spacingMm = spacing,
+                extentMm = extent,
+                areaPerFaceMm2 = RebarCatalog.totalAreaMm2(barsPerFace, ACI_SKIN_BAR_MM),
+                clause = "ACI 318 §9.7.2.3",
+                basisNote = "ACI 318 §9.7.2.3: a beam with h exceeding 900 mm takes longitudinal skin reinforcement " +
+                    "uniformly distributed on both side faces for a distance h/2 from the tension face, spaced not " +
+                    "more than s of 24.3.2 with cc taken to the skin bar. The clause prints no area minimum, so none " +
+                    "is claimed; R9.7.2.3 puts the size at No. 10 to No. 16, so the app issues " +
+                    ACI_SKIN_BAR_MM + " mm."
+            )
+        )
+    }
+
 }

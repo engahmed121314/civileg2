@@ -103,7 +103,14 @@ object BeamSteelTakeoff {
         bentUpCount: Int = 0,
         bentUpDiaMm: Double = 0.0,
         /** Extra cut length of one bent bar over a straight bar of the same span, mm: the inclines at its ends. */
-        bentUpExtraMm: Double = 0.0
+        bentUpExtraMm: Double = 0.0,
+        /**
+         * Side (skin) bars, mark 6: the bars on each face, over the extent the design answered. Weighed as their own
+         * line from the drawn length between covers, with no anchorage and no lap, because no printed rule gives
+         * either for a side bar; the line says so rather than dressing the drawn length as a cut length.
+         */
+        sideBarsPerFace: Int = 0,
+        sideBarDiaMm: Double = 0.0
     ): Takeoff {
         // A takeoff weighs what is drawn, so it refuses an input it cannot weigh instead of inventing one.
         // The zone fallback below is the one default kept here: L/4 is derived from the geometry and printed on
@@ -114,6 +121,8 @@ object BeamSteelTakeoff {
         ) throw TakeoffInputException(Reason.GEOMETRY)
         if (bottomCount > 0 && !(bottomDiaMm.isFinite() && bottomDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
         if (bentUpCount < 0) throw TakeoffInputException(Reason.GEOMETRY)
+        if (sideBarsPerFace < 0) throw TakeoffInputException(Reason.GEOMETRY)
+        if (sideBarsPerFace > 0 && !(sideBarDiaMm.isFinite() && sideBarDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
         if (bentUpCount > 0 && !(bentUpDiaMm.isFinite() && bentUpDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
         if (bentUpCount > 0 && !(bentUpExtraMm.isFinite() && bentUpExtraMm >= 0.0)) throw TakeoffInputException(Reason.GEOMETRY)
         if (topCount > 0 && !(topDiaMm.isFinite() && topDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
@@ -167,6 +176,12 @@ object BeamSteelTakeoff {
         // schedules it, so no bar is counted twice and none is left uncounted.
         if (bentUpCount > 0) {
             lines += Line("5", bentUpDiaMm, barLen + bentUpExtraMm, bentUpCount)
+        }
+        // Mark 6: the side bars, counted on both faces. Their length is the drawn length between covers, which is the
+        // only length this app can defend for them: no printed rule gives a side bar an anchorage or a lap, and the
+        // sheet refuses a cut length it has no basis for. The line carries that in its own words through the panel.
+        if (sideBarsPerFace > 0 && sideBarDiaMm > 0.0) {
+            lines += Line("6", sideBarDiaMm, barLen, 2 * sideBarsPerFace)
         }
         return Takeoff(lines)
     }

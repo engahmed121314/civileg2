@@ -41,7 +41,14 @@ data class SavedBeamBars(
      */
     val bentUpDesigned: Boolean,
     /** TRUE when at least one value came from the flat fallback rather than from the nested record. */
-    val readFromOlderFlatKeys: Boolean
+    val readFromOlderFlatKeys: Boolean,
+    /**
+     * Side (skin) bars the design layer issued, read from the saved result's own line. Zero when the record predates
+     * the field, when the code exempted the beam at its depth, or when the printed spacing cap was missing: none of
+     * those is a side bar, and the take-off then has no mark 6 at all.
+     */
+    val sideBarsPerFace: Int = 0,
+    val sideBarDiaMm: Double = 0.0
 ) {
     /**
      * TRUE when the takeoff has everything it weighs a beam by. The legs are in the test because the takeoff prices a
@@ -74,6 +81,10 @@ data class SavedBeamBars(
                 return flatValue
             }
 
+            // BeamResult.sideReinforcement carries the state as its enum name, so ISSUED is the string to look for and
+            // an exempted beam, an unasked result and a missing cap all read as no bars here.
+            val side = results?.record("sideReinforcement")
+            val sideIssued = side?.text("state") == "ISSUED"
             val bars = SavedBeamBars(
                 bottomDiaMm = dbl(bottom, "diameter", "mainDia", "d1"),
                 bottomCount = count(bottom, "numBars", "mainBars", "n1"),
@@ -86,7 +97,9 @@ data class SavedBeamBars(
                 // BeamResult.bentUp is BeamBentUpBars.Result (CalculatorEngine.kt:328); Gson writes its `status` as the
                 // enum name, so DESIGNED is the string to look for.
                 bentUpDesigned = results?.record("bentUp")?.text("status") == "DESIGNED",
-                readFromOlderFlatKeys = older
+                readFromOlderFlatKeys = older,
+                sideBarsPerFace = if (sideIssued) (side?.count("barsPerFace") ?: 0) else 0,
+                sideBarDiaMm = if (sideIssued) (side?.number("diameterMm") ?: 0.0) else 0.0
             )
             return bars.copy(readFromOlderFlatKeys = older)
         }

@@ -46,6 +46,43 @@ class CalculateElementBoqBeamSteelTest {
         assertTrue(main.description.contains("10%"))
     }
 
+    /**
+     * Side bars are weighed with the main bars and named in the same sentence. The two assertions are the two halves
+     * of the decision: the number includes mark 6, and the words say so, so a surveyor reconciling the line against
+     * the take-off finds the difference explained on the line itself.
+     */
+    @Test fun sideBarsAreInTheMainLineAndNamedInItsWords() {
+        val items = useCase.calculateBeamBoq(
+            width = 250.0, depth = 700.0, span = 5.0,
+            bottomDiaMm = 16.0, bottomCount = 5,
+            topDiaMm = 12.0, topCount = 2,
+            stirrupDiaMm = 10.0, stirrupLegs = 2, stirrupSpacingMm = 200.0,
+            coverMm = 50.0,
+            prices = MaterialPrices(),
+            sideBarsPerFace = 2, sideBarDiaMm = 10.0
+        )
+        val withBars = BeamSteelTakeoff.of(
+            spanMm = 5000.0, widthMm = 250.0, depthMm = 700.0, coverMm = 50.0,
+            bottomDiaMm = 16.0, bottomCount = 5, topDiaMm = 12.0, topCount = 2,
+            stirrupDiaMm = 10.0, stirrupLegs = 2, supportSpacingMm = 200.0, midSpacingMm = 200.0,
+            supportZoneMm = 0.0, sideBarsPerFace = 2, sideBarDiaMm = 10.0
+        )
+        val main = items.first { it.itemId == "BEAM_REINF_001" }
+        assertEquals((withBars.kg("1") + withBars.kg("2") + withBars.kg("6")) * 1.10 / 1000.0, main.quantity, 1e-9)
+        assertTrue("mark 6 must be named on the line: " + main.description, main.description.contains("mark 6"))
+        assertTrue(main.description.contains("4Ø10mm"))
+        // The breakdown still exists behind the total.
+        assertTrue(withBars.kg("6") > 0.0)
+        assertEquals(4, withBars.line("6")!!.count)
+    }
+
+    @Test fun aBeamWithNoSideBarsIsPricedExactlyAsBefore() {
+        val main = beamItems().first { it.itemId == "BEAM_REINF_001" }
+        assertTrue("a beam with no side bars must not name mark 6: " + main.description,
+            !main.description.contains("mark 6"))
+        assertEquals((takeoff.kg("1") + takeoff.kg("2")) * 1.10 / 1000.0, main.quantity, 1e-9)
+    }
+
     @Test fun stirrupLineIsTheTakeoffStirrups() {
         val stir = beamItems().first { it.itemId == "BEAM_STIR_001" }
         assertEquals((takeoff.kg("3") + takeoff.kg("4")) * 1.10 / 1000.0, stir.quantity, 1e-9)

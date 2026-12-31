@@ -323,6 +323,28 @@ class CalculatorEngine @Inject constructor(
      */
     enum class BeamVerdict { SAFE, NOT_SAFE, NOT_ESTABLISHED }
 
+    /**
+     * The states side reinforcement can be in. [NOT_COMPUTED] is the default on [BeamResult] and is deliberately not
+     * the same as [NONE_REQUIRED]: a result built without asking the code says nothing about side bars, and no surface
+     * may print "none required" for it. Two states would collapse those into one the moment something constructs a
+     * BeamResult without this field.
+     */
+    enum class SideReinforcementState { NOT_COMPUTED, NONE_REQUIRED, ISSUED, NOT_ISSUED }
+
+    /** Side (skin) reinforcement as the beam page prints it, flattened so the result stays parcelable. */
+    @Parcelize
+    data class SideReinforcementLine(
+        val state: SideReinforcementState = SideReinforcementState.NOT_COMPUTED,
+        val barsPerFace: Int = 0,
+        val diameterMm: Int = 0,
+        val spacingMm: Double = 0.0,
+        val extentMm: Double = 0.0,
+        val areaPerFaceMm2: Double = 0.0,
+        val clause: String = "",
+        val basisNote: String = "",
+        val notIssuedReason: String = ""
+    ) : Parcelable
+
     @Parcelize
     data class BeamResult(
         val width: Double = 0.0, val depth: Double = 0.0, val mu: Double = 0.0, val vu: Double = 0.0,
@@ -357,6 +379,7 @@ class CalculatorEngine @Inject constructor(
          * below reads this field, so a beam with no exposure class entered cannot come back safe.
          */
         val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null,
+        val sideReinforcement: SideReinforcementLine = SideReinforcementLine(),
         /**
          * The deflection verdict the engine returned, with the ratio the code's table method compared. The card reads
          * this instead of [deflection] and [allowableDeflection], which are 0.0 on the table path: no millimetre
@@ -4019,9 +4042,46 @@ class CalculatorEngine @Inject constructor(
         val utilizationMeasured = defCheck.tableApplies &&
             topCapacity > 0.0 && bottomCapacity > 0.0 && totalShearCapacity > 0.0
 
+        // Side (skin) reinforcement, asked of the code this beam was designed on. ECP answers from its own clause and
+        // takes no crack-spacing cap; ACI and SBC space the bars at s of 24.3.2, which is the spacing this beam's own
+        // crack check already computed, so the cap is read from that result rather than from a second copy of the table.
+        val sideReinforcementLine = when (
+            val answer = beamEngine.sideReinforcement(
+                width = width,
+                totalDepth = height,
+                effectiveDepth = effectiveDepth,
+                tensionSteelArea = crackFaceSteel.astProvided,
+                crackSpacingLimitMm = if (code == DesignCode.ECP) null else crackWidthCheck.spacingMaxMm
+            )
+        ) {
+            is com.civileg.app.domain.calculations.base.SideReinforcementAnswer.NoneRequired ->
+                SideReinforcementLine(
+                    state = SideReinforcementState.NONE_REQUIRED,
+                    clause = answer.clause,
+                    basisNote = answer.basisNote
+                )
+            is com.civileg.app.domain.calculations.base.SideReinforcementAnswer.NotIssued ->
+                SideReinforcementLine(
+                    state = SideReinforcementState.NOT_ISSUED,
+                    notIssuedReason = answer.reason
+                )
+            is com.civileg.app.domain.calculations.base.SideReinforcementAnswer.Issued ->
+                SideReinforcementLine(
+                    state = SideReinforcementState.ISSUED,
+                    barsPerFace = answer.bars.barsPerFace,
+                    diameterMm = answer.bars.diameterMm,
+                    spacingMm = answer.bars.spacingMm,
+                    extentMm = answer.bars.extentMm,
+                    areaPerFaceMm2 = answer.bars.areaPerFaceMm2,
+                    clause = answer.bars.clause,
+                    basisNote = answer.bars.basisNote
+                )
+        }
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             crackWidthCheck = crackWidthCheck,
+            sideReinforcement = sideReinforcementLine,
             shearCodeReview = shearReview,
             // Completeness derived from the inputs that can decide it, never a literal. This was `false` on every beam
             // the app ever built, so every report said the code acceptance review was incomplete whatever the design -

@@ -246,7 +246,9 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                         stirrupSpacingMm = bars.stirrupSpacingMm,
                         coverMm = bars.coverMm,
                         prices = prices,
-                        bentUpDesigned = bars.bentUpDesigned
+                        bentUpDesigned = bars.bentUpDesigned,
+                        sideBarsPerFace = bars.sideBarsPerFace,
+                        sideBarDiaMm = bars.sideBarDiaMm
                     )
                 } else {
                     // Silence here is what let this survive: a beam the branch could not read returned an empty list
