@@ -2115,13 +2115,36 @@ private fun GoverningCombinationLines(
     }
 }
 
+/**
+ * The highest ratio this bar will print as a value. Nothing in the app computes a utilisation above five and means it
+ * as a measurement - the deepest overload a section can reach is a ratio, not a sentinel - so anything past this is
+ * printed as a bound and not as a number.
+ */
+private const val UTILIZATION_PRINT_CEILING = 5.0
+
 @Composable
+/**
+ * A utilisation bar and its number.
+ *
+ * The bar has always clamped at 1.5; the number never did, so whatever value reached this function was printed as a
+ * measurement. That is how a 999.0 sentinel was drawn on a member card as "99900%": a number nobody computed, shown as
+ * a ratio. Two rules now, and they hold for every call site at once:
+ *  - a ratio that is not a number prints as "—", because the check produced no ratio to show;
+ *  - a ratio past [UTILIZATION_PRINT_CEILING] prints as a bound, ">500%", which is true of any value past it and lets
+ *    no sentinel hide inside a number a reader would take for a measurement.
+ */
 private fun UtilizationBar(ratio: Double, modifier: Modifier = Modifier) {
-    val clampedRatio = ratio.coerceIn(0.0, 1.5)
+    val printable = ratio.isFinite()
+    val clampedRatio = if (printable) ratio.coerceIn(0.0, 1.5) else 0.0
     val color = when {
+        !printable || clampedRatio > 1.0 -> Color(0xFFF44336)
         clampedRatio <= 0.7 -> Color(0xFF4CAF50)
-        clampedRatio <= 1.0 -> Color(0xFFFF9800)
-        else -> Color(0xFFF44336)
+        else -> Color(0xFFFF9800)
+    }
+    val shown = when {
+        !printable -> "—"
+        ratio > UTILIZATION_PRINT_CEILING -> ">${(UTILIZATION_PRINT_CEILING * 100).toInt()}%"
+        else -> "${String.format(java.util.Locale.ROOT, "%.0f", ratio * 100)}%"
     }
     Row(modifier = modifier.height(16.dp), verticalAlignment = Alignment.CenterVertically) {
         LinearProgressIndicator(
@@ -2135,7 +2158,7 @@ private fun UtilizationBar(ratio: Double, modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.width(8.dp))
         AppText(
-            "${String.format(java.util.Locale.ROOT, "%.0f", ratio * 100)}%",
+            shown,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = color
