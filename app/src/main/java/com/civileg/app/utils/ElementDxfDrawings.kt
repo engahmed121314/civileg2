@@ -4002,6 +4002,17 @@ object ElementDxfDrawings {
         val strapBars = ArrayList<FootingDevelopmentNote.Bar>()
         if (topBars > 0) strapBars += FootingDevelopmentNote.Bar("5", topDiaMm, strapBarAnchorageMm)
         if (bottomBars > 0) strapBars += FootingDevelopmentNote.Bar("6", bottomDiaMm, strapBarAnchorageMm)
+        // A bar longer than the 12 m stock is split with the code's lap, and every lap on this sheet is computed from the
+        // strengths the design record carries. A record that carries none - one saved before the result stamped them, or
+        // one built by hand - cannot form a splice, and the sheet says that rather than leaving the row unsplit and silent,
+        // which a detailer would read as a bar that needs no splice.
+        val longestBarMm = maxOf(pad1.lengthMm, pad1.widthMm, pad2.lengthMm, pad2.widthMm, distanceMm) - 2.0 * c
+        val noStrengthLapNote: String? = if ((fyMpa <= 0.0 || fcuMpa <= 0.0) && longestBarMm > Detailing.STOCK_MM)
+            "LAP NOT COMPUTED: NO STRENGTH ON THIS RECORD. A bar here is longer than the " + fmt(Detailing.STOCK_MM) +
+                " mm stock and this design record carries no " +
+                (if (fyMpa <= 0.0 && fcuMpa <= 0.0) "steel or concrete strength" else if (fyMpa <= 0.0) "steel strength" else "concrete strength") +
+                ", so no splice length is formed. The detailer provides the splice."
+        else null
         ex.a4Notes(
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
@@ -4012,7 +4023,7 @@ object ElementDxfDrawings {
                 "STRAP BARS (MARKS 5 AND 6) RUN THE COLUMN SPACING AND ARE DRAWN STRAIGHT, ENDING AT HALF THE COLUMN " +
                     "DEPTH LESS THE COVER PAST EACH COLUMN FACE: NO HOOK OR BEND IS DRAWN, AND THE ANCHORAGE BELOW IS " +
                     "THE CHECK ON THE LENGTH DRAWN."
-            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, padBars + strapBars) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
+            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, padBars + strapBars) + listOfNotNull(noStrengthLapNote) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
                 "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
             )),
             topGap = th * 4.0, schedule = shapes
