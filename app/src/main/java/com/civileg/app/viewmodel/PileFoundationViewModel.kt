@@ -315,7 +315,7 @@ class PileFoundationViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم خوازيق",
                     titleEn = "Pile Foundation Design Report",
-                    subtitle = "${res.pileType} | Ø${res.pileDiameterMm.toInt()}×${res.pileLengthM}m | ${res.numberOfPiles} piles",
+                    subtitle = com.civileg.app.domain.PileSubtitleText.of(res.pileType, res.pileDiameterMm, res.pileLengthM, res.numberOfPiles),
                     designType = "Pile Foundation",
                     inputs = inputsMap,
                     results = resultsMap,
