@@ -19,7 +19,7 @@ class ACIAdvancedSlabTest {
 
     @Before
     fun setUp() {
-        engine = ACIAdvancedSlab()
+        engine = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
     }
 
     @Test

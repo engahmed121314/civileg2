@@ -27,7 +27,7 @@ class SlabDropVolumeTest {
     @Test
     fun `ECP and ACI print the same drop volume for the same geometry`() {
         val ecp = ECPAdvancedSlab().designSlab(slab, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
-        val aci = ACIAdvancedSlab().designSlab(slab, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val aci = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(slab, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
         assertEquals("ECP flat slab concrete: actual ${ecp.concreteVolume} against expected 9.4",
             9.4, ecp.concreteVolume, 1e-9)
         assertEquals("ACI flat slab concrete: actual ${aci.concreteVolume} against expected 9.4",

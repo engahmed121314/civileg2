@@ -22,7 +22,7 @@ import org.junit.Test
  *    vc2 = 0.083(40*174/8696 + 2) sqrt(24) = 1.1387 -> vc = 1.1387, capacity = 1722.9 kN, ratio 595.5e3 / (8696 x 174) / 0.8540 = 0.46.
  */
 class ACIAdvancedSlabDropPunchingTest {
-    private val engine = ACIAdvancedSlab()
+    private val engine = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
 
     private fun design(slab: SlabType.FlatSlab) =
         engine.designSlab(slab, 30.0, 420.0, 8.4, 5.6, null, LoadCombination.DEAD_LIVE)

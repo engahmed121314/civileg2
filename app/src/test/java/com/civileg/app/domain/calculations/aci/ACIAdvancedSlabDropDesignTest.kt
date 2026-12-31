@@ -26,7 +26,7 @@ import org.junit.Test
  *    rho = 0.003246, above rho_min, so As_pos = 564.9 mm2/m. The drop region governs at 1376.4.
  */
 class ACIAdvancedSlabDropDesignTest {
-    private val engine = ACIAdvancedSlab()
+    private val engine = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
 
     private val page = SlabType.FlatSlab(
         thickness = 200.0,

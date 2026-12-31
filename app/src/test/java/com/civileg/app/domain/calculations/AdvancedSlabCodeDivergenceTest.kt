@@ -26,7 +26,7 @@ class AdvancedSlabCodeDivergenceTest {
     @Before
     fun setUp() {
         ecpEngine = ECPAdvancedSlab()
-        aciEngine = ACIAdvancedSlab()
+        aciEngine = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
         sbcEngine = SBCAdvancedSlab()
     }
 

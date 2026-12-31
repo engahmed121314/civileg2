@@ -57,7 +57,7 @@ class AciSlabThicknessVerdictTest {
 
     @Test
     fun `a ribbed topping thinner than Table 7_3_1_1 requires is not safe`() {
-        val r = ACIAdvancedSlab().designToppingSlab(
+        val r = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designToppingSlab(
             toppingThickness = 15.0, fcPrime = 24.0, fy = 420.0, wu = 10.0, ribSpacing = 600.0
         )
         // 600 / 28 = 21.43 mm required over the ribs, continuous.
@@ -69,7 +69,7 @@ class AciSlabThicknessVerdictTest {
 
     @Test
     fun `a ribbed topping at the table thickness with a shear it can carry is safe`() {
-        val r = ACIAdvancedSlab().designToppingSlab(
+        val r = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designToppingSlab(
             toppingThickness = 60.0, fcPrime = 24.0, fy = 420.0, wu = 10.0, ribSpacing = 600.0
         )
         assertEquals("60 mm against a 21.4 mm requirement", 21.43, r.minThickness, 0.05)
@@ -80,7 +80,7 @@ class AciSlabThicknessVerdictTest {
     fun `a ribbed topping that cannot carry its shear into the rib is not safe`() {
         // 60 mm of topping carries 0.75 x 0.17 x sqrt(24) x 37 = 23.1 kN/m; 300 kN/m2 over a 0.6 m rib spacing puts
         // 90 kN/m into the rib at the support.
-        val r = ACIAdvancedSlab().designToppingSlab(
+        val r = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designToppingSlab(
             toppingThickness = 60.0, fcPrime = 24.0, fy = 420.0, wu = 300.0, ribSpacing = 600.0
         )
         assertFalse("Vu 90 kN/m against phiVc 23.1 kN/m must not read safe", r.isSafe)

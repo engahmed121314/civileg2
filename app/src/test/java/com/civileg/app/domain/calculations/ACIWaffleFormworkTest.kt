@@ -29,7 +29,7 @@ class ACIWaffleFormworkTest {
     @Test
     fun `a waffle on the ACI page carries the shared formwork figure`() {
         val waffle = SlabType.Waffle(250.0, 100.0, 150.0, 600.0, 4.0, 6.0, supports())
-        val r = ACIAdvancedSlab().designSlab(waffle, 30.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val r = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(waffle, 30.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE)
         assertEquals(48.0, WaffleFormwork.areaM2(4.0, 6.0, 150.0, 600.0), 1e-9)
         assertEquals(48.0, r.formworkArea, 1e-9)
         assertFalse("the bare 1.5 figure must not come back", Math.abs(r.formworkArea - 36.0) < 1e-9)
