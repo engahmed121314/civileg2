@@ -1,8 +1,13 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+import com.civileg.app.domain.calculations.column.ColumnMomentCapacity
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.entities.DesignCode
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * The biaxial moment verdict, from one place and from a named method.
@@ -85,6 +90,82 @@ object ColumnMomentReview {
                 "بأخذ الصف عند أكبر نسبة مجدولة لا تزيد على القيمة المطلوبة (الجدول لا يتضمن نصاً للاستقراء ولا يُستخدم)")
                 .format(alpha, alpha, u, alpha, puOverPu, alpha, alpha, u, alpha, puOverPu)
         )
+    }
+
+    /**
+     * What one ECP biaxial check used, so a page can print the numbers it was formed from.
+     */
+    data class SectionCheck(
+        val review: Review,
+        val placement: ColumnBarPlacement.Placement,
+        val mxCapacity: Double,
+        val myCapacity: Double,
+        val axialCapacityKn: Double,
+        val alpha: Double
+    )
+
+    /**
+     * The ECP 203-2025 biaxial check for one section, formed once for both column pages.
+     *
+     * The column page and the advanced page each had their own: the same Eq [6-47] and the same exponent, fed from two
+     * capacity solvers, two bar idealisations, two covers and two axial capacities, so one column could read passed on
+     * one page and failed on the other. This is the one formation. The method does not change - Eq 6-47 with the alpha
+     * of Table 6-12-c and the Po of Eq 4-12-a - and nothing here chooses a number the code does not carry.
+     *
+     * A circular section's two axes are formed on the equivalent square of the same area (side = D x sqrt(pi / 4)),
+     * the idealisation the column page states in words for a circular column's compression zone, so both pages report
+     * a verdict for a circle instead of one of them reporting none. Po is formed on the section's own gross area, pi
+     * D^2 / 4 for a circle: a percentage of a section that is not there is not a percentage of anything.
+     */
+    fun ecpSection(
+        circular: Boolean, widthMm: Double, depthMm: Double,
+        astProvidedMm2: Double, barDiameterMm: Double, numberOfBars: Int, tiesDiameterMm: Double,
+        coverMm: Double, position: EcpColumnRules.Position,
+        fcu: Double, fy: Double, puKn: Double, mxKn: Double, myKn: Double,
+        /**
+         * The axial capacity the caller has already formed for this section, when it has one. The column page does,
+         * and it reports zero when the eccentricity is outside Eq 4-12-a's domain - so the exponent that page has
+         * always used is the one at a ratio of zero, and passing its number is what keeps that page's figures where
+         * they are. Null forms Po here, from Eq 4-12-a on the section's gross area.
+         */
+        axialCapacityKn: Double? = null
+    ): SectionCheck {
+        val side = widthMm * sqrt(PI / 4.0)
+        val momentWidth = if (circular) side else widthMm
+        val momentDepth = if (circular) side else depthMm
+        val grossAreaMm2 = if (circular) PI * widthMm * widthMm / 4.0 else widthMm * depthMm
+        val placement = ColumnBarPlacement.forSection(
+            circular = circular, widthMm = momentWidth, depthMm = momentDepth, coverMm = coverMm,
+            tieDiaMm = tiesDiameterMm, barDiaMm = barDiameterMm, count = numberOfBars, steelAreaMm2 = astProvidedMm2
+        )
+        val barAreaMm2 = PI * barDiameterMm * barDiameterMm / 4.0
+        val rowsForMx = placement.points?.let { pts -> ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
+        val rowsForMy = placement.points?.let { pts -> ColumnBarPlacement.rows(pts.map { it.first }, barAreaMm2) }
+        // ECP 203-2025 3-2-1-2, Eq 3-16-a/b: bending with axial compression raises gamma_c and gamma_s at the design e.
+        val factorsX = EcpColumnRules.bendingWithAxialFactors(puKn * 1000.0, abs(mxKn) * 1e6, momentDepth)
+        val factorsY = EcpColumnRules.bendingWithAxialFactors(puKn * 1000.0, abs(myKn) * 1e6, momentWidth)
+        val mxCapacity = ColumnMomentCapacity.at(
+            code = DesignCode.ECP, width = momentWidth, depth = momentDepth,
+            reinforcementArea = astProvidedMm2, barDiameter = barDiameterMm, fcu = fcu, fy = fy,
+            axialKn = puKn, gammaC = factorsX.gammaC, gammaS = factorsX.gammaS,
+            steelRows = rowsForMx, coverMm = coverMm
+        )
+        val myCapacity = ColumnMomentCapacity.at(
+            code = DesignCode.ECP, width = momentDepth, depth = momentWidth,
+            reinforcementArea = astProvidedMm2, barDiameter = barDiameterMm, fcu = fcu, fy = fy,
+            axialKn = puKn, gammaC = factorsY.gammaC, gammaS = factorsY.gammaS,
+            steelRows = rowsForMy, coverMm = coverMm
+        )
+        // Po: Eq 4-12-a on the section's own gross area, at the steel the position's ceiling allows.
+        val steelForPo = astProvidedMm2.coerceAtMost(grossAreaMm2 * EcpColumnRules.maxSteelRatio(position))
+        val poKn = axialCapacityKn
+            ?: EcpColumnRules.eq412aAxialCapacity(fcu, fy, grossAreaMm2, steelForPo) / 1000.0
+        // The magnitude is what the interaction sum is formed on; a page may carry the moment's sense in its sign.
+        val review = assess(DesignCode.ECP, abs(mxKn), abs(myKn), mxCapacity, myCapacity, puKn, poKn)
+        val alpha = EcpColumnRules.alphaN(
+            if (poKn.isFinite() && poKn > 0.0) puKn / poKn else 0.0
+        )
+        return SectionCheck(review, placement, mxCapacity, myCapacity, poKn, alpha)
     }
 
     /**
