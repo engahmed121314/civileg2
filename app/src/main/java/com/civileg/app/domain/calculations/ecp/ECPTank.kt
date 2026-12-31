@@ -44,7 +44,7 @@ class ECPTank : TankDesign {
         // (1.5 is an app value with no printed basis in the references held; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
         private const val MAX_CANTILEVER_WALL_H = 3.0 // m, app value, no printed basis in the references held
-        // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
+        // ECP 203-2025 Tables 4-14/4-15: حد إجهاد تشغيل الحديد للتحكم في التشرخ،
         // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
         private val CRACK_STRESS_HG = arrayOf(
             doubleArrayOf(10.0, 220.0), doubleArrayOf(12.0, 200.0), doubleArrayOf(18.0, 180.0),
@@ -75,7 +75,7 @@ class ECPTank : TankDesign {
             return table.firstOrNull { barDiameter <= it[0] }?.get(1)
         }
 
-        private const val GAMMA_Q_WATER = 1.4 // ECP 203 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
+        private const val GAMMA_Q_WATER = 1.4 // ECP 203 §3-2-1-1 Eq 3-3 note: للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
     }
 
     /**
@@ -459,7 +459,7 @@ class ECPTank : TankDesign {
         // ECP 203 clause 6-5-2-2-1's four limits on the vertical steel, beside the table's ratios.
         addVerticalClauseRows(safetyChecks, b, wallThickness, barDiameter, spacing, 2.0 * asProvided, asVertFloorAcReq)
 
-        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203 Eq 4-29 (printed 4-19)
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203 Eq 4-29
         val vuWall = maxShear * LOAD_FACTOR_RECT
         val concreteShearCapacity = qcu * b * d / 1000.0
         val shearCheck = vuWall <= concreteShearCapacity
@@ -721,7 +721,7 @@ class ECPTank : TankDesign {
 
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
-        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203 Eq 3-3 note (printed 3-3): 1.40 for tanks
+        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203 Eq 3-3 note: 1.40 for tanks
 
         // K-method حسب ECP 203 البند 4-2-2-1
         val K = Mu_Nmm / (fcu * b * d * d)

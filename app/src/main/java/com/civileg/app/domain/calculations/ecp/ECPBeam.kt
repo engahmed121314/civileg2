@@ -474,7 +474,7 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("totalDepth", totalDepth)
         InputGuard.positive("fy", fy)
 
-        // ECP 203-2025 Table 4-10 (printed 4-65): a computed deflection may be
+        // ECP 203-2025 Table 4-10: a computed deflection may be
         // skipped when the clear span to total depth ratio does not exceed the tabulated value, for
         // spans up to 6 m (cantilevers up to 2 m) under ordinary loads. The joists row, as printed:
         // simply supported 12, continuous one side 14, continuous both sides 16, cantilever 5.
