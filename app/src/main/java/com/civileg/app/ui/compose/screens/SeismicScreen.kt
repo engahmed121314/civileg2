@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.utils.LocaleHelper
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.db.Project
 import com.civileg.app.domain.calculations.exportWarnings
@@ -371,7 +372,12 @@ fun SeismicScreen(
             val designer by lazy { getDesigner() }
 
             if (selectedCode == SeismicCodeOption.ASCE_7) {
-                throw IllegalArgumentException("This page applies SBC 301-CR-2018 seismic. Select SBC 301 to run the check.")
+                throw IllegalArgumentException(
+                    LocaleHelper.text(
+                        "تُطبق هذه الصفحة زلازل SBC 301-CR-2018. اختر SBC 301 لتشغيل الفحص.",
+                        "This page applies SBC 301-CR-2018 seismic. Select SBC 301 to run the check."
+                    )
+                )
             }
 
             // Refused, not prefilled: every input that changes the base shear belongs to the engineer and
@@ -609,8 +615,8 @@ fun SeismicScreen(
             android.util.Log.e("SeismicScreen", "Calculate failed", e)
             // Defensive: ensure isCalculating is reset and show error via snackbar
             showSuccessMsg = false
-            errorMessage = e.message ?: "Calculation failed"
-            calcError = e.message ?: "Calculation failed"
+            errorMessage = e.message ?: LocaleHelper.text("فشل الحساب", "Calculation failed")
+            calcError = e.message ?: LocaleHelper.text("فشل الحساب", "Calculation failed")
             result = null
             inputsUsed = null
             // No result, no sheet: the export control is not shown, and the drawing must not outlive the numbers
@@ -630,9 +636,10 @@ fun SeismicScreen(
             showSuccessMsg = false
         }
     }
+    val errorPrefix = stringResource(R.string.seismic_error_prefix)
     LaunchedEffect(errorMessage) {
         errorMessage?.let { msg ->
-            snackbarHostState.showSnackbar("Error: $msg")
+            snackbarHostState.showSnackbar("$errorPrefix $msg")
             errorMessage = null
         }
     }
@@ -1282,11 +1289,14 @@ fun SeismicScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                listOf("All", "Elevation", "Spectrum", "Forces").forEachIndexed { idx, label ->
+                                listOf(
+                                    R.string.seismic_view_all, R.string.seismic_view_elevation,
+                                    R.string.seismic_view_spectrum, R.string.seismic_view_forces
+                                ).forEachIndexed { idx, labelRes ->
                                     FilterChip(
                                         selected = selectedViewMode == idx,
                                         onClick = { selectedViewMode = idx },
-                                        label = { AppText(label, style = MaterialTheme.typography.labelSmall) }
+                                        label = { AppText(stringResource(labelRes), style = MaterialTheme.typography.labelSmall) }
                                     )
                                 }
                             }

@@ -3197,7 +3197,7 @@ private fun QcOutcomeCard(outcome: QualityControlEngine.QcOutcome?) {
             Spacer(modifier = Modifier.height(8.dp))
             if (outcome.checks.isNotEmpty()) {
                 AppText(
-                    "Checks: $passedCount / ${outcome.checks.size}",
+                    stringResource(R.string.qc_checks_ratio, passedCount, outcome.checks.size),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (outcome.passed) Color(0xFF4CAF50) else Color(0xFFF44336)

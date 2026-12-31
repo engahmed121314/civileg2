@@ -343,11 +343,15 @@ fun ConcreteMixScreen(
                     WrappingChipRow(
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        listOf("Water Reducer", "Plasticizer", "Superplasticizer").forEach { adm ->
+                        listOf(
+                            "Water Reducer" to R.string.mix_admixture_water_reducer,
+                            "Plasticizer" to R.string.mix_admixture_plasticizer,
+                            "Superplasticizer" to R.string.mix_admixture_superplasticizer
+                        ).forEach { (adm, labelRes) ->
                             FilterChip(
                                 selected = adm == selectedAdmixture,
                                 onClick = { selectedAdmixture = adm },
-                                label = { AppText(adm, fontSize = 12.sp) },
+                                label = { AppText(stringResource(labelRes), fontSize = 12.sp) },
                                 leadingIcon = if (adm == selectedAdmixture) {
                                     { AppText("●", color = MaterialTheme.colorScheme.primary) }
                                 } else null
@@ -881,7 +885,7 @@ private fun MixProportionBarChart(result: MixResult) {
 
         Spacer(modifier = Modifier.height(4.dp))
         AppText(
-            "Total: ${"%.0f".format(Locale.US, total)} kg/m³  (excl. air & admixture)",
+            stringResource(R.string.mix_total_line, "%.0f".format(Locale.US, total)),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

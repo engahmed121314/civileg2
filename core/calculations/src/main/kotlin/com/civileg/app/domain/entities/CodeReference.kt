@@ -61,15 +61,19 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "ECP 203: Section 6-4 (Liquid-Retaining Structures) (clause not verified)"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "ECP 205: Chapter 5 (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "ECP 205: Chapter 6 (Flexural Members) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "ECP 205: Chapter 6 (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "ECP 205: Chapter 7 (Compression Members) (clause not verified)"
+        // The chapter numbers are the book's own contents: 3 tension, 4 compression, 5 flexural members, 7 combined
+        // forces, 8 bolted connections, 9 structural welding, 10 members subject to concentrated forces. This block
+        // used to number them the way an AISC table does, so every citation that carried a chapter number named the
+        // wrong chapter while its clause numbers were right.
+        const val STEEL_TENSION_MEMBER = "ECP 205: Chapter 3 (Tension Members) (clause not verified)"
+        const val STEEL_BEAM_FLEXURE = "ECP 205: Chapter 5 (Flexural Members) (clause not verified)"
+        const val STEEL_BEAM_SHEAR = "ECP 205: Chapter 5 (Shear) (clause not verified)"
+        const val STEEL_COLUMN_COMPRESSION = "ECP 205: Chapter 4 (Compression Members) (clause not verified)"
         const val STEEL_COMBINED_STRESS = "ECP 205: Chapter 7 (Combined Forces) 7.1 (Eq 7.1a / 7.1b)"
         const val STEEL_DEFLECTION = "ECP 205: Serviceability Limit State (Deflection) (clause not verified)"
         const val STEEL_BASE_PLATE = "ECP 205: Column Base Plates (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "ECP 205: Chapter 10 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "ECP 205: Chapter 10 (Welded Connections) (clause not verified)"
+        const val STEEL_BOLTED_CONNECTION = "ECP 205: Chapter 8 (Bolted Connections) (clause not verified)"
+        const val STEEL_WELDED_CONNECTION = "ECP 205: Chapter 9 (Structural Welding) (clause not verified)"
         const val STEEL_BLOCK_SHEAR = "ECP 205: Block Shear Rupture (clause not verified)"
         
         // الإطارات الخرسانية
