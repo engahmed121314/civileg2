@@ -621,7 +621,7 @@ class ECPShearWall : ShearWallDesign {
                 "required As = %.0f mm2, spacing maximum %.0f mm",
                 vertRebar.requiredArea, vertSMax),
             result = String.format(
-                "%d phi %d @ %d mm, As = %.0f mm2",
+                "%dΦ%d @ %d mm, As = %.0f mm2",
                 vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertRebar.providedArea),
             code = "ECP 203 $vertClause"
         )
@@ -633,7 +633,7 @@ class ECPShearWall : ShearWallDesign {
             values = String.format(
                 "minimum = %.2f %%, spacing maximum %.0f mm", horzMinPct, horzSMax),
             result = String.format(
-                "%d phi %d @ %d mm, As = %.0f mm2, provided %.2f %%",
+                "%dΦ%d @ %d mm, As = %.0f mm2, provided %.2f %%",
                 horzRebar.bars, horzRebar.diameter, horzRebar.spacing, horzRebar.providedArea, horzPct),
             code = "ECP 203 $horzClause",
             status = if (horzMinOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
@@ -668,7 +668,7 @@ class ECPShearWall : ShearWallDesign {
                 title = "Boundary element",
                 formula = "zone length = c/2, end bars sized from the compression zone",
                 values = String.format(
-                    "end bars %d phi %d",
+                    "end bars %dΦ%d",
                     beRebar.bars, beRebar.diameter),
                 result = String.format(
                     "%s, zone = %.0f mm, As = %.0f mm2 against %.0f mm2",

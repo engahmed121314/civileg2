@@ -81,13 +81,13 @@ class SBCShearWallCalculationStepsTest {
 
         val vertical = stepTitled(res, "Step 4: Vertical reinforcement")
         assertTrue("bars and spacing: ${vertical.result}",
-            vertical.result.contains("${res.verticalReinforcement.bars} phi ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing} mm"))
+            vertical.result.contains("${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing} mm"))
         assertTrue("provided area: ${vertical.result}",
             vertical.result.contains("%.0f".format(res.verticalReinforcement.providedArea)))
 
         val horizontal = stepTitled(res, "Step 5: Horizontal reinforcement")
         assertTrue("bars and spacing: ${horizontal.result}",
-            horizontal.result.contains("${res.horizontalReinforcement.bars} phi ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing} mm"))
+            horizontal.result.contains("${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing} mm"))
 
         val shearRow = res.safetyChecks.first { it.name.startsWith("Wall shear") }
         val shear = stepTitled(res, "Step 6: Wall shear")

@@ -406,7 +406,7 @@ class SBCShearWall : ShearWallDesign {
             formula = "As provided >= As required, spacing within the 11.7.2.1 branch this wall is on",
             values = String.format("required As = %.0f mm2", vertRebar.requiredArea),
             result = String.format(
-                "%d phi %d @ %d mm, As = %.0f mm2",
+                "%dΦ%d @ %d mm, As = %.0f mm2",
                 vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertRebar.providedArea),
             code = "SBC 304 11.7.2"
         )
@@ -416,7 +416,7 @@ class SBCShearWall : ShearWallDesign {
             formula = "Ast/(bw s) >= the minimum that applies, spacing within the 11.7.3.1 branch this wall is on",
             values = String.format("required As = %.0f mm2", horzRebar.requiredArea),
             result = String.format(
-                "%d phi %d @ %d mm, As = %.0f mm2",
+                "%dΦ%d @ %d mm, As = %.0f mm2",
                 horzRebar.bars, horzRebar.diameter, horzRebar.spacing, horzRebar.providedArea),
             code = "SBC 304 11.7.3"
         )
