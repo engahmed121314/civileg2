@@ -47,6 +47,57 @@ class PageDumpRowsCountTest {
         assertEquals(1, PageDumpRows.countAtPositions(dump, wanted))
     }
 
+    /**
+     * The sample on every line is what makes a sticky header one place.
+     *
+     * A node that stays put while the page scrolls under it reports its own top plus the scroll offset, so the same
+     * label is written at a different top in every sample. On concrete_mix the declared ACI 211.1 notice was recorded
+     * at seven tops and the page prints it once. Counting distinct places in the file reads that as seven; counting
+     * the places within a sample reads it as one, which is what a reader sees.
+     */
+    @Test
+    fun oneTextInSevenSamplesIsOnePlace() {
+        val dump = listOf(0, 880, 1770, 2650, 3530, 4420, 5820).joinToString("\n") { offset ->
+            "snap=$offset top=${5660 - offset} left=40 Members: 8"
+        }
+        assertEquals(1, PageDumpRows.countAtPositions(dump, wanted))
+    }
+
+    /**
+     * Two rows that are on the page in every sample are two places, not one per sample.
+     *
+     * The pair moves with the scroll between samples, so the file holds four coordinates for two rows. The count is
+     * the places in one sample, and it is two.
+     */
+    @Test
+    fun twoPlacesInEverySampleAreTwo() {
+        val dump = "snap=0 top=412 left=96 Members: 8\nsnap=0 top=812 left=96 Members: 8\n" +
+            "snap=1 top=512 left=96 Members: 8\nsnap=1 top=912 left=96 Members: 8"
+        assertEquals(2, PageDumpRows.countAtPositions(dump, wanted))
+    }
+
+    /** The count is the most places in any one sample, not the sum over samples: three on the page reads as three. */
+    @Test
+    fun theCountIsTheLargestSampleAndNotTheSum() {
+        val dump = "snap=0 top=412 left=96 Members: 8\nsnap=0 top=812 left=96 Members: 8\n" +
+            "snap=0 top=1112 left=96 Members: 8\n" +
+            "snap=1 top=512 left=96 Members: 8\nsnap=1 top=912 left=96 Members: 8"
+        assertEquals(3, PageDumpRows.countAtPositions(dump, wanted))
+    }
+
+    /**
+     * A container's coordinate is not a place in any sample, and the node's own coordinate beside it still is.
+     *
+     * The merged text of a container is dumped at one point carrying the texts it holds, which is the shape that made
+     * a pairing land anywhere. The sentinel rule drops it whether or not the line carries a sample.
+     */
+    @Test
+    fun aContainerCoordinateInASampleIsNotAPlace() {
+        val dump = "snap=0 top=0 left=0 Members: 8\nsnap=0 top=0 left=0 Loads: 12\nsnap=0 top=0 left=0 Spans: 6\n" +
+            "snap=0 top=5660 left=40 Members: 8"
+        assertEquals(1, PageDumpRows.countAtPositions(dump, wanted))
+    }
+
     /** A sighting whose node reported no bounds has no place; the dump keeps it and marks it for the reader. */
     @Test
     fun anEntryWithNoBoundsIsNotAPlace() {
