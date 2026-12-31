@@ -3165,6 +3165,10 @@ class CalculatorEngine @Inject constructor(
         // ACI 318M-14 / SBC 304-CR-18: (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns) (6.6.4.4.4b), beta_dns = 1.0 because
         // the sustained share of Pu is not an input (smaller EI, larger delta: the conservative value);
         // delta = Cm/(1 - Pu/(0.75 Pc)) >= 1 (6.6.4.5.2) with Cm = 1.0 (M1/M2 not an input).
+        // [reinforcementArea] is the steel the caller's own first, first-order sizing produced, and the design is
+        // re-sized once with the delta this EI gives: a single pass, not a converged one. A second pass would enter the
+        // larger area into Ise, raise Pc and lower the delta again; the page does not do that, and this is the line that
+        // says so rather than leaving a reader to assume convergence.
         val ei = (0.2 * ec * ig + es * steelInertia) / (1.0 + betaDns)
         val pcKn = PI.pow(2) * ei / (clearHeightMm * clearHeightMm) / 1000.0
         if (pcKn <= 0.0 || puKn >= 0.75 * pcKn) return Double.POSITIVE_INFINITY
