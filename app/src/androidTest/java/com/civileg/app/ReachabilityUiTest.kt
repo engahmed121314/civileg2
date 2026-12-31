@@ -381,7 +381,12 @@ class ReachabilityUiTest {
                     report.append("${page.slug}: one BACK did not leave the page, a second BACK did\n")
                     instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                     rule.waitForIdle()
-                    awaitDesignHub("a second BACK", page.slug)
+                    // A press that does not land is the emulator's, not the page's, so it must cost this page's
+                    // arrival check and nothing else. Recorded and the walk continues: every page proves it arrived
+                    // at the hub before it measures anything, so the next page recovers on its own. Left bare, this
+                    // call threw out of the loop and took the coverage of every page after it with it.
+                    runCatching { awaitDesignHub("a second BACK", page.slug) }
+                        .onFailure { failures += it.message ?: "a second BACK from '${page.slug}' did not land on the design hub" }
                 }
             }
         } finally {
