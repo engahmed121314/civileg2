@@ -736,17 +736,29 @@ class PTDesignEngine(private val params: PTCodeParams) {
         val immediate = deltaDead + deltaLive - deltaPrestress
         val longTerm = (deltaDead - deltaPrestress) * (1.0 + params.creepCoefficient) + deltaLive
         val total = max(immediate, longTerm)
-        val allowable = lMm / 250.0
+        // ECP 203-2025 4-1-3-4-2: total deflection limits for normal structures,
+        // measured from the support level, with temperature and the time-dependent deflection
+        // from shrinkage and creep taken in:
+        //   Eq [4-74]  beams, one-way slabs and two-way slabs   L/250
+        //   Eq [4-75]  cantilevers                              L/450
+        // Chapter 5 prints no L/250: its deflection clause 5-2-3-3 refers the
+        // limits to the clause it prints as (4-1-3-2), and that number does not resolve on its own
+        // in chapter 4 - clause 4-1-3-2 carries it on sections under combined flexure and axial
+        // compression, and the same number carries it on the increase of deflection with time. Cite
+        // the page with the number.
+        val isCantilever = input.supportType == PTSupportType.Cantilever
+        val allowable = if (isCantilever) lMm / 450.0 else lMm / 250.0
 
         val notes = mutableListOf<String>()
         notes.add("δ_dead = ${"%.2f".format(deltaDead)} mm")
         notes.add("δ_live = ${"%.2f".format(deltaLive)} mm")
         notes.add("δ_prestress (upward) = ${"%.2f".format(-deltaPrestress)} mm")
         notes.add("δ_long-term = ${"%.2f".format(longTerm)} mm")
-        notes.add("Allowable = L/250 = ${"%.2f".format(allowable)} mm")
+        val limitLabel = if (isCantilever) "L/450 (Eq. 4-75)" else "L/250 (Eq. 4-74)"
+        notes.add("Allowable = $limitLabel = ${"%.2f".format(allowable)} mm — ECP 203 4-1-3-4-2")
         val warnings = mutableListOf<String>()
         if (total > allowable) {
-            val w = "Deflection exceeds L/250 — increase depth or prestress"
+            val w = "Deflection exceeds $limitLabel — increase depth or prestress"
             notes.add(w)
             warnings.add(w)
         }
