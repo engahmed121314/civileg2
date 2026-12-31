@@ -110,11 +110,15 @@ class EcpAdvancedColumnMomentCapacityWithheldTest {
         val r = design(ColumnType.Rectangular(300.0, 600.0), fcu = 25.0, pu = 1500.0, mx = 60.0, my = 40.0)
 
         assertNull("nothing is withheld here: ${r.momentCapacityWithheldEn}", r.momentCapacityWithheldEn)
-        assertEquals("about X the section is 300 wide on a 550 mm effective depth", 268.1, r.momentCapacityX, 0.1)
+        // The effective depth is 544 mm, not the 550 this case first carried: the capacity is formed at the bar's
+        // centroid, d' = max(cover, bar) + tie + bar/2 = 40 + 10 + 6, which is the depth the engine took on when the
+        // steel-at-centroid pass landed. The two capacities follow from that depth - As fs z at b = 300 for X and at
+        // b = 244 for Y - so the numbers moved with the depth rather than being moved to match a run.
+        assertEquals("about X the section is 300 wide on a 544 mm effective depth", 264.67, r.momentCapacityX, 0.1)
         assertEquals(
-            "about Y it is 600 wide on a 250 mm effective depth, and that is a different number on a section that is " +
-                "not square - this used to read 268.1 as well",
-            119.6, r.momentCapacityY, 0.1
+            "about Y it is 600 wide on a 244 mm effective depth, and that is a different number on a section that is " +
+                "not square - this used to read the X number as well",
+            116.14, r.momentCapacityY, 0.1
         )
         assertNotNull("and the biaxial verdict is formed on two entered moments", r.biaxialCheck)
     }
