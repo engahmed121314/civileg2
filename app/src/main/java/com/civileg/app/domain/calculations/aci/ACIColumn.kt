@@ -242,6 +242,14 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         )
     }
 
+    /**
+     * The longitudinal steel ceiling this design is held to. ACI 318M-14 10.6.1.1 gives 0.08 Ag; 18.7.4.1 gives 0.06 Ag
+     * for a special moment frame column - "Area of longitudinal reinforcement, Ast, shall be at least 0.01Ag and shall not
+     * exceed 0.06Ag". The 0.06 lived only in a comment on this class's own parameter list, and the coercion below applied
+     * 0.08 to every column, so a special moment frame column at 7 per cent passed a check against the wrong ceiling.
+     */
+    private fun maxSteelRatioFor(specialMomentFrame: Boolean): Double = if (specialMomentFrame) 0.06 else 0.08
+
     override fun calculateAxialCapacity(
         fcu: Double,
         fy: Double,
@@ -255,13 +263,30 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
          * has to say where the column sits; on this path it changes nothing, and that is the record of why it is here.
          */
         position: com.civileg.app.domain.calculations.ColumnPosition
+    ): Double = calculateAxialCapacity(
+        fcu, fy, width, depth, reinforcementArea, loadCombination, position, specialMomentFrame = false
+    )
+
+    /**
+     * The same capacity, at the ceiling the member's frame gives it. A special moment frame column is capped at 0.06 Ag by
+     * 18.7.4.1, and the capacity is formed on the steel the clause allows - not on a set above it.
+     */
+    fun calculateAxialCapacity(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        reinforcementArea: Double,
+        loadCombination: LoadCombination,
+        position: com.civileg.app.domain.calculations.ColumnPosition,
+        specialMomentFrame: Boolean
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
-        val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
+        val Ast = reinforcementArea.coerceAtMost(Ag * maxSteelRatioFor(specialMomentFrame))
         
         // ACI 318-22.4.2: Pn = 0.85*fc'*(Ag-Ast) + fy*Ast
         // fc' = 0.8 × fcu (cube to cylinder conversion)
@@ -283,14 +308,14 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
      */
     fun calculateAxialCapacityWithPhi(
         fcu: Double, fy: Double, width: Double, depth: Double,
-        reinforcementArea: Double, isSpiral: Boolean
+        reinforcementArea: Double, isSpiral: Boolean, specialMomentFrame: Boolean = false
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
-        val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
+        val Ast = reinforcementArea.coerceAtMost(Ag * maxSteelRatioFor(specialMomentFrame))
         val fc_prime = 0.8 * fcu
         val concreteCapacity = 0.85 * fc_prime * (Ag - Ast)
         val steelCapacity = fy * Ast
@@ -526,6 +551,25 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         momentX: Double,
         momentY: Double,
         loadCombination: LoadCombination
+    ): ReinforcementResult = calculateReinforcement(
+        fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination, specialMomentFrame = false
+    )
+
+    /**
+     * The same design at the ceiling the member's frame gives it: 0.06 Ag for a special moment frame column (ACI 318M-14
+     * 18.7.4.1) instead of 10.6.1.1's 0.08. The caller that knows the frame is the one that passes it; every caller that
+     * does not keeps the flat 0.08 it always had.
+     */
+    fun calculateReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        specialMomentFrame: Boolean
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -535,6 +579,9 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val Pu = axialLoad * 1000.0  // N - الحمل المحوري التصميمي (مضروب في معامل التحميل بالفعل)
         
         val warnings = mutableListOf<String>()
+        // The English twin of every sentence added below. `warnings` is the Arabic card's list, so an English sentence
+        // in it prints first on an Arabic card and reads as the wrong language; the English card reads this one.
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         // ACI 318: Simplified reinforcement calculation
@@ -547,7 +594,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         
         // Reinforcement limits per ACI
         val minSteel = getMinReinforcementRatio() * Ag
-        val maxSteel = getMaxReinforcementRatio() * Ag
+        val maxSteel = maxSteelRatioFor(specialMomentFrame) * Ag
         
         var astRequired = requiredSteelArea.coerceIn(minSteel, maxSteel)
         
@@ -569,7 +616,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             val numBars = ceil(astRequired / area).toInt().coerceIn(4, 16)
             val asProv = numBars * area
             // ACI has no per-position steel table: the position is on the call because the interface requires it.
-            val cap = calculateAxialCapacity(fcu, fy, width, depth, asProv, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
+            val cap = calculateAxialCapacity(fcu, fy, width, depth, asProv, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR, specialMomentFrame)
             val util = if (cap > 0) axialLoad / cap else 2.0
             if (util in 0.5..1.0 && dia != selectedBarDia) {
                 alternatives.add("${numBars}Ø${dia.toInt()} (${(util*100).toInt()}%)")
@@ -595,6 +642,12 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         var interactionOk = false
         var dPrime = 0.0
         var barArea = 0.0
+        // The largest set that respects the cap and the clear-spacing rule but did not carry the demand. When nothing
+        // passes, this is what the result reports - a set the page could actually build, with the refusal beside it -
+        // and never the last trial the search rejected. A rejected trial on the card is a design the engineer can
+        // neither build nor justify, printed in the same row as the ones that were accepted.
+        var bestLegalDia = 0.0
+        var bestLegalBars = 0
         outer@ for (dia in diameters) {
             barArea = PI * dia * dia / 4
             val tiesD = if (dia <= 32.0) 10.0 else 12.0
@@ -603,6 +656,10 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             if (n % 2 == 1) n += 1
             while (n <= 24) {
                 val astTrial = n * barArea
+                // The steel ceiling is a limit on the design, not a number to report past. A count whose steel is over
+                // it is not a candidate at this diameter or any larger one, because a larger count only moves further
+                // over it; the next diameter is tried instead, since it needs fewer bars for the same area.
+                if (astTrial > maxSteel + 1e-9) break
                 val po = 0.85 * fc_prime * (Ag - astTrial) + fy * astTrial
                 if (Pu > 0.80 * PHI_TIED * po) { n += 2; continue }
                 val layout = layoutPerimeterBars(n, width, depth, dPrime)
@@ -618,6 +675,10 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
                 // 360-direction scan with a 60-step bisection inside it, about 2e4 section evaluations per call. Screening
                 // first stops a section that cannot be satisfied from paying for every count it will reject.
                 if (!spacingOk) { n += 2; continue }
+                // Ascending diameters and ascending counts inside each, so the last assignment is the largest set
+                // inside both limits. It is only a fallback: an accepted set overwrites it below and stops the search.
+                bestLegalDia = dia
+                bestLegalBars = n
                 val barsCentered = layout.map { Triple(it.first - width / 2.0, it.second - depth / 2.0, barArea) }
                 val contourOk = (Mux <= 0.0 && Muy <= 0.0) ||
                     checkBiaxial(fcu, fy, width, depth, barsCentered, Pu, Mux, Muy)
@@ -629,12 +690,63 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
                 }
                 n += 2
             }
-            numberOfBars = n
+            // The count is NOT carried out of the loop here. It used to be, and that is how a count of 26 bars - the
+            // last increment of a while whose limit is 24 - reached the result and the card.
         }
         if (!interactionOk) {
-            barArea = PI * barDiameter * barDiameter / 4
-            warnings.add("Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear spacing) - increase section dimensions")
-            numberOfBars = numberOfBars.coerceAtMost(24)
+            val capPercent = 100 * getMaxReinforcementRatio()
+            val capText = String.format(java.util.Locale.ROOT, "%.1f", capPercent)
+            val demandEn = if (abs(momentY) > 0.0)
+                String.format(java.util.Locale.ROOT, "Pu = %.0f kN with Mx = %.1f and My = %.1f kN.m", axialLoad, momentX, momentY)
+            else String.format(java.util.Locale.ROOT, "Pu = %.0f kN with M = %.1f kN.m", axialLoad, momentX)
+            val demandAr = if (abs(momentY) > 0.0)
+                String.format(java.util.Locale.ROOT, "قوة محورية %.0f ك.نيوتن مع عزم %.1f ك.نيوتن.م في X و%.1f في Y", axialLoad, momentX, momentY)
+            else String.format(java.util.Locale.ROOT, "قوة محورية %.0f ك.نيوتن مع عزم %.1f ك.نيوتن.م", axialLoad, momentX)
+            warnings.add(
+                "المقطع غير كافٍ للقوة المحورية مع العزم (توافق الانفعال والتباعد الصافي بين الأسياخ) - يجب تكبير أبعاد المقطع"
+            )
+            warningsEn.add(
+                "Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear " +
+                    "spacing) - increase section dimensions"
+            )
+            if (bestLegalBars > 0) {
+                // The largest set that clears both limits. It is a real arrangement the section can hold, and it is
+                // still not enough, which is what the two sentences say.
+                barDiameter = bestLegalDia
+                barArea = PI * barDiameter * barDiameter / 4
+                numberOfBars = bestLegalBars
+                warnings.add(
+                    ("لا يوجد ترتيب أسياخ داخل حد التسليح %s%% (%.0f مم2 من مقطع %.0f مم2) يحمل %s؛ وأكبر ترتيب داخل " +
+                        "هذا الحد هو %d أسياخ قطر %.0f مم (%.0f مم2)، وهو أكبر ما يحمله المقطع وليس تصميماً كافياً. " +
+                        "يجب تكبير المقطع.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, maxSteel, Ag, demandAr, numberOfBars, barDiameter, numberOfBars * barArea) }
+                )
+                warningsEn.add(
+                    ("No bar arrangement inside the %s per cent steel ceiling (%.0f mm2 of a %.0f mm2 section) carries " +
+                        "%s. The largest set inside that ceiling is %d x %.0f mm bars (%.0f mm2): it is the most the " +
+                        "section holds and it is not a sufficient design. Increase the section.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, maxSteel, Ag, demandEn, numberOfBars, barDiameter, numberOfBars * barArea) }
+                )
+            } else {
+                // Nothing cleared both limits. Four bars of the smallest diameter are a placeholder so the card has a
+                // row to print, and the sentences say so rather than presenting them as a choice.
+                barDiameter = availableBars.first()
+                barArea = PI * barDiameter * barDiameter / 4
+                numberOfBars = 4
+                warnings.add(
+                    ("لا يوجد أي ترتيب أسياخ على هذا المقطع يحقق حد التسليح %s%% وشرط التباعد الصافي معاً، ولا يحمل %s. " +
+                        "الأسياخ الأربعة المعروضة (قطر %.0f مم) هي أصغر ترتيب ممكن وليست تصميماً: المقطع لا يمكن تسليحه " +
+                        "كما هو مدخل ويجب تكبيره.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, demandAr, barDiameter) }
+                )
+                warningsEn.add(
+                    ("No arrangement of bars on this section clears both the %s per cent steel ceiling and the " +
+                        "clear-spacing rule, and none carries %s. Four bars of the smallest diameter (%.0f mm) are " +
+                        "shown only so the card has a row to print; they are not a design, and the section cannot be " +
+                        "reinforced as entered.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, demandEn, barDiameter) }
+                )
+            }
         } else if (Mux > 0.0 || Muy > 0.0) {
             // The bars are chosen by a strain-compatibility contour, and that is what this note says. It does not claim
             // a clause: the previous note cited Table 21.2.2, which is the strength-reduction-factor table, and
@@ -675,7 +787,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         )
         
         // Safety check
-        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
+        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR, specialMomentFrame)
         val utilizationRatio = axialLoad / capacity
         
         if (sbc) {
@@ -702,6 +814,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             isSafe = utilizationRatio <= 1.0 && interactionOk,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes
         )
     }
