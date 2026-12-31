@@ -77,6 +77,13 @@ class ACIAdvancedColumn : ColumnDesign {
         private const val ES = 200_000.0           // Steel modulus of elasticity (MPa)
         private const val LAMBDA = 1.0             // Normal-weight concrete (ACI 19.2.4.1)
         private const val CLEAR_COVER = 40.0       // mm - ACI 20.6.1
+
+        /**
+         * The bar this page draws its section with when no design has chosen one, mm. It is the diameter the bar-count
+         * estimate in the diagram already assumed (As / (pi 16^2 / 4)), so the drawn bar and the counted bars are the
+         * same bar rather than two guesses.
+         */
+        private const val DEFAULT_BAR_MM = 16.0
         private const val TIE_BAR_EXTRA = 10.0     // mm - tie bar diameter estimate
         /**
          * The default for [designAdvancedColumn]'s beta_dns input. 1.0 is the conservative end - a larger beta_dns gives
@@ -287,11 +294,14 @@ class ACIAdvancedColumn : ColumnDesign {
             fcPrime, fy, b, h, As, Ag, isSpiral
         )
 
-        val dEff = h - clearCover - TIE_BAR_EXTRA - reinforcementResult.barDiameter / 2
-        val momentCapacityX = calculateMomentCapacity(fcPrime, fy, b, h, As, dEff, Ag, isSpiral, clearCover)
+        // The capacity is read off the same section the bars are drawn on: the bar this design printed, at its
+        // centroid. The two dEff values that stood here were formed correctly and then passed to a function that
+        // regenerated the diagram from the cover alone and never read them.
+        val momentCapacityX = calculateMomentCapacity(
+            fcPrime, fy, b, h, As, reinforcementResult.barDiameter, Ag, isSpiral, clearCover
+        )
         val momentCapacityY = if (abs(b - h) > 1.0) {
-            val dEffY = b - clearCover - TIE_BAR_EXTRA - reinforcementResult.barDiameter / 2
-            calculateMomentCapacity(fcPrime, fy, h, b, As, dEffY, Ag, isSpiral, clearCover)
+            calculateMomentCapacity(fcPrime, fy, h, b, As, reinforcementResult.barDiameter, Ag, isSpiral, clearCover)
         } else {
             momentCapacityX
         }
@@ -572,7 +582,14 @@ class ACIAdvancedColumn : ColumnDesign {
         fy: Double,
         reinforcementArea: Double,
         isSpiral: Boolean = false,
-        clearCover: Double = CLEAR_COVER
+        clearCover: Double = CLEAR_COVER,
+        /**
+         * The bar the section is drawn with, mm. The steel acts at the centroid of the bar, so the diagram's depth to
+         * the steel and every bar position below are measured to cover + tie + half a bar, not to the face the tie
+         * holds the bar against. [ACIColumn] already places the steel at the centroid with the bar it is sizing
+         * (ACIColumn.kt:507), so the two doors of this code agree again.
+         */
+        barDiameterMm: Double = DEFAULT_BAR_MM
     ): List<Pair<Double, Double>> {
         val fcPrime = 0.8 * fcu
         val (b, h) = getColumnDimensions(columnType)
@@ -581,10 +598,10 @@ class ACIAdvancedColumn : ColumnDesign {
 
         return when (columnType) {
             is ColumnType.Rectangular, is ColumnType.LShaped, is ColumnType.TShaped, is ColumnType.Composite, is ColumnType.Tubular -> {
-                generateRectangularInteractionDiagram(b, h, fcPrime, fy, As, isSpiral, clearCover)
+                generateRectangularInteractionDiagram(b, h, fcPrime, fy, As, isSpiral, clearCover, barDiameterMm)
             }
             is ColumnType.Circular -> {
-                generateCircularInteractionDiagram(columnType.diameter, fcPrime, fy, As, isSpiral, clearCover)
+                generateCircularInteractionDiagram(columnType.diameter, fcPrime, fy, As, isSpiral, clearCover, barDiameterMm)
             }
         }
     }
@@ -597,19 +614,20 @@ class ACIAdvancedColumn : ColumnDesign {
         b: Double, h: Double,
         fcPrime: Double, fy: Double,
         As: Double, isSpiral: Boolean,
-        clearCover: Double
+        clearCover: Double,
+        barDiameterMm: Double
     ): List<Pair<Double, Double>> {
         val points = mutableListOf<Pair<Double, Double>>()
         val beta1 = getBeta1(fcPrime)
-        val d = h - clearCover - TIE_BAR_EXTRA
-        val dPrime = clearCover + TIE_BAR_EXTRA
+        val dPrime = clearCover + TIE_BAR_EXTRA + barDiameterMm / 2.0
+        val d = h - dPrime
         val epsilonY = fy / ES
 
         // Bar positions: distribute around perimeter
         // 4 corners + side bars
         val numBars = max(4, (As / (PI * 16.0 * 16.0 / 4)).toInt().coerceIn(4, 16))
         val barArea = As / numBars
-        val barPositions = getRectangularBarPositions(b, h, numBars, clearCover, TIE_BAR_EXTRA)
+        val barPositions = getRectangularBarPositions(b, h, numBars, clearCover, TIE_BAR_EXTRA, barDiameterMm)
 
         // Balanced neutral axis depth
         val cBalanced = d * EPSILON_CU / (EPSILON_CU + epsilonY)
@@ -667,18 +685,19 @@ class ACIAdvancedColumn : ColumnDesign {
         diameter: Double,
         fcPrime: Double, fy: Double,
         As: Double, isSpiral: Boolean,
-        clearCover: Double
+        clearCover: Double,
+        barDiameterMm: Double
     ): List<Pair<Double, Double>> {
         val points = mutableListOf<Pair<Double, Double>>()
         val R = diameter / 2.0
         val beta1 = getBeta1(fcPrime)
-        val d = diameter - clearCover - TIE_BAR_EXTRA
+        val d = diameter - (clearCover + TIE_BAR_EXTRA + barDiameterMm / 2.0)
         val epsilonY = fy / ES
 
         // Bar positions: equally spaced around the circumference
         val numBars = max(6, (As / (PI * 16.0 * 16.0 / 4)).toInt().coerceIn(6, 16))
         val barArea = As / numBars
-        val barPositions = getCircularBarPositions(diameter, numBars, clearCover, TIE_BAR_EXTRA)
+        val barPositions = getCircularBarPositions(diameter, numBars, clearCover, TIE_BAR_EXTRA, barDiameterMm)
 
         val cBalanced = d * EPSILON_CU / (EPSILON_CU + epsilonY)
         val cTc = d * EPSILON_CU / (EPSILON_CU + EPSILON_T_MIN)
@@ -1138,11 +1157,14 @@ class ACIAdvancedColumn : ColumnDesign {
     private fun getRectangularBarPositions(
         b: Double, h: Double,
         numBars: Int,
-        cover: Double, tieBar: Double
+        cover: Double, tieBar: Double,
+        barDiameter: Double
     ): List<Pair<Double, Double>> {
         val positions = mutableListOf<Pair<Double, Double>>()
-        val xMax = b / 2.0 - cover - tieBar
-        val yMax = h / 2.0 - cover - tieBar
+        // To the centroid of the bar: the tie face plus half a bar. The bars used to sit ON the tie face, so the
+        // section was drawn with its steel where the tie ends rather than where the bar's force acts.
+        val xMax = b / 2.0 - cover - tieBar - barDiameter / 2.0
+        val yMax = h / 2.0 - cover - tieBar - barDiameter / 2.0
 
         when {
             numBars == 4 -> {
@@ -1251,10 +1273,12 @@ class ACIAdvancedColumn : ColumnDesign {
         diameter: Double,
         numBars: Int,
         cover: Double,
-        tieBar: Double
+        tieBar: Double,
+        barDiameter: Double
     ): List<Pair<Double, Double>> {
         val positions = mutableListOf<Pair<Double, Double>>()
-        val rBar = diameter / 2.0 - cover - tieBar // radius of bar circle
+        // The radius of the bar circle, to the centroid of the bars rather than to the tie face.
+        val rBar = diameter / 2.0 - cover - tieBar - barDiameter / 2.0
 
         for (i in 0 until numBars) {
             val angle = 2.0 * PI * i / numBars
@@ -1296,13 +1320,15 @@ class ACIAdvancedColumn : ColumnDesign {
     private fun calculateMomentCapacity(
         fcPrime: Double, fy: Double,
         b: Double, h: Double,
-        As: Double, d: Double,
+        As: Double,
+        /** The bar the section is drawn with, mm. It was a `d` this function never read. */
+        barDiameterMm: Double,
         Ag: Double, isSpiral: Boolean,
         clearCover: Double
     ): Double {
         // Generate interaction diagram and find max moment point
         val diagram = generateInteractionDiagram(
-            ColumnType.Rectangular(b, h), fcPrime / 0.8, fy, As, isSpiral, clearCover
+            ColumnType.Rectangular(b, h), fcPrime / 0.8, fy, As, isSpiral, clearCover, barDiameterMm
         )
 
         // Find maximum moment on the compression side

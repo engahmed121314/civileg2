@@ -209,13 +209,15 @@ class SBCAdvancedColumn : ColumnDesign {
                 axialLoad = axialLoad, moment = momentX,
                 widthMm = width, depthMm = depth,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided, betaDns = betaDns
+                reinforcementAreaMm2 = firstPass.astProvided, betaDns = betaDns,
+                coverMm = cover, barDiameterMm = firstPass.barDiameter
             )
             val axisY = calculateSlendernessEffect(
                 axialLoad = axialLoad, moment = momentY,
                 widthMm = depth, depthMm = width,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided, betaDns = betaDns
+                reinforcementAreaMm2 = firstPass.astProvided, betaDns = betaDns,
+                coverMm = cover, barDiameterMm = firstPass.barDiameter
             )
             if (!axisX.stable || !axisY.stable) {
                 secondOrderStable = false
@@ -351,11 +353,13 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 9. حساب قدرة العزم =====
         val momentCapacityX = calculateMomentCapacity(
-            columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover
+            columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover,
+            barDiameterMm = reinforcementResult.barDiameter
         )
         val momentCapacityY = if (columnType is ColumnType.Rectangular && abs(columnType.width - columnType.depth) > 10.0) {
             calculateMomentCapacity(
-                columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover, isYDirection = true
+                columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover, isYDirection = true,
+                barDiameterMm = reinforcementResult.barDiameter
             )
         } else {
             momentCapacityX
@@ -786,7 +790,18 @@ class SBCAdvancedColumn : ColumnDesign {
         fcPrime: Double,               // MPa
         reinforcementAreaMm2: Double,  // mm², the steel that enters Ise
         /** beta_dns, 6.6.4.4.4. An input: the page passes what the engineer gave, defaulting to 1.0. */
-        betaDns: Double = 1.0
+        betaDns: Double = 1.0,
+        /**
+         * The design's cover to the outside of the transverse steel, mm. It used to be the constant
+         * SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 whatever cover the design was read at, so a column designed at a
+         * different cover had its steel's inertia formed at 50 mm regardless.
+         */
+        coverMm: Double = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50,
+        /**
+         * The bar the design prints, mm. The steel acts at the centroid of the bar, so Ise is formed at cover + tie +
+         * half a bar; with no bar given the 18 mm of the cover constant's own name is used.
+         */
+        barDiameterMm: Double = 18.0
     ): SecondOrderAxis {
         val ig = widthMm * depthMm * depthMm * depthMm / 12.0 // عزم القصور الذاتي (mm⁴)
 
@@ -794,7 +809,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val ec = 4700.0 * sqrt(fcPrime)
 
         // Es Ise: the provided steel about the section centroid, bars split equally between the two faces.
-        val dPrime = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0
+        val dPrime = coverMm + 10.0 + barDiameterMm / 2.0
         val d = depthMm - dPrime
         val steelInertia = reinforcementAreaMm2 / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
 
@@ -845,7 +860,9 @@ class SBCAdvancedColumn : ColumnDesign {
         columnType: ColumnType,
         totalAs: Double,
         isSpiral: Boolean = false,
-        cover: Double = SBC_COVER_NORMAL
+        cover: Double = SBC_COVER_NORMAL,
+        /** The bar the section is drawn with, mm: the layers sit at cover + tie + half a bar. */
+        barDiameterMm: Double = 18.0
     ): List<InteractionDiagramPoint> {
         val fcPrime = 0.8 * fcu
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
@@ -869,7 +886,7 @@ class SBCAdvancedColumn : ColumnDesign {
             // توزيع الحديد (4 وجوه)
             val nFaces = 4
             val AsPerFace = totalAs / nFaces
-            val dTop = cover + 10.0 // عمق مركز الحديد العلوي من السطح
+            val dTop = cover + 10.0 + barDiameterMm / 2.0 // عمق مركز الحديد العلوي من السطح
             val dBot = h - dTop      // عمق مركز الحديد السفلي
             val dSide = h / 2.0      // الحديد الجانبي في المنتصف
 
@@ -1386,16 +1403,17 @@ class SBCAdvancedColumn : ColumnDesign {
         isSpiral: Boolean,
         phi: Double,
         cover: Double,
-        isYDirection: Boolean = false
+        isYDirection: Boolean = false,
+        /** The bar the design prints, mm: the depth and d' are measured to the centroid of the bar. */
+        barDiameterMm: Double = 18.0
     ): Double {
         val (b, h) = getColumnDimensions(columnType)
+        val dPrime = cover + 10.0 + barDiameterMm / 2.0
         val effectiveDepth = if (isYDirection && columnType is ColumnType.Rectangular) {
-            columnType.width - cover - 10.0
+            columnType.width - dPrime
         } else {
-            h - cover - 10.0
+            h - dPrime
         }
-
-        val dPrime = cover + 10.0
         val leverArm = (effectiveDepth - dPrime).coerceAtLeast(effectiveDepth * 0.5)
 
         // حساب عمق المحور المحايد عند التوازن

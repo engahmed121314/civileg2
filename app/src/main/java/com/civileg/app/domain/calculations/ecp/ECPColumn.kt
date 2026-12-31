@@ -153,7 +153,13 @@ class ECPColumn(
          * of Ag. The two axes carry different capacities on a section that is not symmetric about both, which is why the
          * diagram is formed per plan and not once.
          */
-        section: ColumnSectionGeometry? = null
+        section: ColumnSectionGeometry? = null,
+            /**
+         * The bar the interaction diagram is drawn at, mm: the steel sits at its centroid, so this is half a bar in
+         * from the tie. It defaults to [NOMINAL_BAR_MM], the bar the diagram assumes before one is chosen; a caller
+         * that knows the bar the design will print passes it, so the steel is sized on the lever arm it will have.
+         */
+        barDiameterMm: Double = NOMINAL_BAR_MM,
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -340,7 +346,7 @@ class ECPColumn(
                 if (curve.points.isEmpty()) Double.NaN
                 else ColumnSectionPm.momentCapacityAt(curve, axialLoad, positiveMoment = plan.label != "My" || momentY >= 0.0)
             } else {
-                val diagram = generateInteractionDiagram(fcu, fy, plan.diagramWidth, plan.diagramDepth, ast, dPrime = dPrimeMm(),
+                val diagram = generateInteractionDiagram(fcu, fy, plan.diagramWidth, plan.diagramDepth, ast, dPrime = dPrimeMm(barDiameterMm),
                     numPoints = 48, gammaC = mf.gammaC, gammaS = mf.gammaS)
                 momentCapacityAt(diagram, axialLoad)
             }

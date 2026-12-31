@@ -28,7 +28,13 @@ class EcpAdvancedColumnMomentCapacityKTest {
     private val fy = 420.0
     private val b = 300.0
     private val h = 500.0
-    private val d = h - 50.0
+    /**
+     * The depth to the steel for the bar a design printed: h less 40 mm cover, the tie, and half that bar. It is not a
+     * constant here because the bar is an output - a design that lands on a Dia 16 sizes and reports at 442 mm, one that
+     * lands on a Dia 25 at 437.5 - and the page forms its capacity at the bar it prints.
+     */
+    private fun dOf(r: AdvancedColumnResult): Double =
+        h - (40.0 + r.reinforcementResult.tiesDiameter + r.reinforcementResult.barDiameter / 2.0)
     private val fs = EcpColumnRules.columnFy(fy) / 1.15
 
     /**
@@ -62,7 +68,7 @@ class EcpAdvancedColumnMomentCapacityKTest {
     )
 
     /** Eq 4-1 and 4-2: the tension steel's capacity at its own lever arm, z = d - a/2, not over 0.95 d. */
-    private fun eq41Capacity(asProvided: Double): Double {
+    private fun eq41Capacity(asProvided: Double, d: Double): Double {
         val a = asProvided * fs / (0.67 * fcu / ECP2025Flexure.GAMMA_C * b)
         val z = minOf(0.95 * d, d - a / 2.0)
         return asProvided * fs * z / 1e6
@@ -73,7 +79,7 @@ class EcpAdvancedColumnMomentCapacityKTest {
      * and 0.186 kept the 0.8 d capacity the code's limit says it should not have; and past 0.186 the lever arm was
      * solved at the constant, which is the largest arm that branch can give.
      */
-    private fun oldCapacity(asProvided: Double): Double {
+    private fun oldCapacity(asProvided: Double, d: Double): Double {
         val cap08 = fs * asProvided * 0.8 * d / 1e6
         val k = cap08 * 1e6 / (fcu * b * d * d)
         return if (k <= 0.186) cap08
@@ -83,30 +89,31 @@ class EcpAdvancedColumnMomentCapacityKTest {
     @Test
     fun `the limit is Rmax over gamma_c, so a section just over the singly reinforced line is over it`() {
         val r = design(pu = 1200.0, mx = 230.0, braced = false)
+        val d = dOf(r)
         val asProvided = r.reinforcementResult.astProvided
         val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
         val kLimit = ECP2025Flexure.kLimit(fy)
         assertEquals("Table 4-1 at fy 420 is Rmax 0.186, so the limit is 0.124", 0.124, kLimit, 1e-9)
         assertTrue("this section's K is above the limit: $k against $kLimit", k > kLimit)
         assertEquals("the capacity is Eq 4-1 and 4-2 at this section's own lever arm",
-            eq41Capacity(asProvided), r.momentCapacityX, 1e-6)
+            eq41Capacity(asProvided, d), r.momentCapacityX, 1e-6)
         assertTrue(
-            "and that is below what the constant-0.186 lever arm printed: ${r.momentCapacityX} against ${oldCapacity(asProvided)}",
-            r.momentCapacityX < oldCapacity(asProvided) - 1e-6
+            "and that is below what the constant-0.186 lever arm printed: ${r.momentCapacityX} against ${oldCapacity(asProvided, d)}",
+            r.momentCapacityX < oldCapacity(asProvided, d) - 1e-6
         )
     }
 
     @Test
     fun `a heavily reinforced section no longer takes the most favourable lever arm`() {
         val r = design(pu = 1500.0, mx = 300.0, braced = false)
+        val d = dOf(r)
         val asProvided = r.reinforcementResult.astProvided
-        val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
-        assertEquals(eq41Capacity(asProvided), r.momentCapacityX, 1e-6)
+        assertEquals(eq41Capacity(asProvided, d), r.momentCapacityX, 1e-6)
         // The old form printed the capacity at z = 0.704 d whatever the steel was; the K here is 0.354, where the
         // lever arm is 0.500 d. The gap is the size of the defect on this section, so it is asserted rather than noted.
         assertTrue(
             "at K 0.354 the old constant overstated the capacity by more than a tenth",
-            oldCapacity(asProvided) > r.momentCapacityX * 1.10
+            oldCapacity(asProvided, d) > r.momentCapacityX * 1.10
         )
     }
 
@@ -148,8 +155,8 @@ class EcpAdvancedColumnMomentCapacityKTest {
         // the loosening this change carries, it is stated here rather than left to be found, and it is the exact
         // arithmetic the beam page already uses for the same section.
         val asProvided = under.reinforcementResult.astProvided
-        assertEquals(eq41Capacity(asProvided), under.momentCapacityX, 1e-6)
+        assertEquals(eq41Capacity(asProvided, dOf(under)), under.momentCapacityX, 1e-6)
         assertTrue("the exact lever arm is longer than the 0.8 d approximation at this steel",
-            under.momentCapacityX > fs * asProvided * 0.8 * d / 1e6)
+            under.momentCapacityX > fs * asProvided * 0.8 * dOf(under) / 1e6)
     }
 }
