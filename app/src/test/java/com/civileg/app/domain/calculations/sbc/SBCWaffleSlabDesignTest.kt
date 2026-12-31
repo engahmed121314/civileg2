@@ -69,6 +69,18 @@ class SBCWaffleSlabDesignTest {
         assertTrue(p.isSafe)
     }
 
+    /**
+     * The stand-alone deflection entry point is not a check that passes quietly: it says it did not run. Moved here
+     * from the duplicate copy of this class that lived in the parent package, because the engine still emits it.
+     */
+    @Test
+    fun `the stand-alone deflection check reports that it did not run`() {
+        val d = engine.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 420.0, 500.0, LoadCombination.DEAD_LIVE)
+        assertFalse("a check that did not run is not a pass", d.isSafe)
+        assertTrue("and it says so rather than leaving a zero that reads as a result", d.notAssessed)
+        assertTrue("the note says what runs instead: ${d.note}", d.note.contains("did not run"))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `zero rib spacing throws`() {
         rib(spacing = 0.0)
