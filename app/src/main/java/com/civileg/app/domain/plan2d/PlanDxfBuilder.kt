@@ -1,7 +1,10 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.DxfExporter
+import com.civileg.app.utils.PaperSheet
+import com.civileg.app.utils.sheet
 
 /**
  * Writes the plan as DXF: grid lines with axis labels, span dimensions and overall
@@ -40,7 +43,16 @@ class PlanDxfBuilder(
             "the plan has no grid: a drawing needs at least one bay in each direction"
         }
         val ext = 1500.0
-        val textH = 150.0
+        // The plan's text is a size on the paper, and its spacing is still in model millimetres.
+        //
+        // Every line below is queued rather than written: the paper prints it at 2.5 mm on the page and this builder
+        // only ranks it, a title at one and a half body heights, a note at four fifths of one. What is still laid out
+        // in model millimetres is the room between things - the bubble radius, the legend pitch, the notes' line pitch
+        // and the schedule's rows - and that is set at the scale the sheet's own grid needs, so the rows are spaced for
+        // the text they carry. The fit's answer and this scale can differ by a rung; the paper text does not move with
+        // it, and a rung the other way leaves the rows airy rather than touching.
+        val sheetScale = PaperSheet.scaleFor(xs.last(), ys.last())
+        val textH = PaperSheet.at(SheetPaper.BODY_TEXT_MM, sheetScale)
 
         // Grid lines, with the axis name in a bubble at both ends, as the site plan he gave us reads.
         xs.forEachIndexed { i, x ->
@@ -81,12 +93,12 @@ class PlanDxfBuilder(
             val area = state.roomAreaM2(room)
             val cx = pts.sumOf { it.first } / pts.size
             val cy = pts.sumOf { it.second } / pts.size
-            exporter.addText(cx, cy, PlanDrawing.roomLabel(i, room, area), textH * 0.8, "TEXT")
+            exporter.addPaperText(cx, cy, PlanDrawing.roomLabel(i, room, area), textH * 0.8, textH)
         }
         val offGridRooms = state.roomsOffGrid.size
         if (offGridRooms > 0) {
-            exporter.addText(xs.first(), ys.first() - ext - 1500.0,
-                "$offGridRooms ROOM(S) NOT DRAWN: A CORNER IS NO LONGER ON THE GRID.", textH * 0.8, "TEXT")
+            exporter.addPaperText(xs.first(), ys.first() - ext - 1500.0,
+                "$offGridRooms ROOM(S) NOT DRAWN: A CORNER IS NO LONGER ON THE GRID.", textH * 0.8, textH)
         }
 
         // Footings first so column outlines draw over them
@@ -105,7 +117,7 @@ class PlanDxfBuilder(
             val labelX = cx - len / 2 + 50.0
             val labelY = if (labelX + label.length * textH * 0.62 > cx + len / 2 + 500.0)
                 cy + wid / 2 + 100.0 else cy - wid / 2 - textH - 50.0
-            exporter.addText(labelX, labelY, label, textH, "TEXT")
+            exporter.addPaperText(labelX, labelY, label, textH, textH)
             // One horizontal and one vertical dimension per footing, both from the design result.
             exporter.addDimensionH(cx - len / 2, cx + len / 2, cy - wid / 2 - 500.0, fmt(len), "DIMS", offset = 500.0)
             exporter.addDimensionV(cy - wid / 2, cy + wid / 2, cx + len / 2 + 500.0, fmt(wid), "DIMS", offset = 500.0)
@@ -120,8 +132,8 @@ class PlanDxfBuilder(
             exporter.addPolyline(rect(cx, cy, w, d), if (confirmed) "COLUMNS" else "UNCONFIRMED", closed = true)
             // Filled, as the page draws it: on this board a column is a solid square and a footing is an outline.
             exporter.addHatch("SOLID", 1.0, rect(cx, cy, w, d), if (confirmed) "COLUMNS" else "UNCONFIRMED")
-            exporter.addText(cx + w / 2 + 50.0, cy + d / 2 + 50.0,
-                "$mark ${fmt(w)}x${fmt(d)}" + if (confirmed) "" else " NOT CONFIRMED", textH, "TEXT")
+            exporter.addPaperText(cx + w / 2 + 50.0, cy + d / 2 + 50.0,
+                "$mark ${fmt(w)}x${fmt(d)}" + if (confirmed) "" else " NOT CONFIRMED", textH, textH)
         }
 
         // A hordi panel is its bay and a raft is the plot, so both are outlines drawn under the columns: a column on
@@ -140,7 +152,7 @@ class PlanDxfBuilder(
                 rect((lo.first + hi.first) / 2, (lo.second + hi.second) / 2, hi.first - lo.first, hi.second - lo.second),
                 "SLABS", closed = true
             )
-            exporter.addText(lo.first + 50.0, lo.second + 50.0, "$mark t=${fmt(thickness)}", textH, "TEXT")
+            exporter.addPaperText(lo.first + 50.0, lo.second + 50.0, "$mark t=${fmt(thickness)}", textH, textH)
         }
 
         // A beam is the segment it sits on: one line from the node it starts at to the node it ends at, with its
@@ -155,8 +167,8 @@ class PlanDxfBuilder(
                 continue
             }
             exporter.addPolyline(listOf(from, to), "BEAMS", closed = false)
-            exporter.addText((from.first + to.first) / 2, (from.second + to.second) / 2 + 200.0,
-                "$mark ${fmt(bt.widthMm)}x${fmt(bt.depthMm)}", textH, "TEXT")
+            exporter.addPaperText((from.first + to.first) / 2, (from.second + to.second) / 2 + 200.0,
+                "$mark ${fmt(bt.widthMm)}x${fmt(bt.depthMm)}", textH, textH)
         }
 
         // The legend sits above every drawn element and annotation, so no footing or column label
@@ -173,7 +185,7 @@ class PlanDxfBuilder(
         }
         legend(exporter, xs.first(), contentTop + 300.0, textH)
 
-        exporter.addText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, "TEXT")
+        exporter.addPaperText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, textH)
         // The safety sentence used to print here as well as in the notes box below, so the sheet carried it twice: once
         // as a subtitle and once as item 4. One sentence, one place. It lives in the box, where the wording is the
         // fuller one ("QUANTITIES AND SIZES COME FROM THE DESIGN RESULTS") and where the site check and the two scope
@@ -221,9 +233,9 @@ class PlanDxfBuilder(
             ),
             "TEXT", closed = true
         )
-        exporter.addText(xs.first() + 300.0, noteTop - textH * 1.6, "NOTES", textH * 1.1, "TEXT")
+        exporter.addPaperText(xs.first() + 300.0, noteTop - textH * 1.6, "NOTES", textH * 1.1, textH)
         notes.forEachIndexed { i, line ->
-            exporter.addText(xs.first() + 300.0, noteTop - textH * 2.6 - i * noteLineH, line, textH * 0.8, "TEXT")
+            exporter.addPaperText(xs.first() + 300.0, noteTop - textH * 2.6 - i * noteLineH, line, textH * 0.8, textH)
         }
 
         // North arrow beside the notes: a plan read on site is read against north, and the page draws the same arrow.
@@ -234,7 +246,7 @@ class PlanDxfBuilder(
             listOf(nx to ny + 520.0, nx - 200.0 to ny - 120.0, nx + 200.0 to ny - 120.0), "TEXT", closed = true
         )
         exporter.addLine2D(nx, ny - 120.0, nx, ny - 480.0, "TEXT")
-        exporter.addText(nx - 90.0, ny + 820.0, "N", textH, "TEXT")
+        exporter.addPaperText(nx - 90.0, ny + 820.0, "N", textH, textH)
 
         // Frame last: the border and title block clamp to everything drawn above, including the schedule.
         // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
@@ -243,16 +255,23 @@ class PlanDxfBuilder(
         // The chains print in metres and the element sizes in millimetres, so the frame says both. The old frame line
         // said "all dimensions in millimetres" on a sheet whose dimensions had moved to metres: a sheet contradicting
         // itself in two places on the same page.
-        exporter.addSheetFrame(
-            xs.last(), ys.last(), title, subtitle = "2D PLAN",
-            unitsNote = "DIMENSIONS IN METRES. ELEMENT SIZES IN MILLIMETRES."
+        // The frame is the paper's. addSheetFrame framed content - a border sized to the drawing, padded, with the title
+        // block hung below it - so the sheet had no fixed page and its text was divided by whatever denominator the fit
+        // chose. ex.sheet draws the paper, fits the drawing, the notes band and the 90 x 25 mm title block to it, and
+        // prints the scale it chose; the three lines it carried are kept as they were.
+        exporter.sheet(
+            title = title,
+            widthMm = xs.last(),
+            heightMm = ys.last(),
+            line1 = "2D PLAN",
+            line2 = "DIMENSIONS IN METRES. ELEMENT SIZES IN MILLIMETRES."
         )
     }
 
     /** An axis name in a bubble: the circle is what tells a reader the letter names an axis, not a column. */
     private fun bubble(exporter: DxfExporter, cx: Double, cy: Double, label: String, textH: Double) {
         exporter.addCircle(cx, cy, textH * 0.95, "TEXT")
-        exporter.addText(cx - textH * 0.32, cy - textH * 0.35, label, textH, "TEXT")
+        exporter.addPaperText(cx - textH * 0.32, cy - textH * 0.35, label, textH, textH)
     }
 
     /** Cross marker for an element whose design call failed: never a guessed rectangle. */
@@ -261,7 +280,7 @@ class PlanDxfBuilder(
         exporter.addLine2D(cx - a, cy - a, cx + a, cy + a, "FAILED")
         exporter.addLine2D(cx - a, cy + a, cx + a, cy - a, "FAILED")
         // Leader gap so the label does not touch the cross.
-        exporter.addText(cx + a + 350.0, cy - textH / 2, "$mark DESIGN FAILED", textH, "TEXT")
+        exporter.addPaperText(cx + a + 350.0, cy - textH / 2, "$mark DESIGN FAILED", textH, textH)
     }
 
     /**
@@ -296,18 +315,18 @@ class PlanDxfBuilder(
         val rowH = textH * 2.2
         // Two key rows above the type rows, so the block starts high enough not to reach into the drawing.
         var y = yBottom + (rows.size + 2) * rowH
-        exporter.addText(x0, y, "LEGEND", textH * 1.2, "TEXT")
+        exporter.addPaperText(x0, y, "LEGEND", textH * 1.2, textH)
         y -= rowH
         // The key comes first: a legend that only lists types leaves the reader to guess what a filled square is.
         val sw = textH * 0.9
         exporter.addHatch("SOLID", 1.0, listOf(x0 to y, x0 + sw to y, x0 + sw to y + sw, x0 to y + sw), "TEXT")
-        exporter.addText(x0 + sw + 250.0, y, "COLUMN", textH, "TEXT")
+        exporter.addPaperText(x0 + sw + 250.0, y, "COLUMN", textH, textH)
         y -= rowH
         exporter.addPolyline(listOf(x0 to y, x0 + sw to y, x0 + sw to y + sw, x0 to y + sw), "TEXT", closed = true)
-        exporter.addText(x0 + sw + 250.0, y, "FOOTING", textH, "TEXT")
+        exporter.addPaperText(x0 + sw + 250.0, y, "FOOTING", textH, textH)
         y -= rowH
         for (r in rows) {
-            exporter.addText(x0, y, r, textH, "TEXT")
+            exporter.addPaperText(x0, y, r, textH, textH)
             y -= rowH
         }
     }
@@ -330,7 +349,7 @@ class PlanDxfBuilder(
         val cols = listOf(10.0, 22.0, 15.0, 15.0, 13.0)  // width of each column in chars
         val colX = cols.scan(0.0) { acc, c -> acc + c * charW }
         val headerY = belowY - 2.5 * h
-        ex.addText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, "TEXT")
+        ex.addPaperText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, textH)
         var y = headerY - 2.0 * h
         // Two lines per header, the unit under the word it belongs to. On one line the three unit labels ran together -
         // "CONCRETE m3FORMWORK m2STEEL kg" - because this sheet measures a string at 0.62 of its height per character
@@ -339,25 +358,25 @@ class PlanDxfBuilder(
         // the second line instead of either.
         val head = listOf("MARK", "TYPE", "CONCRETE", "FORMWORK", "STEEL")
         val unit = listOf("", "", "m3", "m2", "kg")
-        head.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
-        unit.forEachIndexed { c, t -> if (t.isNotEmpty()) ex.addText(left + colX[c], y - 1.5 * h, t, h, "TEXT") }
+        head.forEachIndexed { c, t -> ex.addPaperText(left + colX[c], y, t, h, textH) }
+        unit.forEachIndexed { c, t -> if (t.isNotEmpty()) ex.addPaperText(left + colX[c], y - 1.5 * h, t, h, textH) }
         y -= 2.1 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         for (r in table.elements) {
             y -= 1.6 * h
             val mark = if (r.designConfirmed) r.mark else r.mark + "*"
             val cells = listOf(mark, r.typeName, fmt1(r.concreteM3), fmt1(r.formworkM2), fmt1(r.bbsSteelKg))
-            cells.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+            cells.forEachIndexed { c, t -> ex.addPaperText(left + colX[c], y, t, h, textH) }
         }
         y -= 0.6 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         y -= 1.6 * h
         val tot = listOf("TOTAL", "", fmt1(table.totalConcreteM3), fmt1(table.totalFormworkM2), fmt1(table.totalBbsSteelKg))
-        tot.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+        tot.forEachIndexed { c, t -> ex.addPaperText(left + colX[c], y, t, h, textH) }
         val unconfirmed = table.elements.filter { !it.designConfirmed }.map { it.mark }
         if (unconfirmed.isNotEmpty()) {
             y -= 2.2 * h
-            ex.addText(left, y, "* DESIGN NOT A CONFIRMED PASS: " + unconfirmed.joinToString(", "), h * 0.9, "TEXT")
+            ex.addPaperText(left, y, "* DESIGN NOT A CONFIRMED PASS: " + unconfirmed.joinToString(", "), h * 0.9, textH)
         }
         return y
     }

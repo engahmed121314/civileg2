@@ -446,13 +446,28 @@ class DxfExporter {
      * against the 2.0 mm the exporter itself floors dimensions at. A title queued here is measured by the fit at each
      * candidate and written at the body height of the denominator that was chosen, so the page decides its size.
      */
-    fun addPaperText(x: Double, y: Double, text: String, layer: String = "TEXT", rotation: Double = 0.0) {
+    fun addPaperText(
+        x: Double, y: Double, text: String, layer: String = "TEXT", rotation: Double = 0.0, multiple: Double = 1.0
+    ) {
         if (text.isBlank()) return
-        pendingPaperTexts.add(PaperText(x, y, text, layer, rotation))
+        pendingPaperTexts.add(PaperText(x, y, text, layer, rotation, multiple))
     }
 
+    /**
+     * The same queue, given the height a builder laid the line out at and the builder's own body height.
+     *
+     * A builder that sizes its text in model millimetres ranks it - a title at one and a half body heights, a note at
+     * four fifths of one - and that rank is the only part of the size that belongs to the drawing. The line prints at
+     * [height] over [bodyHeight] body heights on the paper, whatever denominator the fit chooses, so the rank survives
+     * and the model millimetres do not.
+     */
+    fun addPaperText(x: Double, y: Double, text: String, height: Double, bodyHeight: Double) =
+        addPaperText(x, y, text, "TEXT", 0.0, if (bodyHeight > 0.0) height / bodyHeight else 1.0)
+
     private data class PaperText(
-        val x: Double, val y: Double, val text: String, val layer: String, val rotation: Double
+        val x: Double, val y: Double, val text: String, val layer: String, val rotation: Double,
+        /** How many body text heights this line prints at: a title 1.5, a note 0.8. */
+        val multiple: Double = 1.0
     )
 
     private val pendingPaperTexts = mutableListOf<PaperText>()
@@ -476,11 +491,12 @@ class DxfExporter {
         var maxX = -Double.MAX_VALUE
         var maxY = -Double.MAX_VALUE
         for (t in pendingPaperTexts) {
-            val w = t.text.length * heightMm * paperTextAdvance
+            val h = heightMm * t.multiple
+            val w = t.text.length * h * paperTextAdvance
             minX = minOf(minX, t.x)
             maxX = maxOf(maxX, t.x + w)
             minY = minOf(minY, t.y)
-            maxY = maxOf(maxY, t.y + heightMm)
+            maxY = maxOf(maxY, t.y + h)
         }
         return doubleArrayOf(minX, minY, maxX, maxY)
     }
@@ -488,7 +504,7 @@ class DxfExporter {
     /** Writes the queued paper texts at [heightMm] and clears the queue. The door calls this once it has a denominator. */
     fun flushPaperText(heightMm: Double) {
         if (pendingPaperTexts.isEmpty()) return
-        for (t in pendingPaperTexts) addText(t.x, t.y, t.text, heightMm, t.layer, t.rotation)
+        for (t in pendingPaperTexts) addText(t.x, t.y, t.text, heightMm * t.multiple, t.layer, t.rotation)
         pendingPaperTexts.clear()
     }
 

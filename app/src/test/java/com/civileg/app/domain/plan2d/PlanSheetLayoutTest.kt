@@ -1,6 +1,7 @@
 package com.civileg.app.domain.plan2d
 
 import com.civileg.app.domain.calculations.utils.BbsEntry
+import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.DxfExporter
 import org.junit.Assert.assertEquals
@@ -205,6 +206,73 @@ class PlanSheetLayoutTest {
         val notesTwo = yOf(two, "6. TIE BEAMS ARE NOT SHOWN")
         val notesEight = yOf(eight, "6. TIE BEAMS ARE NOT SHOWN")
         assertTrue("the notes ($notesEight) have to sit below where they sat with fewer rows ($notesTwo)", notesEight < notesTwo)
+    }
+
+    /** The denominator the sheet states in its own title block, or null when it says AS SHOWN. */
+    private fun denominator(dxf: String): Int? =
+        Regex("""SCALE: 1:(\d+)""").find(dxf)?.groupValues?.get(1)?.toInt()
+
+    /** The drawing extent the DXF header declares: minX, minY, maxX, maxY. */
+    private fun extent(dxf: String): DoubleArray {
+        val tokens = dxf.replace("\r\n", "\n").split('\n').map { it.trim() }
+        fun after(name: String, code: String): Double {
+            val at = tokens.indexOf(name)
+            require(at >= 0) { "$name is in the header" }
+            var i = at + 1
+            while (i + 1 < tokens.size) {
+                if (tokens[i] == code) return tokens[i + 1].toDouble()
+                i += 2
+            }
+            return Double.NaN
+        }
+        return doubleArrayOf(
+            after("$EXTMIN", "10"), after("$EXTMIN", "20"),
+            after("$EXTMAX", "10"), after("$EXTMAX", "20")
+        )
+    }
+
+    /**
+     * The plan's text is a size on the paper, and it is the paper that prints it.
+     *
+     * The builder used to write its text at 150 model millimetres, so what a reader got was 150 divided by whatever
+     * denominator the fit chose: 1.5 mm on a sheet at 1:100, and nothing on the sheet said which. Every line is queued
+     * through addPaperText now, so the paper prints it at its body height whatever the denominator, and the builder's
+     * own number only ranks it. The axis labels are the rank at 1.0, which is the body height exactly.
+     */
+    @Test
+    fun `every label on the plan sheet prints at the paper's body height`() {
+        val dxf = render(3)
+        val d = denominator(dxf)
+        assertTrue(
+            "the sheet has to state the scale it prints at: " +
+                dxf.lines().filter { it.contains("SCALE") }.joinToString(" | "),
+            d != null
+        )
+        val bubbles = texts(dxf).filter { it.text.length == 1 && it.text[0].isLetter() }
+        assertTrue("the sheet has to carry its axis labels, it carried ${texts(dxf).size} texts", bubbles.isNotEmpty())
+        val mm = bubbles.map { it.h / d!! }
+        assertTrue(
+            "every axis label prints at ${SheetPaper.BODY_TEXT_MM} mm on paper at 1:$d, got: $mm",
+            mm.all { kotlin.math.abs(it - SheetPaper.BODY_TEXT_MM) < 0.05 }
+        )
+    }
+
+    /**
+     * The frame is the paper at the scale the title block states.
+     *
+     * The sheet used to call addSheetFrame, which framed CONTENT: a border padded by up to 260 model mm a side with the
+     * title block hung below the drawing. Given a paper it drew a border that was not one, so the declared extent said
+     * nothing a reader could check against the scale printed beside it. The shared paper draws the border at the paper's
+     * own edges, so the extent is the sheet - 420 by 297 millimetres times the denominator - and the two numbers in the
+     * file now agree.
+     */
+    @Test
+    fun `the frame is the paper at the scale the title block states`() {
+        val dxf = render(3)
+        val d = denominator(dxf) ?: error("the sheet has to state the scale it prints at")
+        val e = extent(dxf)
+        assertEquals("the frame's width is the paper at 1:$d", SheetPaper.SHEET.widthMm * d, e[2] - e[0], 2.0)
+        assertEquals("the frame's height is the paper at 1:$d", SheetPaper.SHEET.heightMm * d, e[3] - e[1], 2.0)
     }
 
     private companion object {
