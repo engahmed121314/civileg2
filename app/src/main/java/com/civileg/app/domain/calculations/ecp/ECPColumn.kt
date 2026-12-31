@@ -734,7 +734,13 @@ class ECPColumn(
         val fy2 = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(My) * 1e6, b)
         val mx0 = uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu, fx.gammaC, fx.gammaS)
         val my0 = uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
-        val po = nominalAxialCapacity(fcu, fy, type, b * h, astProvided, position)
+        // The gross area the exponent's Po is formed on is the section's own, not the rectangle the two dimensions
+        // above make: for a circular section b and h are both the diameter, so b * h is the square around the circle and
+        // that area is 27.3 per cent larger than the section's and Po came out 22.4 per cent high on a 600 mm one (the steel
+        // term does not scale with the area). getGrossArea is the area the section is (pi D squared / 4 for a
+        // circle, width x depth for a rectangle, the true area for every other shape), so the exponent is read off the
+        // section the column actually is.
+        val po = nominalAxialCapacity(fcu, fy, type, type.getGrossArea(), astProvided, position)
         val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
         // A zero uniaxial capacity on either axis means the section has no moment capacity at this Pu, so there is no
         // sum to form. The factor stays 2.0 for the consumers that read the field; `formed` is what stops a surface
