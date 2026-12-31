@@ -3870,7 +3870,12 @@ object ElementDxfDrawings {
         val planCy = dBeam + th * 20.0 + maxW / 2.0
 
         // PLAN
-        ex.addViewTitle(0.0, planCy + maxW / 2.0 + th * 2.5, "PLAN", th * 1.2, "TEXT")
+        // The three view titles print at the paper's body height, not a fraction of the strap: th is the strap's
+        // own unit (planRight / 70, capped at 150), so at a 4 m spacing they came out 94.3 and 86.5 model mm -
+        // 1.89 and 1.73 mm on paper at 1:50, under the 2.0 mm this exporter floors dimensions at, and half that
+        // at 1:100. Queued rather than sized here, so the fit measures them and the page sets their size - the
+        // same idiom the wall-opening elevation uses for its two titles.
+        ex.addPaperText(0.0, planCy + maxW / 2.0 + th * 2.5, "PLAN")
         ex.addLine2D(0.0, planCy - maxW / 2.0 - th * 2.0, 0.0, planCy + maxW / 2.0 + th * 2.0, "TEXT")
         ex.addText(th * 0.5, planCy + maxW / 2.0 + th * 1.0, "PROPERTY LINE", th * 0.8, "TEXT")
         ex.rect(0.0, planCy - pad1.widthMm / 2.0, pad1.lengthMm, pad1.widthMm, "FOOTINGS")
@@ -3899,7 +3904,7 @@ object ElementDxfDrawings {
         ex.addText(0.0, planCy - maxW / 2.0 - th * 9.0, "PAD 1 ${fmt(pad1.lengthMm)} x ${fmt(pad1.widthMm)} x ${fmt(pad1.thicknessMm)}   PAD 2 ${fmt(pad2.lengthMm)} x ${fmt(pad2.widthMm)} x ${fmt(pad2.thicknessMm)} mm", th * 0.9, "TEXT")
 
         // STRAP LONGITUDINAL SECTION (x from column 1 to column 2 centres, under the plan)
-        ex.addViewTitle(x1, dBeam + th * 2.0, "STRAP LONGITUDINAL SECTION", th * 1.1, "TEXT")
+        ex.addPaperText(x1, dBeam + th * 2.0, "STRAP LONGITUDINAL SECTION")
         ex.rect(x1, 0.0, distanceMm, dBeam, "BEAMS")
         val yTop = dBeam - c - topDiaMm / 2.0
         val yBot = c + bottomDiaMm / 2.0
@@ -3914,7 +3919,7 @@ object ElementDxfDrawings {
 
         // STRAP CROSS-SECTION x3
         val csx = planRight + th * 10.0
-        ex.addViewTitle(csx, dBeam * k + th * 2.0, "STRAP SECTION (x3)", th * 1.1, "TEXT")
+        ex.addPaperText(csx, dBeam * k + th * 2.0, "STRAP SECTION (x3)")
         ex.rect(csx, 0.0, strapWidthMm * k, dBeam * k, "BEAMS")
         val st = c + stirrupDiaMm / 2.0
         ex.rect(csx + st * k, st * k, (strapWidthMm - 2 * st) * k, (dBeam - 2 * st) * k, "STIRRUPS")
