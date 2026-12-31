@@ -242,6 +242,14 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         )
     }
 
+    /**
+     * The longitudinal steel ceiling this design is held to. ACI 318M-14 10.6.1.1 gives 0.08 Ag; 18.7.4.1 gives 0.06 Ag
+     * for a special moment frame column - "Area of longitudinal reinforcement, Ast, shall be at least 0.01Ag and shall not
+     * exceed 0.06Ag". The 0.06 lived only in a comment on this class's own parameter list, and the coercion below applied
+     * 0.08 to every column, so a special moment frame column at 7 per cent passed a check against the wrong ceiling.
+     */
+    private fun maxSteelRatioFor(specialMomentFrame: Boolean): Double = if (specialMomentFrame) 0.06 else 0.08
+
     override fun calculateAxialCapacity(
         fcu: Double,
         fy: Double,
@@ -255,13 +263,30 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
          * has to say where the column sits; on this path it changes nothing, and that is the record of why it is here.
          */
         position: com.civileg.app.domain.calculations.ColumnPosition
+    ): Double = calculateAxialCapacity(
+        fcu, fy, width, depth, reinforcementArea, loadCombination, position, specialMomentFrame = false
+    )
+
+    /**
+     * The same capacity, at the ceiling the member's frame gives it. A special moment frame column is capped at 0.06 Ag by
+     * 18.7.4.1, and the capacity is formed on the steel the clause allows - not on a set above it.
+     */
+    fun calculateAxialCapacity(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        reinforcementArea: Double,
+        loadCombination: LoadCombination,
+        position: com.civileg.app.domain.calculations.ColumnPosition,
+        specialMomentFrame: Boolean
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
-        val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
+        val Ast = reinforcementArea.coerceAtMost(Ag * maxSteelRatioFor(specialMomentFrame))
         
         // ACI 318-22.4.2: Pn = 0.85*fc'*(Ag-Ast) + fy*Ast
         // fc' = 0.8 × fcu (cube to cylinder conversion)
@@ -283,14 +308,14 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
      */
     fun calculateAxialCapacityWithPhi(
         fcu: Double, fy: Double, width: Double, depth: Double,
-        reinforcementArea: Double, isSpiral: Boolean
+        reinforcementArea: Double, isSpiral: Boolean, specialMomentFrame: Boolean = false
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
-        val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
+        val Ast = reinforcementArea.coerceAtMost(Ag * maxSteelRatioFor(specialMomentFrame))
         val fc_prime = 0.8 * fcu
         val concreteCapacity = 0.85 * fc_prime * (Ag - Ast)
         val steelCapacity = fy * Ast
@@ -526,6 +551,25 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         momentX: Double,
         momentY: Double,
         loadCombination: LoadCombination
+    ): ReinforcementResult = calculateReinforcement(
+        fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination, specialMomentFrame = false
+    )
+
+    /**
+     * The same design at the ceiling the member's frame gives it: 0.06 Ag for a special moment frame column (ACI 318M-14
+     * 18.7.4.1) instead of 10.6.1.1's 0.08. The caller that knows the frame is the one that passes it; every caller that
+     * does not keeps the flat 0.08 it always had.
+     */
+    fun calculateReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        specialMomentFrame: Boolean
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -550,7 +594,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         
         // Reinforcement limits per ACI
         val minSteel = getMinReinforcementRatio() * Ag
-        val maxSteel = getMaxReinforcementRatio() * Ag
+        val maxSteel = maxSteelRatioFor(specialMomentFrame) * Ag
         
         var astRequired = requiredSteelArea.coerceIn(minSteel, maxSteel)
         
@@ -572,7 +616,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             val numBars = ceil(astRequired / area).toInt().coerceIn(4, 16)
             val asProv = numBars * area
             // ACI has no per-position steel table: the position is on the call because the interface requires it.
-            val cap = calculateAxialCapacity(fcu, fy, width, depth, asProv, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
+            val cap = calculateAxialCapacity(fcu, fy, width, depth, asProv, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR, specialMomentFrame)
             val util = if (cap > 0) axialLoad / cap else 2.0
             if (util in 0.5..1.0 && dia != selectedBarDia) {
                 alternatives.add("${numBars}Ø${dia.toInt()} (${(util*100).toInt()}%)")
@@ -743,7 +787,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         )
         
         // Safety check
-        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
+        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR, specialMomentFrame)
         val utilizationRatio = axialLoad / capacity
         
         if (sbc) {
