@@ -125,6 +125,14 @@ class EcpAdvancedColumnMomentCapacityKTest {
         val notes = over.codeNotes.joinToString("\n")
         assertTrue("the note must name the limit and the need: $notes", notes.contains("needs compression steel"))
         assertTrue("and print the code's K_max: $notes", notes.contains("0.1240"))
+        // The note is built from several literals and the English half printed its format placeholders raw, because
+        // `.format` bound to the last literal only: the sheet carried "K = %.4f ... at fy = %.0f N/mm2". A number-only
+        // assertion passed on the Arabic half, which was formatted all along, so the English half is pinned here by its
+        // own string with its arguments in it.
+        assertTrue("the English half must carry its numbers: $notes",
+            notes.contains("is above the singly reinforced limit K_max = Rmax/gamma_c = 0.1240 at fy = 420 N/mm2"))
+        assertFalse("no unsubstituted placeholder may reach the sheet: $notes",
+            notes.contains("%.4f") || notes.contains("%.0f"))
         val under = design(pu = 1200.0, mx = 180.0, braced = false)
         val underNotes = under.codeNotes.joinToString("\n")
         assertFalse("a section inside the line must not carry that note: $underNotes",
