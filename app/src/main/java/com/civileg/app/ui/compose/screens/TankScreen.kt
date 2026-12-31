@@ -127,6 +127,8 @@ fun TankScreen(
 
     // Validation messages (captured in composable scope)
     val tankErrInvalid = stringResource(R.string.tank_err_invalid_number)
+    // An empty field is not an invalid number: the message said "Invalid number" for a box nobody had typed in yet.
+    val tankErrEmpty = stringResource(R.string.validation_required)
     val tankErrGtZero = stringResource(R.string.tank_err_gt_zero)
     val tankErrMax10000 = stringResource(R.string.tank_err_max_10000)
     val tankErrMinH = stringResource(R.string.tank_err_min_height)
@@ -143,6 +145,7 @@ fun TankScreen(
         val f = fcu.toDoubleOrNull()
         val y = fy.toDoubleOrNull()
         capacityError = when {
+            capacity.isBlank() -> tankErrEmpty
             cap == null -> tankErrInvalid
             cap <= 0 -> tankErrGtZero
             cap > 10000 -> tankErrMax10000
@@ -150,6 +153,7 @@ fun TankScreen(
         }
         if (capacityError.isNotEmpty()) valid = false
         heightError = when {
+            height.isBlank() -> tankErrEmpty
             h == null -> tankErrInvalid
             h < 1.0 -> tankErrMinH
             h > 10.0 -> tankErrMaxH
@@ -157,6 +161,7 @@ fun TankScreen(
         }
         if (heightError.isNotEmpty()) valid = false
         fcuError = when {
+            fcu.isBlank() -> tankErrEmpty
             f == null -> tankErrInvalid
             f < 20.0 -> tankErrMinFcu
             f > 60.0 -> tankErrMaxFcu
@@ -164,6 +169,7 @@ fun TankScreen(
         }
         if (fcuError.isNotEmpty()) valid = false
         fyError = when {
+            fy.isBlank() -> tankErrEmpty
             y == null -> tankErrInvalid
             y < 240.0 -> tankErrMinFy
             y > 500.0 -> tankErrMaxFy

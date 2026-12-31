@@ -775,6 +775,16 @@ class CalculatorEngine @Inject constructor(
         val code: DesignCode,
         val footing1: FootingResult,
         val footing2: FootingResult,
+        /**
+         * The clear distance between the two columns this strap was designed on, mm - the input the sheet draws and the
+         * bar schedule measures against.
+         *
+         * It is on the result because the page used to re-read the field at render time with a default: an engineer who
+         * designed at 4.2 m and then cleared the field got a correct design with a 5 m strap drawn beside it, and
+         * nothing on the sheet said which number it was made on. Null only on a record saved before this field existed;
+         * a surface that needs it then says the distance is not stored rather than assuming one.
+         */
+        val distanceBetweenColumnsMm: Double? = null,
         val strapBeamWidth: Double,
         val strapBeamDepth: Double,
         val strapTopReinforcement: ReinforcementBar,
@@ -5442,6 +5452,7 @@ class CalculatorEngine @Inject constructor(
 
         return StrapFootingResult(
             code = code,
+            distanceBetweenColumnsMm = distance,
             footing1 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing1.width, length = res.footing1.length, thickness = res.footing1.thickness,
                 reinforcementBottom = ReinforcementBar(

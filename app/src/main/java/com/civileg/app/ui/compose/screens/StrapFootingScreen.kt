@@ -239,6 +239,10 @@ fun StrapFootingScreen(
             }
 
             result?.let { res ->
+                // The distance this result was designed on, from the result itself. The sheet and the schedules used
+                // to re-read the field here with a default of 5 m, so a design made at 4.2 m could be drawn and
+                // scheduled at 5 m with nothing on the paper saying which number it was made on.
+                val designedDistanceMm = res.distanceBetweenColumnsMm
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -267,6 +271,7 @@ fun StrapFootingScreen(
                                 enteredCol1Width = col1W,
                                 enteredCol2Width = col2W
                             )
+                            designedDistanceMm?.let { d ->
                             ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
@@ -276,7 +281,7 @@ fun StrapFootingScreen(
                                 footing2Thickness = res.footing2.thickness,
                                 strapWidth = res.strapBeamWidth,
                                 strapThickness = res.strapBeamDepth,
-                                distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
+                                distanceBetweenColumns = d,
                                 // The result's own numbers: the design's cover and the two column widths it ran on.
                                 col1Width = drawingNumbers.col1WidthMm,
                                 col2Width = drawingNumbers.col2WidthMm,
@@ -294,6 +299,11 @@ fun StrapFootingScreen(
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
                                 modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
+                            )
+                            } ?: AppTextBlock(
+                                stringResource(R.string.strap_distance_not_stored),
+                                color = MaterialTheme.colorScheme.error,
+                                role = AppTextRole.Note
                             )
                         }
                     }
@@ -315,6 +325,7 @@ fun StrapFootingScreen(
                                 enteredCol1Width = col1W,
                                 enteredCol2Width = col2W
                             )
+                            designedDistanceMm?.let { d ->
                             ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
@@ -324,7 +335,7 @@ fun StrapFootingScreen(
                                 footing2Thickness = res.footing2.thickness,
                                 strapWidth = res.strapBeamWidth,
                                 strapThickness = res.strapBeamDepth,
-                                distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
+                                distanceBetweenColumns = d,
                                 // The result's own numbers: the design's cover and the two column widths it ran on.
                                 col1Width = drawingNumbers.col1WidthMm,
                                 col2Width = drawingNumbers.col2WidthMm,
@@ -343,6 +354,11 @@ fun StrapFootingScreen(
                                 designCode = selectedCode,
                                 modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
                             )
+                            } ?: AppTextBlock(
+                                stringResource(R.string.strap_distance_not_stored),
+                                color = MaterialTheme.colorScheme.error,
+                                role = AppTextRole.Note
+                            )
                         }
                     }
                 }
@@ -356,7 +372,7 @@ fun StrapFootingScreen(
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generateStrapFootingBbs(
-                            "SF1", res, (distance.toDoubleOrNull() ?: 5.0) * 1000.0
+                            "SF1", res, designedDistanceMm ?: return@runCatching emptyList<BbsEntry>()
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
@@ -365,7 +381,7 @@ fun StrapFootingScreen(
 
                     val boqRows = runCatching {
                         BoqEstimator.strapFootingRows(
-                            res, distance.toDoubleOrNull() ?: 5.0, "SF1"
+                            res, designedDistanceMm?.div(1000.0) ?: return@runCatching emptyList<BoqRow>(), "SF1"
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
