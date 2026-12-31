@@ -1691,6 +1691,8 @@ class CalculatorEngine @Inject constructor(
         val engine = SBCSteelDesignEngine()
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // The same rows in English: the SBC engine writes both lists together, so the two stay the same length.
+        val codeNotesEn = mutableListOf<String>()
 
         val mRef = max(Mu, 1.0)
         val vRef = max(Vu, 1.0)
@@ -1714,6 +1716,9 @@ class CalculatorEngine @Inject constructor(
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(col.codeNotes)
         codeNotes.add("SBC 306 — utilization = ${"%.3f".format(utilization)}")
+        codeNotesEn.addAll(beam.codeNotesEn)
+        codeNotesEn.addAll(col.codeNotesEn)
+        codeNotesEn.add("SBC 306 — utilization = ${"%.3f".format(utilization)}")
 
         // No service live load is an input on the member page, so the deflection this run could compute is
         // measured against a load of zero: 0.0 mm against the allowable, printed as a pass over nothing.
@@ -1748,7 +1753,8 @@ class CalculatorEngine @Inject constructor(
             weight = section.weight,
             cost = 0.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            codeNotesEn = codeNotesEn
         )
     }
 

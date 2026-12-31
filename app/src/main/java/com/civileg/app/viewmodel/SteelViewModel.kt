@@ -550,7 +550,7 @@ class SteelViewModel @Inject constructor(
                     // steps it actually executed, with this member's substituted numbers. No canned list, and a
                     // run that produced no notes prints no section.
                     defaultCalculationSteps = false,
-                    calculationNotes = res.codeNotes,
+                    calculationNotes = res.codeNotesEn.ifEmpty { res.codeNotes },
                     // The member's own result carries no incompleteness state; its end connection can, and when a
                     // check did not run the banner says so and names the row instead of printing a clean pass.
                     assessmentPending = res.connectionDesign?.uncheckedChecksEn?.isNotEmpty() == true,
