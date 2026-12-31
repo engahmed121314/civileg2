@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -1311,6 +1312,31 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 },
                 onSelected = { form.colBracing = it }
             )
+        }
+        // ACI and SBC have no bracing chip here because their engines take no such input: the second-order moment they
+        // form is the nonsway one. Said rather than left to the absence of a control, because a reader who brought a sway
+        // column to this page would otherwise read these numbers as a sway design's. One line, with the reasoning one tap
+        // away behind the info mark - the same shape the columns page uses for its own refusal of that case.
+        if (form.colCode != DesignCode.ECP) {
+            Spacer(Modifier.height(4.dp))
+            var nonswayDetailOpen by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText(
+                    stringResource(R.string.advanced_column_designed_as_nonsway),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                IconButton(onClick = { nonswayDetailOpen = !nonswayDetailOpen }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = stringResource(R.string.column_sway_not_designed_open),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            if (nonswayDetailOpen) {
+                AppTextBlock(stringResource(R.string.advanced_column_designed_as_nonsway_detail))
+            }
         }
     // The ECP cover inputs are the COLUMN's: they write form.colExposureClass and
     // form.colDurabilityRow, which the column design requires. They were rendered inside the slab tab,
