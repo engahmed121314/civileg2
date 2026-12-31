@@ -726,7 +726,16 @@ fun PileFoundationScreen(
                 }
                 item {
                     // PILE-02: one verdict, SAFE or NOT SAFE, from the engine's isSafe alone.
-                    val statusColor = if (res.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    // Three states, not two: a check that failed, a condition the app declined to assess, and a
+                    // missing input are three different messages to a reader, and only the first is his design failing.
+                    val verdict = res.verdict
+                    val statusColor = when (verdict) {
+                        com.civileg.app.domain.calculations.base.PileVerdict.NOT_ESTABLISHED ->
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        com.civileg.app.domain.calculations.base.PileVerdict.NOT_SAFE -> MaterialTheme.colorScheme.error
+                        com.civileg.app.domain.calculations.base.PileVerdict.SAFE -> MaterialTheme.colorScheme.primary
+                        null -> if (res.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    }
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -741,13 +750,26 @@ fun PileFoundationScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
+                                        // Neither a tick nor a warning for the middle state: a tick would read as a
+                                        // pass and a warning as a failure, and it is neither.
                                         Icon(
-                                            if (res.isSafe) Icons.Default.Verified else Icons.Default.Warning,
+                                            when (verdict) {
+                                                com.civileg.app.domain.calculations.base.PileVerdict.SAFE -> Icons.Default.Verified
+                                                com.civileg.app.domain.calculations.base.PileVerdict.NOT_ESTABLISHED -> Icons.Default.Info
+                                                else -> Icons.Default.Warning
+                                            },
                                             contentDescription = null, tint = statusColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            stringResource(if (res.isSafe) R.string.pile_safe else R.string.pile_status_failed),
+                                            stringResource(
+                                                when (verdict) {
+                                                    com.civileg.app.domain.calculations.base.PileVerdict.SAFE -> R.string.pile_safe
+                                                    com.civileg.app.domain.calculations.base.PileVerdict.NOT_ESTABLISHED ->
+                                                        R.string.pile_status_not_established
+                                                    else -> R.string.pile_status_failed
+                                                }
+                                            ),
                                             fontWeight = FontWeight.Bold,
                                             color = statusColor
                                         )

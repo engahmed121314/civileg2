@@ -302,6 +302,17 @@ class ECPPileFoundation : PileFoundationDesign {
         val isSafe = settlementResult.computed && utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
             pileReinforcement.isSafe && !capResult.flexureOverReinforced && capResult.pilePunchingOk &&
             !com.civileg.app.domain.pileSpacingBlocksSafety(input)
+        // The guard above answers "may this read SAFE"; it cannot say whether a NO came from a failed check or from a
+        // check nobody ran. The verdict splits the same terms into those two, so the page prints NOT SAFE only where
+        // something failed, and the middle state where the app declined to assess. Pile punching stays on the failure
+        // side because pilePunchingOk is false both for a real failure and for a refusal with no closed perimeter, and
+        // the failure must not be softened by a word; the punching row itself says which of the two it was.
+        val verdict = com.civileg.app.domain.calculations.base.pileVerdict(
+            isSafe = isSafe,
+            failedCheck = utilizationRatio > 1.0 || !pileReinforcement.isSafe || !capResult.pilePunchingOk ||
+                capResult.flexureOverReinforced || com.civileg.app.domain.pileSpacingBlocksSafety(input),
+            declinedCondition = !settlementResult.computed || inputPrompts.isNotEmpty() || capModelNA
+        )
         if (capResult.flexureOverReinforced && !capModelNA) warningKinds.add(
             "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.", com.civileg.app.domain.PileWarningKind.BUILDING)
         val governingCheck = listOf(
@@ -357,6 +368,7 @@ class ECPPileFoundation : PileFoundationDesign {
         }
 
         return PileDesignResult(
+            verdict = verdict,
             pileType = input.pileType.displayName,
             soilType = input.soilType.displayName,
             pileDiameterMm = input.pileDiameter,
