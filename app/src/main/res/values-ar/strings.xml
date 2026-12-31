@@ -3010,6 +3010,7 @@
     <string name="tank_steel_schedule" formatted="false">مجموع جدول القص والثني المطبوع على هذه الصفحة: عدد كل سيخ × طول القص × وزن المتر</string>
     <string name="tank_steel_no_schedule" formatted="false">لا يوجد رقم للحديد: هذا التصميم لا يصدر جدول قص وثني، فلا يُحسب وزن ولا يُقدَّر</string>
     <string name="tank_steel_circular" formatted="false">لا يوجد رقم للحديد: أسياخ الخزان الدائري مصممة ومرسومة، لكن هذه الصفحة لا تستطيع حصر الأسياخ الحلقية والشعاعية، فلا يُحسب وزن ولا يُقدَّر</string>
+    <string name="tank_steel_schedule_label" formatted="false">وزن الحديد (إجمالي جدول القص والثني)</string>
     <string name="hordi_steel_partial_panel" formatted="false">أسياخ سفلية مستقيمة للوح جزئي واحد بأطوال تطويرها، من جدول ذلك اللوح الجزئي؛ ولا يُدرج أي حديد آخر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
     <string name="hordi_steel_total" formatted="false">أجسام الأسياخ المستقيمة لضلع واحد × عدد الأضلاع المُدخل في الصفحة؛ ولا يُدرج التوزيع أو التغطية أو أي حديد آخر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
     <string name="hordi_steel_one_rib" formatted="false">أجسام الأسياخ المستقيمة لضلع واحد فقط (بدون توزيع أو تغطية أو حديد آخر): حصر حديد غير مكتمل، وليس كمية لوح أو عنصر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>

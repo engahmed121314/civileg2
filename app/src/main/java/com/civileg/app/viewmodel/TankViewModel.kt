@@ -297,8 +297,12 @@ class TankViewModel @Inject constructor(
                     "Status" to res.reportStatus,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    (if (res.steelFromSchedule) "Steel (bar schedule total)" else "Steel (no bar schedule issued)") to
-                        "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.note(res.steelFromSchedule, res.type.name.contains("CIRCULAR"))}"
+                    // The report prints the weight only when a bar schedule produced it; otherwise it prints the
+                    // reason alone. "0.0 kg - no steel figure" put the zero back in front of the sentence that says
+                    // there is no figure, on the same page the sheet leaves blank.
+                    (if (res.steelFromSchedule) "Steel (bar schedule total)" else "Steel") to
+                        (if (res.steelFromSchedule) "${String.format("%.1f", res.steelWeight)} kg - " else "") +
+                        com.civileg.app.domain.calculations.base.TankSteelBasis.note(res.steelFromSchedule, res.type.name.contains("CIRCULAR"))
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
