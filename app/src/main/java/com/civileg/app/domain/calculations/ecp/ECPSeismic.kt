@@ -19,7 +19,8 @@ import kotlin.math.*
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) ومعاملات Ct (ECP 201 Annex 8-B، Eq. B-1، قُرئت
  *    2026-12-10): الكود نفسه
  *  - معامل التصحيح λ = 0.85 عند T1 ≤ 2TC وعدد الأدوار > 2 وإلا 1.00 (ECP 201 Eq. 8-16 وشرط λ)
- *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
+ *  - توزيع القوى على الأدوار: Fi = Fb × ui Wi / Σ(uj Wj) (معادلة 8-17)، وبالشكل الخطي Fi = Fb × zi Wi / Σ(zj Wj)
+ *    (معادلة 8-18، البند 8-3-7-2-3 فقرة 4): الكود نفسه، والبند لا يطبع أي أس k
  *  - الإزاحة النسبية بين الأدوار وحدودها: drv = dr·ν ≤ 0.0050h / 0.0075h / 0.01h حسب فئة العناصر غير
  *    الإنشائية (بند 8-8-3-2، المعادلات 8-30 و8-31 و8-32، وν من الجدول 8-10، قُرئت 2026-12-10): الكود نفسه
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
@@ -47,9 +48,11 @@ class ECPSeismic(
      */
     private val ct: Double = 0.075,
     /**
-     * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
-     * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
-     * ECP 201-2012 shows only the period test). null = unknown: lambda = 1.00 (conservative).
+     * Number of storeys above foundation. ECP 201-2012 8-3-7-2-2, with Eq. 8-16, states lambda = 0.85 where T1 is
+     * not more than 2 Tc AND the building has more than two storeys, and 1.00 where T1 exceeds 2 Tc. Both
+     * conditions sit on the 0.85 branch: the storey count decides the second one, so it is an input here.
+     * The storey count is what decides the second condition, so it is an input here and not a note. null = unknown:
+     * lambda = 1.00, the unreduced value, and the result says the reduction was not applied.
      */
     private val storeys: Int? = null,
     /**
@@ -605,7 +608,9 @@ class ECPSeismic(
         val results = mutableListOf<SeismicForceDistribution>()
         // ECP 201's own distribution has no period exponent: Fi = Fb wi Hi / sum(wj Hj) is the h^1 form. The period
         // is accepted for the shared signature and stated here so the row cannot be read as the 12.8.3 exponent.
-        val kBasis = "ECP 201 distribution Fi = Fb x wi Hi / sum(wj Hj): no period exponent applies" +
+        val kBasis = "ECP 201 8-3-7-2-3 item 4, Eq. 8-18: Fi = Fb zi Wi / sum(zj Wj), the clause's linear " +
+            "approximation for a fundamental mode taken as a linear mode shape. The clause prints no exponent k. " +
+            "This page does not check the mode shape: Eq. 8-17's route on the u of the masses is not an input here" +
             (fundamentalPeriod?.let { " (T = ${"%.3f".format(it)} s)" } ?: "")
 
         val forces = DoubleArray(n) { i -> if (whSum > 0) (floorWeights[i] * floorHeights[i] / whSum) * baseShear else 0.0 }
