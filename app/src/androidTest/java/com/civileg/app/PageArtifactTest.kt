@@ -3510,7 +3510,6 @@ class PageArtifactTest {
     private val sheetSurfaceNone: Map<String, String> = mapOf(
         "flat_slab" to "FlatSlabScreen draws ProfessionalFlatSlabDrawing, a Compose canvas, and exports the sheet from a button; it composes no DxfSheetView",
         "waffle_slab" to "WaffleSlabScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
-        "pile" to "PileFoundationScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
         "steel" to "SteelDesignScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
         "hordi_slab" to "HordiSlabScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
         "post_tensioned" to "PostTensionedScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
