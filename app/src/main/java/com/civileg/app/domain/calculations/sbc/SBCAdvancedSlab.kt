@@ -44,6 +44,13 @@ class SBCAdvancedSlab {
         // Saudi market bar diameters (mm) — standard in Saudi construction
         val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
 
+        /**
+         * The half-bar the rib's effective depth is seeded on, in mm: the "estimated ~10mm for d~25" this line has
+         * always carried, which is half of a Dia 20. It is a SEED, not a design decision - the rib's bar is chosen
+         * below and the depth is re-formed on it once, which the site says in a comment.
+         */
+        private const val RIB_SEED_HALF_BAR_MM = 10.0
+
         // Hot climate factors — SBC modification for Saudi environment
         /** Hot-climate deflection multiplier, an engineer's choice with no clause behind it. The page starts its
          *  input at this value and the engine applies it when a caller names no factor, so no caller loses the
@@ -777,12 +784,16 @@ class SBCAdvancedSlab {
 
         // Effective depth for rib (main reinforcement)
         val cover = coverRow.coverMm
-        val effectiveDepthRib = ribDepth - cover - 10.0  // cover + half bar (estimated ~10mm for d~25)
-        // The topping bar is a literal on both pages and the two literals disagree: ACIAdvancedSlab subtracts half of a
-        // Dia 6 bar on this line, SBCAdvancedSlab subtracts half of a Dia 12 for the same member. Neither literal is
-        // defended by anything in this code, so both stay exactly as they are and the bar row
-        // (todo-01M93MND5S4BMGKENW8PP99B9G) settles it for both by taking the region's chosen bar.
-        val effectiveDepthTopping = toppingThickness - cover - 6.0
+        // The rib's bar is chosen below, after this depth is formed, so the depth is formed twice: on a half-Dia-20
+        // seed (the "estimated ~10mm for d~25" this line has always carried) and then on the bar the rib design chose.
+        // ONE PASS, not a fixed point - the bar is not re-chosen at the second depth.
+        //
+        // There is no topping effective depth on this path and there should not be one. SBC's topping enters as a
+        // minimum-thickness check (9.8.3.1) and as the T-beam flange depth hf; its steel is the temperature steel
+        // SBCWaffleReview forms as rho x 1000 x topping, which names no bar diameter at all. The effectiveDepthTopping
+        // that used to sit on this line subtracted half a Dia 12 from a member nothing ever read, and it is deleted
+        // rather than converted: it fed nothing.
+        val seedDepth = ribDepth - cover - RIB_SEED_HALF_BAR_MM
 
         // Self-weight of ribbed slab (per m²)
         val ribAreaPerMeter = ribWidth * ribDepth * 1000.0 / ribSpacing  // mm²/m of rib concrete
@@ -808,27 +819,9 @@ class SBCAdvancedSlab {
         val bw = ribWidth  // mm
         val bf = ribSpacing  // mm (flange width = rib spacing)
         val hf = toppingThickness  // mm (flange depth = topping)
-        val d = effectiveDepthRib
 
-        // Check if neutral axis is in flange: Mu < 0.85*fc'*bf*hf*(d-hf/2)
-        val flangeMomentCapacity = 0.85 * fcPrime * bf * hf * (d - hf / 2.0) / 1e6
-        val isInFlange = Mu <= flangeMomentCapacity
-
-        val asRequired: Double
-        if (isInFlange) {
-            // Design as rectangular section with b = bf
-            asRequired = calculateRequiredAs(fcPrime, fy, Mu * 1e6, bf, d)
-        } else {
-            // T-beam design: flange contribution + web contribution
-            val MuFlange = 0.85 * fcPrime * (bf - bw) * hf * (d - hf / 2.0) / 1e6  // kN.m
-            val MuWeb = Mu - MuFlange  // remaining moment for web
-            val asWeb = calculateRequiredAs(fcPrime, fy, MuWeb * 1e6, bw, d)
-            val asFlange = 0.85 * fcPrime * (bf - bw) * hf / fy  // kN to mm²
-            asRequired = asFlange + asWeb
-        }
-
-        codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib", 
-            if (isInFlange) "flange" else "web", asRequired))
+        // The requirement at the seed depth, computed only so a bar can be chosen from it.
+        val (asSeed, _) = ribRequiredAs(fcPrime, fy, Mu, bw, bf, hf, seedDepth)
 
         // Minimum reinforcement per rib. SBC 304 9.8 gives no rib minimum of its own: a rib is a
         // one-way flexural member, and 9.8.1.8 sends joist construction that misses 9.8.1.1 to 9.8.1.4 to be
@@ -836,7 +829,7 @@ class SBCAdvancedSlab {
         // printed ratio, and no clause number is cited for it.
         val ribConcreteArea = ribWidth * ribDepth
         val asMinPerRib = max(MIN_REIN_RATIO * ribConcreteArea, 2.0 * PI * 10.0 * 10.0 / 4.0)
-        val asRequiredPerRib = max(asRequired, asMinPerRib)
+        val asRequiredPerRib = max(asSeed, asMinPerRib)
 
         // One bar per rib, which is what the layout below draws: the smallest market diameter whose own
         // area covers the rib requirement. selectSaudiBar is not used here, because it answers a per-metre
@@ -850,8 +843,25 @@ class SBCAdvancedSlab {
         }
         val ribBarDiameter = ribBarDia ?: SAUDI_BAR_DIAMETERS.last()
         val asFinal = PI * ribBarDiameter * ribBarDiameter / 4.0
+
+        // The chosen bar forms the depth the design is reported at, and the requirement is computed there. ONE PASS:
+        // the bar is not re-chosen at this depth, so if the requirement grew past the bar the warning below says so
+        // rather than a second pass silently making it true.
+        val d = ribDepth - cover - ribBarDiameter / 2.0
+        val (asRequired, isInFlange) = ribRequiredAs(fcPrime, fy, Mu, bw, bf, hf, d)
+        // The requirement the result reports is the one at the depth the design was formed at, with the same app
+        // minimum the bar was chosen against. The seed's requirement stays in the note, not in the result.
+        val asRequiredAtDesign = max(asRequired, asMinPerRib)
+
+        codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib at d=%.0f mm (the Φ%.0f seed depth %.0f mm gave %.0f mm² per rib, and the bar was chosen from that)",
+            if (isInFlange) "flange" else "web", asRequired, d, ribBarDiameter, seedDepth, asSeed))
         codeNotes.add(String.format("Rib reinforcement: 1×Φ%.0f mm per rib (As = %.0f mm² per rib)",
             ribBarDiameter, asFinal))
+        if (asRequiredAtDesign > asFinal) {
+            warnings.add(String.format(
+                "Rib reinforcement: at the depth the chosen Φ%.0f bar gives (d=%.0f mm) the rib needs %.0f mm² per rib and the bar provides %.0f mm². One pass: the bar was chosen at the seed depth %.0f mm and is not re-chosen here, so a larger bar may be required",
+                ribBarDiameter, d, asRequiredAtDesign, asFinal, seedDepth))
+        }
 
         // Shear check per rib
         val Vu = coefficients.shear * loadPerMeter * spanM  // kN per rib
@@ -898,7 +908,7 @@ class SBCAdvancedSlab {
         )
 
         val ribFlexureResult = SlabDesignResult(
-            requiredReinforcement = asRequiredPerRib,
+            requiredReinforcement = asRequiredAtDesign,
             providedReinforcement = asFinal,
             barDiameter = ribBarDiameter,
             barSpacing = ribSpacing,
@@ -908,8 +918,8 @@ class SBCAdvancedSlab {
             shearCapacity = Vc,
             // The flexure card's verdict is the flexure comparison. The shear verdict belongs to the
             // shear check above it: a rib short on steel must not read safe because shear passed.
-            isSafe = asFinal >= asRequiredPerRib,
-            utilizationRatio = asRequiredPerRib / asFinal.coerceAtLeast(1.0),
+            isSafe = asFinal >= asRequiredAtDesign,
+            utilizationRatio = asRequiredAtDesign / asFinal.coerceAtLeast(1.0),
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -1249,6 +1259,28 @@ class SBCAdvancedSlab {
         }
         val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
         return max(rho, rhoMin) * b * d
+    }
+
+    /**
+     * The steel a rib needs at one effective depth, as a T-beam with the flange the topping gives it, and whether the
+     * neutral axis stayed inside that flange. [designOneWayHordiSlab] calls it twice: once at the seed depth, so a bar
+     * can be chosen from the requirement, and once at the depth the chosen bar gives. That is one pass, not a fixed
+     * point - the bar is not re-chosen at the second depth.
+     */
+    private fun ribRequiredAs(
+        fcPrime: Double, fy: Double, Mu: Double,
+        bw: Double, bf: Double, hf: Double, d: Double
+    ): Pair<Double, Boolean> {
+        val flangeMomentCapacity = 0.85 * fcPrime * bf * hf * (d - hf / 2.0) / 1e6
+        return if (Mu <= flangeMomentCapacity) {
+            calculateRequiredAs(fcPrime, fy, Mu * 1e6, bf, d) to true
+        } else {
+            val MuFlange = 0.85 * fcPrime * (bf - bw) * hf * (d - hf / 2.0) / 1e6
+            val MuWeb = Mu - MuFlange
+            val asWeb = calculateRequiredAs(fcPrime, fy, MuWeb * 1e6, bw, d)
+            val asFlange = 0.85 * fcPrime * (bf - bw) * hf / fy
+            (asFlange + asWeb) to false
+        }
     }
 
     /**
