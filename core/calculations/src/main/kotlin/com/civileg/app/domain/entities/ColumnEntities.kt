@@ -141,8 +141,12 @@ data class AdvancedColumnResult(
     val criticalLoadYKn: Double? = null,
     /**
      * The longitudinal steel ratio against the maximum that applies to this member, and the clause that sets it.
-     * Null on an engine that has no ratio limit to report (ECP and ACI keep theirs inside the sizing), and on a
-     * result saved before this field existed.
+     * Null where the engine applies the cap inside its sizing and reports nothing, and on a result saved before
+     * this field existed. ACI is the one that applies a cap and reports nothing: it coerces the area to 8 per
+     * cent of Ag (ACI 10.6.1.1) inside the interaction and the axial capacity, so the capacity shown is computed
+     * on less steel than the bars drawn. ECP reports it: 6-4-7 (ب) caps the longitudinal steel by position and
+     * the card prints the ratio, the cap and the verdict beside the bars, so a section sized past the cap says so
+     * where the bars are shown.
      */
     val longitudinalSteelCheck: SteelRatioCheck? = null,
     /**

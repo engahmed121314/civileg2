@@ -638,6 +638,17 @@ class ECPAdvancedColumn(
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeight / unsupportedLength,
             concreteVolumePerMeter = Ag / 1e6,
+            // 6-4-7 (ب): the longitudinal steel is not more than 4 per cent of Ag at an interior column, 5 at an edge and
+            // 6 at a corner, and the engine has always checked it - as a warning. The card prints this row from the
+            // result, so leaving the field null meant the ceiling was stated in the warnings list while the
+            // Reinforcement card above it showed a bar set and a passing utilization: on the 300 x 300 of 6-4-7's own
+            // example, 8 D25 is 4.36 per cent of Ag, over the interior limit, and nothing on that card said so.
+            longitudinalSteelCheck = SteelRatioCheck(
+                ratioPercent = 100.0 * reinforcementResult.astProvided / Ag,
+                limitPercent = 100.0 * EcpColumnRules.maxSteelRatio(steelPosition),
+                clause = "ECP 203 6-4-7 (ب): not more than 4 per cent of Ag at an interior column, 5 at an edge, 6 at a corner",
+                isSafe = reinforcementResult.astProvided <= EcpColumnRules.maxSteelRatio(steelPosition) * Ag + 1e-9
+            ),
             // 6-38's design moment, the largest of its four candidates, carried on the result so the card can print it.
             // It exists only where a second-order moment does: a short column never enters 6-38, and a null says that
             // instead of a number that would read as the first-order moment. SBCAdvancedColumn and ACIAdvancedColumn
