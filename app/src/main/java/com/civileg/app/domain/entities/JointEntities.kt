@@ -125,5 +125,9 @@ data class SlendernessCheck(
     val lambda: Double = 0.0,
     val shortLimit: Double = 0.0,               // Table 6-7
     val maxLimit: Double = 0.0,                 // Table 6-8
-    val slendernessClass: SlendernessClass? = null
+    val slendernessClass: SlendernessClass? = null,
+    /** The radius of gyration the ratio was formed with, when a code forms it that way (SBC 304 6.2.5.1). */
+    val radiusOfGyrationMm: Double = 0.0,
+    /** The clause and the arithmetic behind the limit, verbatim, when the limit is not a table row (SBC 304 6.2.5). */
+    val limitBasis: String? = null
 )

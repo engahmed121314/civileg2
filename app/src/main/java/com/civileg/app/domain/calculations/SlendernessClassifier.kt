@@ -98,12 +98,17 @@ object SlendernessClassifier {
                     SbcEndMoments(combo, mi.momentKnM, mj.momentKnM)
                 }
             ) ?: return no(SlendernessReason.EndRatioUndefined)
-            val lambda = lenMm / (s.depth / sqrt(12.0))
+            // 6.2.5.1: r is sqrt(Ig/Ag), taken here as t/sqrt(12) for a rectangular section, and the ratio is He/r.
+            val r = s.depth / sqrt(12.0)
+            val lambda = lenMm / r
             return SlendernessCheck(
                 memberId = m.id, assessed = true, bracing = bracing,
                 hoMm = lenMm, heMm = lenMm, tMm = s.depth, lambda = lambda,
                 shortLimit = decision.limit, maxLimit = decision.limit,
-                slendernessClass = if (lambda <= decision.limit + 1e-9) SlendernessClass.Short else SlendernessClass.Slender
+                slendernessClass = if (lambda <= decision.limit + 1e-9) SlendernessClass.Short else SlendernessClass.Slender,
+                // One limit, not two: 6.2.5 is a threshold for when second-order effects may be neglected, so the card
+                // prints the clause's own arithmetic as the basis instead of naming a table row that does not exist here.
+                radiusOfGyrationMm = r, limitBasis = decision.criterion
             )
         }
         if (code != DesignCode.ECP) return no(SlendernessReason.EcpOnly)

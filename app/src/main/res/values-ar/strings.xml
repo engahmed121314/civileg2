@@ -4278,6 +4278,12 @@
     <string name="frame_slender_not_assessed">الفحص لا يُنفَّذ: %1$s.</string>
     <string name="frame_slender_reason_ecp_only">متاح للكود المصري فقط</string>
     <string name="adv_col_he_basis">الطول الفعال He من معادلة ‎6-33‎ للعمود المقيد أو ‎6-34‎ لغير المقيد (البند ‎6-4-5-1‎)، وalpha من معادلة ‎6-35‎: 1 للطرف المثبت و10 للمفصلي. والجدولان ‎6-10‎-أ و‎6-10‎-ب بديل مسموح به وغير مستخدمين هنا.</string>
+    <string name="frame_slender_sbc_ho_fmt">Ho = %1$.0f مم</string>
+    <string name="frame_slender_sbc_r_fmt">r = t / جذر 12 = %1$.0f / 3.464 = %2$.0f مم (البند ‎6.2.5.1‎)</string>
+    <string name="frame_slender_sbc_lambda_fmt">lambda = He / r = %1$.0f / %2$.0f = %3$.1f</string>
+    <string name="frame_slender_sbc_limit_fmt">الحد: %1$s</string>
+    <string name="frame_slender_sbc_neglect">يمكن إهمال تأثيرات الدرجة الثانية.</string>
+    <string name="frame_slender_sbc_consider">يجب حساب تأثيرات الدرجة الثانية.</string>
     <string name="frame_slender_reason_not_concrete">ليس عنصرًا خرسانيًا</string>
     <string name="frame_slender_reason_wall">المقطع حائط وليس عمودًا</string>
     <string name="frame_slender_reason_not_vertical">العمود غير رأسي</string>
