@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.EnglishExportGuard
+import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.entities.SteelGrade
 import com.civileg.app.domain.entities.SteelSectionType
 import org.junit.Assert.assertEquals
@@ -50,5 +51,29 @@ class SteelNotesEnglishTest {
             res.codeNotes.size, res.codeNotesEn.size
         )
         EnglishExportGuard.assertEnglish("steel member (SBC column)", res.codeNotesEn.ifEmpty { res.codeNotes })
+    }
+
+    @Test
+    fun theAiscBeamAndColumnNotesReachTheEnglishReporterWithNoArabicInThem() {
+        val engine = AISCSteelDesignEngine()
+        val flex = engine.designFlexuralMember(
+            section = section, grade = SteelGrade.A36,
+            Mux = 100.0, Muy = 0.0, Vux = 50.0, Vuy = 0.0, Lb = 2000.0
+        )
+        assertEquals(
+            "Arabic ${flex.codeNotes.size} rows against English ${flex.codeNotesEn.size}: both lists are written by one call",
+            flex.codeNotes.size, flex.codeNotesEn.size
+        )
+        EnglishExportGuard.assertEnglish("steel member (ACI beam)", flex.codeNotesEn.ifEmpty { flex.codeNotes })
+
+        val comp = engine.designCompressionMember(
+            section = section, grade = SteelGrade.A36,
+            Pu = 800.0, Kx = 1.0, Ky = 1.0, Lx = 3000.0, Ly = 3000.0
+        )
+        assertEquals(
+            "Arabic ${comp.codeNotes.size} rows against English ${comp.codeNotesEn.size}",
+            comp.codeNotes.size, comp.codeNotesEn.size
+        )
+        EnglishExportGuard.assertEnglish("steel member (ACI column)", comp.codeNotesEn.ifEmpty { comp.codeNotes })
     }
 }
