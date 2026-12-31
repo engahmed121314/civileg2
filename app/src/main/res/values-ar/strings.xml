@@ -60,6 +60,7 @@
     <string name="column_design">تصميم الأعمدة</string>
     <string name="footing_design">تصميم القواعد</string>
     <string name="slab_design">تصميم البلاطات</string>
+    <string name="slab_aci_note">الكود الأمريكي ACI 318 مُقيَّم من نص SBC 304</string>
     <string name="stairs_design">تصميم السلالم</string>
     <string name="retaining_wall">الحوائط الساندة</string>
     <string name="water_tank">خزانات المياه</string>
