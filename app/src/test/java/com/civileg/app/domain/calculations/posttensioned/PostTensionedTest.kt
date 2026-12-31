@@ -110,7 +110,7 @@ class PostTensionedTest {
     fun `jacking stress is limited by fpk and fp01k`() {
         val input = beamInput()
         val engine = PTDesignEngine(com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS)
-        // C-10: ECP 203-2025 Table 5-2 row 1 (printed p.5-7): min(0.9 fpy, 0.75 fpu);
+        // C-10: ECP 203-2025 Table 5-2 row 1: min(0.9 fpy, 0.75 fpu);
         // 0.80 fpu is for bridges/special structures with high quality control only.
         // fpk=1860, fp01k=1610: min(0.75*1860, 0.90*1610) = min(1395, 1449) = 1395.
         val expected = minOf(0.75 * input.fpk, 0.90 * input.fp01k)
@@ -120,7 +120,7 @@ class PostTensionedTest {
 
     @Test
     fun `C-10 ECP stress limits match Tables 5-1 and 5-2`() {
-        // ECP 203-2025 Table 5-1 (printed p.5-6) and Table 5-2 (printed p.5-7).
+        // ECP 203-2025 Table 5-1 and Table 5-2.
         val p = com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS
         assertEquals(0.48, p.transferCompRatio, 1e-12)      // Table 5-1 row 3-a: 0.48 fcui
         assertEquals(0.22, p.transferTensionFactor, 1e-12)  // Table 5-1 row 3-c: 0.22 sqrt(fcui)
@@ -157,7 +157,7 @@ class PostTensionedTest {
         // friction 46.96 + anchorage 117.00 (195000x6/10000) + elastic 34.50
         // (n x fcgp, n = 195000/(4400√40)) + creep 2x34.50 + shrinkage 0.0003x195000 = 58.5
         // + relaxation 2.5% x (fpi − elastic) = 29.91 → total ≈ 355.9 MPa = 25.5%.
-        // With the C-10 ECP jacking (0.75 fpu, Table 5-2 printed p.5-7) ~25.5% is the
+        // With the C-10 ECP jacking (0.75 fpu, Table 5-2) ~25.5% is the
         // normal value; the old <25% bound assumed 0.80 fpu.
         assertEquals(25.5, losses.totalPercent, 1.5)
         assertEquals(1039.1, losses.effectiveStress, 15.0)

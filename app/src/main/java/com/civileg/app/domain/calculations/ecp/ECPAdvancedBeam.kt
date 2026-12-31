@@ -1680,7 +1680,7 @@ class ECPAdvancedBeam {
         InputGuard.positive("depth", depth)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        // ECP 203-2025 4-2-3 (Eq 4-28, 4-57 to 4-63, printed pp.4-18, 4-43..4-47) via ECPTorsion.
+        // ECP 203-2025 4-2-3 (Eq 4-28, 4-57 to 4-63, 4-43..4-47) via ECPTorsion.
         val b = min(width, depth)
         val h = max(width, depth)
         val r = ECPTorsion.design(designTorque, 0.0, b, h, COVER, fcu, fy)
@@ -1702,7 +1702,7 @@ class ECPAdvancedBeam {
             stirrupAreaPerLeg = PI * r.stirrupDia * r.stirrupDia / 4.0, stirrupSpacing = r.stirrupSpacing,
             additionalLongitudinalArea = r.aslDesign, longitudinalBars = r.longBars, longitudinalDiameter = r.longDia,
             aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = r.combinedOk,
-            codeReference = "Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
+            codeReference = "Eq 4-57, 4-58, 4-60, 4-62, 4-63",
             warnings = warnings
         )
     }
