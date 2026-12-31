@@ -535,6 +535,9 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val Pu = axialLoad * 1000.0  // N - الحمل المحوري التصميمي (مضروب في معامل التحميل بالفعل)
         
         val warnings = mutableListOf<String>()
+        // The English twin of every sentence added below. `warnings` is the Arabic card's list, so an English sentence
+        // in it prints first on an Arabic card and reads as the wrong language; the English card reads this one.
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         // ACI 318: Simplified reinforcement calculation
@@ -595,6 +598,12 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         var interactionOk = false
         var dPrime = 0.0
         var barArea = 0.0
+        // The largest set that respects the cap and the clear-spacing rule but did not carry the demand. When nothing
+        // passes, this is what the result reports - a set the page could actually build, with the refusal beside it -
+        // and never the last trial the search rejected. A rejected trial on the card is a design the engineer can
+        // neither build nor justify, printed in the same row as the ones that were accepted.
+        var bestLegalDia = 0.0
+        var bestLegalBars = 0
         outer@ for (dia in diameters) {
             barArea = PI * dia * dia / 4
             val tiesD = if (dia <= 32.0) 10.0 else 12.0
@@ -603,6 +612,10 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             if (n % 2 == 1) n += 1
             while (n <= 24) {
                 val astTrial = n * barArea
+                // The steel ceiling is a limit on the design, not a number to report past. A count whose steel is over
+                // it is not a candidate at this diameter or any larger one, because a larger count only moves further
+                // over it; the next diameter is tried instead, since it needs fewer bars for the same area.
+                if (astTrial > maxSteel + 1e-9) break
                 val po = 0.85 * fc_prime * (Ag - astTrial) + fy * astTrial
                 if (Pu > 0.80 * PHI_TIED * po) { n += 2; continue }
                 val layout = layoutPerimeterBars(n, width, depth, dPrime)
@@ -618,6 +631,10 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
                 // 360-direction scan with a 60-step bisection inside it, about 2e4 section evaluations per call. Screening
                 // first stops a section that cannot be satisfied from paying for every count it will reject.
                 if (!spacingOk) { n += 2; continue }
+                // Ascending diameters and ascending counts inside each, so the last assignment is the largest set
+                // inside both limits. It is only a fallback: an accepted set overwrites it below and stops the search.
+                bestLegalDia = dia
+                bestLegalBars = n
                 val barsCentered = layout.map { Triple(it.first - width / 2.0, it.second - depth / 2.0, barArea) }
                 val contourOk = (Mux <= 0.0 && Muy <= 0.0) ||
                     checkBiaxial(fcu, fy, width, depth, barsCentered, Pu, Mux, Muy)
@@ -629,12 +646,63 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
                 }
                 n += 2
             }
-            numberOfBars = n
+            // The count is NOT carried out of the loop here. It used to be, and that is how a count of 26 bars - the
+            // last increment of a while whose limit is 24 - reached the result and the card.
         }
         if (!interactionOk) {
-            barArea = PI * barDiameter * barDiameter / 4
-            warnings.add("Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear spacing) - increase section dimensions")
-            numberOfBars = numberOfBars.coerceAtMost(24)
+            val capPercent = 100 * getMaxReinforcementRatio()
+            val capText = String.format(java.util.Locale.ROOT, "%.1f", capPercent)
+            val demandEn = if (abs(momentY) > 0.0)
+                String.format(java.util.Locale.ROOT, "Pu = %.0f kN with Mx = %.1f and My = %.1f kN.m", axialLoad, momentX, momentY)
+            else String.format(java.util.Locale.ROOT, "Pu = %.0f kN with M = %.1f kN.m", axialLoad, momentX)
+            val demandAr = if (abs(momentY) > 0.0)
+                String.format(java.util.Locale.ROOT, "قوة محورية %.0f ك.نيوتن مع عزم %.1f ك.نيوتن.م في X و%.1f في Y", axialLoad, momentX, momentY)
+            else String.format(java.util.Locale.ROOT, "قوة محورية %.0f ك.نيوتن مع عزم %.1f ك.نيوتن.م", axialLoad, momentX)
+            warnings.add(
+                "المقطع غير كافٍ للقوة المحورية مع العزم (توافق الانفعال والتباعد الصافي بين الأسياخ) - يجب تكبير أبعاد المقطع"
+            )
+            warningsEn.add(
+                "Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear " +
+                    "spacing) - increase section dimensions"
+            )
+            if (bestLegalBars > 0) {
+                // The largest set that clears both limits. It is a real arrangement the section can hold, and it is
+                // still not enough, which is what the two sentences say.
+                barDiameter = bestLegalDia
+                barArea = PI * barDiameter * barDiameter / 4
+                numberOfBars = bestLegalBars
+                warnings.add(
+                    ("لا يوجد ترتيب أسياخ داخل حد التسليح %s%% (%.0f مم2 من مقطع %.0f مم2) يحمل %s؛ وأكبر ترتيب داخل " +
+                        "هذا الحد هو %d أسياخ قطر %.0f مم (%.0f مم2)، وهو أكبر ما يحمله المقطع وليس تصميماً كافياً. " +
+                        "يجب تكبير المقطع.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, maxSteel, Ag, demandAr, numberOfBars, barDiameter, numberOfBars * barArea) }
+                )
+                warningsEn.add(
+                    ("No bar arrangement inside the %s per cent steel ceiling (%.0f mm2 of a %.0f mm2 section) carries " +
+                        "%s. The largest set inside that ceiling is %d x %.0f mm bars (%.0f mm2): it is the most the " +
+                        "section holds and it is not a sufficient design. Increase the section.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, maxSteel, Ag, demandEn, numberOfBars, barDiameter, numberOfBars * barArea) }
+                )
+            } else {
+                // Nothing cleared both limits. Four bars of the smallest diameter are a placeholder so the card has a
+                // row to print, and the sentences say so rather than presenting them as a choice.
+                barDiameter = availableBars.first()
+                barArea = PI * barDiameter * barDiameter / 4
+                numberOfBars = 4
+                warnings.add(
+                    ("لا يوجد أي ترتيب أسياخ على هذا المقطع يحقق حد التسليح %s%% وشرط التباعد الصافي معاً، ولا يحمل %s. " +
+                        "الأسياخ الأربعة المعروضة (قطر %.0f مم) هي أصغر ترتيب ممكن وليست تصميماً: المقطع لا يمكن تسليحه " +
+                        "كما هو مدخل ويجب تكبيره.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, demandAr, barDiameter) }
+                )
+                warningsEn.add(
+                    ("No arrangement of bars on this section clears both the %s per cent steel ceiling and the " +
+                        "clear-spacing rule, and none carries %s. Four bars of the smallest diameter (%.0f mm) are " +
+                        "shown only so the card has a row to print; they are not a design, and the section cannot be " +
+                        "reinforced as entered.")
+                        .let { String.format(java.util.Locale.ROOT, it, capText, demandEn, barDiameter) }
+                )
+            }
         } else if (Mux > 0.0 || Muy > 0.0) {
             // The bars are chosen by a strain-compatibility contour, and that is what this note says. It does not claim
             // a clause: the previous note cited Table 21.2.2, which is the strength-reduction-factor table, and
@@ -702,6 +770,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             isSafe = utilizationRatio <= 1.0 && interactionOk,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes
         )
     }
