@@ -177,6 +177,8 @@ fun SoilStructureScreen(
                                     fy = fy.toDoubleOrNull()!!,
                                     embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 0.0,
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 0.0,
                                     code = selectedCode
                                 )
                             },

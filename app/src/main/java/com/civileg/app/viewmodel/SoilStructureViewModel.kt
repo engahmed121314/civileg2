@@ -49,6 +49,9 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         fy: Double,
         embedmentDepthMm: Double,
         horizontalForceKN: Double = 0.0,
+        /** قطاع العمود: البند 6-7-1 item 5 يحتاجه لتكوين الحد الأدنى للسماكة. صفر = لم يُدخل. */
+        columnWidthMm: Double = 0.0,
+        columnDepthMm: Double = 0.0,
         code: DesignCode
     ) {
         lastCode = code
@@ -69,7 +72,9 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     fcu = fcu,
                     fy = fy,
                     embedmentDepthMm = embedmentDepthMm,
-                    horizontalForceKN = horizontalForceKN
+                    horizontalForceKN = horizontalForceKN,
+                    columnWidthMm = columnWidthMm,
+                    columnDepthMm = columnDepthMm
                 )
                 lastInputs = inputs
                 val res = withContext(Dispatchers.Default) { design.design(inputs) }
