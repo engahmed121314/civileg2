@@ -942,6 +942,57 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 )
             }
 
+            // Side (skin) reinforcement in the four states the design layer distinguishes. NOT_COMPUTED prints
+            // nothing: a result that never asked the code says nothing about side bars, and an absence is not an
+            // answer. Both the bars row and the none row carry the clause, because a verdict without its clause is one
+            // a reader can only trust or doubt.
+            when (result.sideReinforcement.state) {
+                com.civileg.app.domain.calculations.utils.CalculatorEngine.SideReinforcementState.NOT_COMPUTED -> Unit
+                com.civileg.app.domain.calculations.utils.CalculatorEngine.SideReinforcementState.NONE_REQUIRED -> {
+                    ResultRow(
+                        stringResource(R.string.beam_side_reinforcement),
+                        stringResource(R.string.beam_side_reinforcement_none, result.sideReinforcement.clause)
+                    )
+                    if (result.sideReinforcement.basisNote.isNotBlank()) {
+                        AppText(
+                            BeamNoteArabic.sideReinforcementBasis(result.sideReinforcement.basisNote),
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+                com.civileg.app.domain.calculations.utils.CalculatorEngine.SideReinforcementState.NOT_ISSUED ->
+                    ResultRow(
+                        stringResource(R.string.beam_side_reinforcement),
+                        stringResource(
+                            R.string.beam_side_reinforcement_not_issued,
+                            result.sideReinforcement.notIssuedReason
+                        )
+                    )
+                com.civileg.app.domain.calculations.utils.CalculatorEngine.SideReinforcementState.ISSUED -> {
+                    ResultRow(
+                        stringResource(R.string.beam_side_reinforcement),
+                        stringResource(
+                            R.string.beam_side_reinforcement_bars,
+                            result.sideReinforcement.barsPerFace,
+                            result.sideReinforcement.diameterMm,
+                            result.sideReinforcement.spacingMm,
+                            result.sideReinforcement.extentMm,
+                            result.sideReinforcement.clause
+                        )
+                    )
+                    if (result.sideReinforcement.basisNote.isNotBlank()) {
+                        AppText(
+                            BeamNoteArabic.sideReinforcementBasis(result.sideReinforcement.basisNote),
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)

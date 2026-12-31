@@ -4464,6 +4464,10 @@
     <string name="footing_row_note_top">The design holds no longitudinal top row: no top bars are drawn or priced.</string>
     <string name="footing_row_note_transverse">The design states no transverse bottom row: none is drawn or priced.</string>
     <string name="beam_crack_width">Crack width (ECP 203 Table 4-12)</string>
+    <string name="beam_side_reinforcement">Side reinforcement</string>
+    <string name="beam_side_reinforcement_none">none required at this depth (%1$s)</string>
+    <string name="beam_side_reinforcement_not_issued">not issued: %1$s</string>
+    <string name="beam_side_reinforcement_bars">%1$d Ø%2$d per face @ %3$.0f mm over %4$.0f mm (%5$s)</string>
     <string name="beam_exposure_class">Exposure class of the tension surface (ECP 203 Table 4-12)</string>
     <string name="waffle_drawing_title" formatted="false">Waffle slab drawing</string>
     <string name="waffle_drawing_subtitle" formatted="false">Rib layout, a section through the ribs and the topping, and the head detail.</string>

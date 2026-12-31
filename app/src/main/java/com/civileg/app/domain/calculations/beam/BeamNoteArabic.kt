@@ -654,4 +654,36 @@ object BeamNoteArabic {
     private val SBCA_CONFINEMENT = Regex("""^Confinement zone length: 2h = (\d+)mm from support face$""")
     private val SBCA_SEISMIC_STIRRUP = Regex("""^Seismic stirrup: Ø(\d+) @ (\d+)mm c/c \(limit ([\d.]+)mm = least of d/4=([\d.]+) and ([^;]+); app cap 100 mm stands in for the 150 mm of 18\.6\.4\.4\(c\)\)$""")
     private val SBCA_SEISMIC_SPACING = Regex("""^Seismic spacing (\d+)mm < normal spacing (\d+)mm \(governed by seismic\)$""")
+
+    /**
+     * Arabic for the side reinforcement note the design layer composes, or the note unchanged when it is not one of
+     * them. The note is the sentence the page prints beside the bars, so it carries the clause and, where the clause is
+     * silent, says the reading is open. That last part is the part a reader must not lose in translation.
+     */
+    fun sideReinforcementBasis(english: String): String {
+        val text = english.trim()
+        if (text.contains("6-3-1-9")) {
+            if (text.contains("so at this depth the clause asks for none")) {
+                return "البند 6-3-1-9 من الكود المصري لا يطلب أسـياخ انكماش جانبية إلا إذا زاد عمق الكمرة على 600 مم، " +
+                    "بخلاف سمك البلاطة، فعند هذا العمق لا يطلب البند شيئًا."
+            }
+            return "البند 6-3-1-9 من الكود المصري: الكمرات التي يزيد عمقها على 600 مم، بخلاف سمك البلاطة، تُزود بأسـياخ " +
+                "انكماش جانبية لا تقل مساحتها عن 8 % من مساحة تسليح الشد وبتباعد لا يزيد على 300 مم. البند لا ينص على قطر " +
+                "ولا على امتداد، فتصدر الصفحة أقطارًا تجارية على الوجه الجانبي الصافي بين الغطاءين، وتقيس الـ 8 % على الوجهين " +
+                "معًا؛ والبند لا يقول لكل وجه، فالقراءة مفتوحة. ولا يُدَّعى قطر محسوب: التطبيق لا يستطيع أن يحدد طبعته من " +
+                "الكود، فيقتصر على ما تتفق عليه الطبعتان."
+        }
+        if (text.contains("9.7.2.3")) {
+            if (text.contains("so at this depth the clause asks for none")) {
+                return "البند 9.7.2.3 لا يطلب تسليحًا جانبيًا إلا إذا زاد العمق على 900 مم، فعند هذا العمق لا يطلب " +
+                    "البند شيئًا."
+            }
+            return "البند 9.7.2.3: الكمرات التي يزيد عمقها على 900 مم تُزود بتسليح جانبي موزع بانتظام على الوجهين " +
+                "الجانبيين على مسافة h/2 من وجه الشد، بتباعد لا يزيد على s من البند 24.3.2 مع أخذ cc إلى سيخ الجانب. " +
+                "البند لا ينص على حد أدنى للمساحة فلا يُدَّعى، والتعليق R9.7.2.3 يضع المقاس بين No. 10 و No. 16 فتصدر " +
+                "الصفحة 10 مم."
+        }
+        return english
+    }
+
 }
