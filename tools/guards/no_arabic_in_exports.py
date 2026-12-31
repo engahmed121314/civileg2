@@ -41,6 +41,13 @@ CALLER_PATH_HINTS = ("/viewmodel/", "/ui/")
 # the path is discovered rather than left to the API hints.
 DRAWING_COMPONENT_PATH = "/ui/compose/components/drawings/"
 
+# A sheet's text is composed before anything writes it: a package builder assembles Primitive.Text into a DrawingScene
+# and a renderer writes the scene out. Such a file names no DXF or PDF API and its path says "calculations", so both the
+# path hints and the API hints missed it - four files compose sheet text today and this guard read none of them, which
+# means a label could lose its Arabic half while the guard reported every writer clean. The primitive is the rule: a
+# file that builds sheet text is an export surface wherever it sits.
+SHEET_TEXT_HINTS = ("Primitive.Text(", "Primitive.Leader(")
+
 # The DXF character table maps Arabic glyphs to Latin ones; those lines are the mechanism, not output.
 # ProfessionalSlabDrawing matches Arabic in the engineer's own input to pick a slab kind; the literal is a
 # comparison against data, and nothing from it is drawn.
@@ -53,6 +60,8 @@ ALLOWED_LINES = {
 def is_export_writer(path, text):
     lowered = str(path).lower()
     if DRAWING_COMPONENT_PATH in lowered:
+        return True
+    if any(hint in text for hint in SHEET_TEXT_HINTS):
         return True
     if any(hint in lowered for hint in CALLER_PATH_HINTS):
         return False
