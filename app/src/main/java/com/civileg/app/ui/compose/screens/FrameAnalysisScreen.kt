@@ -2983,20 +2983,48 @@ private fun SlendernessCard(
                     AppText(stringResource(R.string.frame_slender_exempt), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     if (c.hoMm <= 0.0) continue   // lambda could not be formed; the exemption still stands
                 }
-                AppText(stringResource(R.string.frame_slender_ho_alpha_fmt, c.hoMm, c.alphaI, c.alphaJ), fontSize = 12.sp)
-                AppText(
-                    stringResource(
-                        if (c.bracing == ColumnBracing.Braced) R.string.frame_slender_he_braced_fmt else R.string.frame_slender_he_unbraced_fmt,
-                        c.heFormulaAMm, c.heFormulaBMm, c.heMm
-                    ),
-                    fontSize = 12.sp
-                )
-                AppText(stringResource(R.string.frame_slender_lambda_fmt, c.heMm, c.tMm, c.lambda, c.shortLimit, c.maxLimit), fontSize = 12.sp)
-                when (if (c.exemptSmallAxial) null else c.slendernessClass) {
-                    SlendernessClass.Short -> AppText(stringResource(R.string.frame_slender_short), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
-                    SlendernessClass.Slender -> AppText(stringResource(R.string.frame_slender_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
-                    SlendernessClass.NotPermitted -> AppText(stringResource(R.string.frame_slender_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                    null -> {}
+                if (settings.designCode == DesignCode.SBC) {
+                    // SBC 304 6.2.5 is one threshold, not a band between two limits: 6.2.5(a) gives kl/r <= 22 to a
+                    // column not braced against sidesway, 6.2.5(b) gives kl/r <= 34 + 12(M1/M2) to a braced one, and
+                    // 6.2.5(c) caps that at 40. Crossing it does not forbid the column; it means the second-order
+                    // analysis has to be carried out. So this row prints the clause's own arithmetic as the limit and
+                    // says which side of it the column is on. The rows below are ECP's: the end-stiffness ratios, the
+                    // pair of effective-length equations and the two tables do not exist on this code, and printing
+                    // them with a default in them read as a value the code had produced.
+                    AppText(stringResource(R.string.frame_slender_sbc_ho_fmt, c.hoMm), fontSize = 12.sp)
+                    AppText(
+                        stringResource(R.string.frame_slender_sbc_r_fmt, c.tMm, c.radiusOfGyrationMm),
+                        fontSize = 12.sp
+                    )
+                    AppText(
+                        stringResource(R.string.frame_slender_sbc_lambda_fmt, c.heMm, c.radiusOfGyrationMm, c.lambda),
+                        fontSize = 12.sp
+                    )
+                    c.limitBasis?.let {
+                        AppText(stringResource(R.string.frame_slender_sbc_limit_fmt, it), fontSize = 12.sp)
+                    }
+                    val neglect = c.slendernessClass == SlendernessClass.Short
+                    AppText(
+                        stringResource(if (neglect) R.string.frame_slender_sbc_neglect else R.string.frame_slender_sbc_consider),
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        color = if (neglect) Color(0xFF2E7D32) else Color(0xFFE65100)
+                    )
+                } else {
+                    AppText(stringResource(R.string.frame_slender_ho_alpha_fmt, c.hoMm, c.alphaI, c.alphaJ), fontSize = 12.sp)
+                    AppText(
+                        stringResource(
+                            if (c.bracing == ColumnBracing.Braced) R.string.frame_slender_he_braced_fmt else R.string.frame_slender_he_unbraced_fmt,
+                            c.heFormulaAMm, c.heFormulaBMm, c.heMm
+                        ),
+                        fontSize = 12.sp
+                    )
+                    AppText(stringResource(R.string.frame_slender_lambda_fmt, c.heMm, c.tMm, c.lambda, c.shortLimit, c.maxLimit), fontSize = 12.sp)
+                    when (if (c.exemptSmallAxial) null else c.slendernessClass) {
+                        SlendernessClass.Short -> AppText(stringResource(R.string.frame_slender_short), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                        SlendernessClass.Slender -> AppText(stringResource(R.string.frame_slender_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+                        SlendernessClass.NotPermitted -> AppText(stringResource(R.string.frame_slender_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                        null -> {}
+                    }
                 }
                 // The other direction. Its effective length is entered here: the frame's end-stiffness ratios belong to
                 // the plane, so a length derived from them would be a guess presented as a declaration.
