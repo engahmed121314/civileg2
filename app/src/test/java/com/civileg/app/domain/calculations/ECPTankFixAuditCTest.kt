@@ -11,9 +11,9 @@ import kotlin.math.sqrt
 /**
  * Regression tests for Worker C audit fixes on ECPTank (ECP 203-2025).
  * Hand-computed expectations from printed pages:
- *  - Eq 4-29 (printed 4-19): qcu = 0.16*sqrt(fcu/1.5)
+ *  - Eq 4-29: qcu = 0.16*sqrt(fcu/1.5)
  *  - Tension min 0.80% mild / 0.40% high-grade of gross area
- *  - Tables 4-14/4-15 (printed 4-74): service stress limits by bar diameter
+ *  - Tables 4-14/4-15: service stress limits by bar diameter
  */
 class ECPTankFixAuditCTest {
 

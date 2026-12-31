@@ -204,7 +204,7 @@ class ACIRetainingWall : RetainingWallDesign {
 
         // Toe
         // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
-        // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
+        // pressure carries 1.6 (SBC 304 5.3.8 / ACI 318-14 5.3.1(e)); dead carries
         // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
         // The trapezoid adds its small-pressure term; the form this replaces subtracted it, which made a uniform
         // toe read q*toe^2/3 against a true q*toe^2/2.
