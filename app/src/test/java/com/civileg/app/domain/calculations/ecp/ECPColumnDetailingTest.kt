@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 6-4-7 detailing rules for columns, printed p.6-55 (PDF 246):
+ * ECP 203-2025 6-4-7 detailing rules for columns:
  *  - (و) not fewer than six longitudinal bars in a circular section;
  *  - (و) crossties where the bars on a side wider than 300 mm are more than 150 mm apart;
  *  - (ج) a bar in every corner of a rectangular section (four bars).

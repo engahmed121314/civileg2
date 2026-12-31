@@ -671,7 +671,7 @@ class ECPAdvancedColumn(
             inventorySteelKg = inventoryAnalysis?.totalWeight
         )
 
-        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
+        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ 
         // The depth the moment capacity is formed on: the section less the cover this design is read at and the ties
         // inside it. The cover is the one Table 4-13 gave this column (coverMm), floored by its footnote at the largest
         // bar in the reinforcement - not the engine constant of 40 the literal 50 stood for. The ties are the ones the
