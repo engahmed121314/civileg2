@@ -15,7 +15,7 @@ import kotlin.math.*
 object RebarCalculator {
 
     // ── Standard metric bar diameters (mm) ──
-    // 6, 8, 10, 12, 14, 16, 20, 25, 28, 32, 40 and 50 are ES 262-2/2021 Table 2 diameters (printed 8).
+    // 6, 8, 10, 12, 14, 16, 20, 25, 28, 32, 40 and 50 are ES 262-2/2021 Table 2 diameters.
     // 18, 22 and 36 are not in that table: clause 5 permits other nominal diameters by agreement between
     // producer and purchaser, so they are offered as app values and labelled as such wherever a row names
     // the standard. See Es262RebarTable.rowLabel.
