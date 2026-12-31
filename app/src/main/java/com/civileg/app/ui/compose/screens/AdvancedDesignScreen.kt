@@ -241,6 +241,9 @@ private class AdvancedFormState {
     // Advanced slab (ECP/SBC/ACI)
     // Seeded from the user's Default Design Code, like the beam and column pickers above.
     var slabCode by mutableStateOf(defaultDesignCode())
+    // The SBC 304-CR-18 Table 20.6.1.3.1 row the slab is covered by. The engines pick no row and hold no cover
+    // of their own, so this is the only place the exposure is stated, and both the SBC and the ACI page read it.
+    var slabCoverRow by mutableStateOf(SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
     var slabKind by mutableStateOf(SlabKind.SOLID)
     var slabCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
     var slWaffleMoment by mutableStateOf("")
@@ -414,7 +417,7 @@ private fun AdvancedFormState.columnSignature() = inputSignature(
 
 private fun AdvancedFormState.slabSignature(): String {
     val base = inputSignature(
-        slabCode, slabKind, slabCombo, slFcu, slFy, slDead, slLive, slThickness,
+        slabCode, slabKind, slabCombo, slabCoverRow, slFcu, slFy, slDead, slLive, slThickness,
         slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
         slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
         slEdge, slTwoSpans, slAdjacentSpans, slDropPanel, slColCapital, slTendon, slPrestressForce,
@@ -769,14 +772,14 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                         finishesInstalledAt = form.slFinishesAt
                     ) else null
                 )
-                // SBC 304-CR-18 Table 20.6.1.3.1 gives cover by exposure condition and bar size, and
-                // this page has no exposure input yet, so it names the one row it is entitled to: not exposed to
-                // weather, slabs/joists/walls, Dia 36 bar and smaller, 20 mm. The engine has no default of its own.
+                // SBC 304-CR-18 Table 20.6.1.3.1 gives cover by exposure condition and bar size, and the row is
+                // now the one the reader picked above. The engines still have no default of their own: a caller that
+                // names no row is refused, which is why this call site names one and cannot silently name none.
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
-                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo, coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
-                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
-                DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo, coverRow = form.slabCoverRow)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, coverRow = form.slabCoverRow, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
+                DesignCode.ACI -> ACIAdvancedSlab(form.slabCoverRow).designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
             slabResult = it
@@ -2040,6 +2043,27 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             label = { if (com.civileg.app.utils.LocaleHelper.isArabic()) it.titleAr else it.title },
             onSelected = { form.slabKind = it }
         )
+        // The exposure, because the cover is a table value and not a constant: SBC 304-CR-18 Table 20.6.1.3.1 gives
+        // it by exposure condition, member and bar size. The ECP page reads its cover from its own durability inputs.
+        if (form.slabCode != DesignCode.ECP) {
+            Spacer(Modifier.height(8.dp))
+            AppText(
+                if (com.civileg.app.utils.LocaleHelper.isArabic()) "التعرض والغطاء الخرساني" else "Exposure and concrete cover"
+            )
+            Spacer(Modifier.height(4.dp))
+            CodeChips(
+                options = SBCAdvancedSlab.SbcCoverRow.entries,
+                selected = form.slabCoverRow,
+                label = { row ->
+                    val member = if (com.civileg.app.utils.LocaleHelper.isArabic()) row.memberAr else row.memberEn
+                    "${row.coverMm.toInt()} mm - $member"
+                },
+                onSelected = { form.slabCoverRow = it }
+            )
+            Spacer(Modifier.height(4.dp))
+            AppText(form.slabCoverRow.noteEn)
+            Spacer(Modifier.height(4.dp))
+        }
     }
     if (form.slabCode == DesignCode.SBC) {
         // SBC 304 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has no seismic design

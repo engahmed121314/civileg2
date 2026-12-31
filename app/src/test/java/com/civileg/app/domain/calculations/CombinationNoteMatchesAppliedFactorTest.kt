@@ -79,7 +79,7 @@ class CombinationNoteMatchesAppliedFactorTest {
 
     @Test
     fun `the ACI slab note prints the factor it applies`() {
-        val result = ACIAdvancedSlab().designSlab(
+        val result = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(
             slabType = SlabType.Solid(
                 thickness = 150.0, shortSpan = 4.0, longSpan = 5.0,
                 supportConditions = SlabSupportConditions(

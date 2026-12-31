@@ -18,7 +18,7 @@ import org.junit.Test
  */
 class ACIAdvancedSlabDropDatumTest {
 
-    private fun design(dropSizeMm: Double, dropProjectionMm: Double) = ACIAdvancedSlab().designSlab(
+    private fun design(dropSizeMm: Double, dropProjectionMm: Double) = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(
         SlabType.FlatSlab(
             thickness = 200.0, dropPanelThickness = dropProjectionMm, dropPanelSize = dropSizeMm,
             panelLength = 6.0, panelWidth = 6.0, columnSize = 400.0

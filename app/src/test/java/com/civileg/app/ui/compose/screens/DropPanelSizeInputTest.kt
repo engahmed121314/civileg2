@@ -46,7 +46,7 @@ class DropPanelSizeInputTest {
         val millimetres = dropPanelSizeMm("2000")
         assertEquals(2_000_000.0, millimetres, 1e-9)
 
-        val result = ACIAdvancedSlab().designSlab(
+        val result = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(
             SlabType.FlatSlab(
                 thickness = 200.0,
                 dropPanelThickness = 300.0,
