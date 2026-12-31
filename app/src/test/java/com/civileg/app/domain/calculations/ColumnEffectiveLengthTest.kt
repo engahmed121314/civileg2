@@ -19,10 +19,10 @@ import org.junit.Test
  *        FIXED/PINNED  2800 -> 3500 mm   (k 0.80 -> 1.00)
  *        PINNED/PINNED 3500 -> 3500 mm   (k 1.00 unchanged)
  *        FREE/FIXED    7000 -> 7000 mm   (k 2.00 unchanged, the end factor stands above the floor)
- *  - ECP: the length comes from Eq 6-33a/b with the end-stiffness ratio alpha of Eq 6-35, which is 1 at a fully fixed
- *    end and 10 at a hinged one, and is the same selection the columns page makes. It used to be
+ *  - ECP: the length comes from Eq 6-33a/b with the end-stiffness ratio alpha of Eq 6-35 (6-4-5-1: alpha is 1 at a
+ *    fully fixed end and 10 at a hinged one), which is the same selection the columns page makes. It used to be
  *    k = max(top, bottom) of EndCondition.effectiveLengthFactor, and that number was wrong: ECP 203-2025 item 3 of the
- *    same folio permits Tables 6-10a and 6-10b as an alternative, whose braced fixed-fixed ratio is 0.75, while the
+ *    same clause permits Tables 6-10a and 6-10b as an alternative, whose braced fixed-fixed ratio is 0.75, while the
  *    alpha equation gives 0.80 - so 0.65 was in neither route, being the ACI alignment-chart value. One pin moves and
  *    two hold:
  *        FIXED/FIXED   2275 -> 2800 mm   (0.65 Ho -> Eq 6-33a at alpha 1, 1 = 0.80 Ho)

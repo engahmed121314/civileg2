@@ -196,12 +196,12 @@ class ECPAdvancedColumn(
         // طول العمود الفعال
         //
         // ECP 203-2025 6-4-5-1: He comes from Eq 6-33a/b (braced) or 6-34a/b (unbraced) with the two
-        // end-stiffness ratios alpha of Eq 6-35, and the folio fixes the range - alpha is 10 at a hinged end and 1 at a
+        // end-stiffness ratios alpha of Eq 6-35, and the clause fixes the range - alpha is 10 at a hinged end and 1 at a
         // fully fixed one. That is the mechanism the columns page runs, through the same EcpColumnRules selection, so
         // the two pages form one effective length for one column.
         //
         // What this replaced, and why it was wrong: the length used to be max(top, bottom) of
-        // EndCondition.effectiveLengthFactor, i.e. 0.65 for a fixed end. Item 3 of the same folio permits Tables 6-10a
+        // EndCondition.effectiveLengthFactor, i.e. 0.65 for a fixed end. Item 3 of the same clause permits Tables 6-10a
         // and 6-10b as an ALTERNATIVE to the alpha equations, and their braced ratio for a fixed-fixed column is 0.75,
         // not 0.65; the alpha equation gives 0.80. So 0.65 was in neither permitted route - it is the ACI alignment
         // chart value - and it understated He, and therefore Madd, on every fixed-ended ECP column. The table route is

@@ -1456,7 +1456,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
                 // Which mechanism formed the length the ratio above is taken from. The page used to apply a 0.65 end
                 // factor that is in neither route the clause permits, and a reader had no way to see which one it was.
-                // The tables on the same folio are a permitted alternative and are not used here because choosing
+                // The tables on the same clause are a permitted alternative and are not used here because choosing
                 // between their case 1 and case 2 turns on whether the beams at the joint are at least as deep as the
                 // column dimension, which this page does not collect; that reason stays here rather than on the card,
                 // where it would be a paragraph among one-line rows.
