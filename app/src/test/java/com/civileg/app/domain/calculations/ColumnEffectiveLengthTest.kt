@@ -21,8 +21,13 @@ import org.junit.Test
  *        FREE/FIXED    7000 -> 7000 mm   (k 2.00 unchanged, the end factor stands above the floor)
  *  - ECP: k = max(top, bottom) is the app's own rule - no ECP 203 clause read here tabulates k by end condition -
  *    and it is unchanged, so these pins hold.
- *  - ACI: the average clamped to [0.5, 1.0] when braced and to at least 1.0 when sway is an open item in the
- *    engine: the clause it is supposed to come from has not been read, so the numbers are untouched.
+ *  - ACI: 6.6.4.4.3 permits k = 1.0 for a nonsway member and requires at least 1.0 for a sway member, and its
+ *    commentary recommends 1.0 for a braced member. The engine took the average of the two end factors, clamped to
+ *    [0.5, 1.0], which is the alignment-chart value for a member with a frame analysis behind it and is 35 per cent
+ *    short of this one on He. The nonsway branch now returns 1.0 and the sway branch keeps the chart floored at 1.0:
+ *        FIXED/FIXED   2275 -> 3500 mm   (k 0.65 -> 1.00)
+ *        FIXED/PINNED  3500 mm           (the chart gives 0.825, the sway floor lifts it to 1.00)
+ *        PINNED/PINNED 3500 mm           (sway, so k is not below 1.00)
  */
 class ColumnEffectiveLengthTest {
 
@@ -84,9 +89,13 @@ class ColumnEffectiveLengthTest {
         assertEquals(7000.0, ecp(EndCondition.FREE, EndCondition.FIXED), 1e-6)
     }
 
-    // ── ACI: unchanged, and an open item in the engine ──
-    @Test fun `ACI braced fixed-fixed averages to 0_65`() {
-        assertEquals(2275.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
+    // ── ACI: 6.6.4.4.3, k = 1.0 on a nonsway member ──
+    @Test fun `ACI braced fixed-fixed takes 1_00, was 0_65`() {
+        // 6.6.4.4.3 permits k = 1.0 for a nonsway member and its commentary recommends it for a braced member; a lower
+        // value needs a frame analysis with I from 6.6.3.1.1 and Ec from 19.2.2, which this path does not run. The old
+        // 0.65 was the average of the two end factors, the alignment-chart value for a member that has had that
+        // analysis, and it understated He by 35 per cent on every fixed-ended braced ACI column.
+        assertEquals(3500.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
     }
 
     @Test fun `ACI pinned-pinned is sway so k is not below 1_00`() {
