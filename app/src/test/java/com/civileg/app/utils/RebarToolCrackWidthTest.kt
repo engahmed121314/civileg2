@@ -3,7 +3,9 @@ package com.civileg.app.utils
 import com.civileg.app.domain.calculations.beam.EcpCrackWidth
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import org.junit.Assert.assertEquals
+import com.civileg.app.domain.entities.CrackWidthNotComputedReason
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +52,14 @@ class RebarToolCrackWidthTest {
         assertEquals(0.0705, r.calculatedWidth!!, 0.002)
         assertEquals(0.20, r.allowableWidth, 1e-9)
         assertTrue(r.isSafe)
+    }
+
+    @Test
+    fun theHandCaseWithoutAnExposureClassDoesNotGiveAVerdict() {
+        val r = check(130.0, null)
+        assertFalse(r.isComputed)
+        assertNull(r.calculatedWidth)
+        assertEquals(CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED, r.notComputed)
     }
 
     @Test

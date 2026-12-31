@@ -812,15 +812,25 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
 // ══════════════════════════════════════════════════════════════
 @Composable
 private fun CrackWidthTab(viewModel: RebarToolViewModel) {
-    var sectionWidth by remember { mutableStateOf("250") }
-    var sectionDepth by remember { mutableStateOf("600") }
-    var effectiveDepth by remember { mutableStateOf("544") }
-    var steelArea by remember { mutableStateOf("804") }
-    var barDiameter by remember { mutableStateOf("16") }
-    var fcu by remember { mutableStateOf("30") }
-    var serviceMoment by remember { mutableStateOf("130") }
-    var exposureClass by remember { mutableStateOf(EcpExposureClass.SECOND) }
+    var sectionWidth by remember { mutableStateOf("") }
+    var sectionDepth by remember { mutableStateOf("") }
+    var effectiveDepth by remember { mutableStateOf("") }
+    var steelArea by remember { mutableStateOf("") }
+    var barDiameter by remember { mutableStateOf("") }
+    var fcu by remember { mutableStateOf("") }
+    var serviceMoment by remember { mutableStateOf("") }
+    var exposureClass by remember { mutableStateOf<EcpExposureClass?>(null) }
     val result by viewModel.crackResult.collectAsState()
+    var submitted by remember { mutableStateOf(false) }
+    var missingFields by remember { mutableStateOf<List<String>>(emptyList()) }
+    val widthLabel = stringResource(R.string.rebar_section_width)
+    val depthLabel = stringResource(R.string.rebar_section_depth)
+    val effectiveDepthLabel = stringResource(R.string.rebar_effective_depth)
+    val steelAreaLabel = stringResource(R.string.rebar_steel_area)
+    val diameterLabel = stringResource(R.string.rebar_dia_label)
+    val fcuLabel = stringResource(R.string.rebar_fcu_label)
+    val momentLabel = stringResource(R.string.rebar_service_moment)
+    val exposureClassLabel = stringResource(R.string.rebar_exposure_class)
 
     Column(
         modifier = Modifier
@@ -836,15 +846,15 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(4.dp))
 
-                InputField(stringResource(R.string.rebar_section_width), sectionWidth, { sectionWidth = it })
-                InputField(stringResource(R.string.rebar_section_depth), sectionDepth, { sectionDepth = it })
-                InputField(stringResource(R.string.rebar_effective_depth), effectiveDepth, { effectiveDepth = it })
-                InputField(stringResource(R.string.rebar_steel_area), steelArea, { steelArea = it })
-                InputField(stringResource(R.string.rebar_dia_label), barDiameter, { barDiameter = it })
-                InputField(stringResource(R.string.rebar_fcu_label), fcu, { fcu = it })
-                InputField(stringResource(R.string.rebar_service_moment), serviceMoment, { serviceMoment = it })
+                InputField(widthLabel, sectionWidth, { sectionWidth = it })
+                InputField(depthLabel, sectionDepth, { sectionDepth = it })
+                InputField(effectiveDepthLabel, effectiveDepth, { effectiveDepth = it })
+                InputField(steelAreaLabel, steelArea, { steelArea = it })
+                InputField(diameterLabel, barDiameter, { barDiameter = it })
+                InputField(fcuLabel, fcu, { fcu = it })
+                InputField(momentLabel, serviceMoment, { serviceMoment = it })
 
-                AppText(stringResource(R.string.rebar_exposure_class), fontWeight = FontWeight.Medium)
+                AppText(exposureClassLabel, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EcpExposureClass.entries.forEach { cls ->
                         FilterChip(
@@ -858,26 +868,39 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                 AppButton(
                     label = stringResource(R.string.rebar_calc_crack),
                     onClick = {
-                        // A blank field is passed as 0.0 rather than dropping the press: the check then reports
-                        // that it did not run and why. Returning early would leave the previous result on screen
-                        // under a new set of inputs, and a zero would read as a perfect pass.
-                        viewModel.calculateCrackWidth(
-                            sectionWidth.toDoubleOrNull() ?: 0.0,
-                            sectionDepth.toDoubleOrNull() ?: 0.0,
-                            effectiveDepth.toDoubleOrNull() ?: 0.0,
-                            steelArea.toDoubleOrNull() ?: 0.0,
-                            barDiameter.toDoubleOrNull() ?: 0.0,
-                            fcu.toDoubleOrNull() ?: 0.0,
-                            serviceMoment.toDoubleOrNull() ?: 0.0,
-                            exposureClass
-                        )
+                        val fields = listOf(
+                            widthLabel to sectionWidth,
+                            depthLabel to sectionDepth,
+                            effectiveDepthLabel to effectiveDepth,
+                            steelAreaLabel to steelArea,
+                            diameterLabel to barDiameter,
+                            fcuLabel to fcu,
+                            momentLabel to serviceMoment
+                        ).map { (label, text) -> label to text.trim().toDoubleOrNull()?.takeIf { it.isFinite() } }
+                        missingFields = fields.filter { it.second == null }.map { it.first }
+                        submitted = missingFields.isEmpty()
+                        if (submitted) {
+                            val values = fields.map { checkNotNull(it.second) }
+                            viewModel.calculateCrackWidth(
+                                values[0], values[1], values[2], values[3], values[4], values[5], values[6],
+                                exposureClass
+                            )
+                        } else if (exposureClass == null) {
+                            missingFields = missingFields + exposureClassLabel
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        result?.let { r ->
+        if (missingFields.isNotEmpty()) {
+            AppText(
+                stringResource(R.string.rebar_crack_missing_inputs, missingFields.joinToString()),
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        result?.takeIf { submitted }?.let { r ->
             Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (r.isComputed) {
