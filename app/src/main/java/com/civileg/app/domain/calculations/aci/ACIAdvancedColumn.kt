@@ -268,6 +268,14 @@ class ACIAdvancedColumn : ColumnDesign {
         val secondOrderDelta = max(magnifierX, magnifierY)
         val secondOrderStable = short || Pu < 0.75 * minOf(axisX.criticalLoadKn, axisY.criticalLoadKn)
         val secondOrderOk = secondOrderStable && SecondOrderLimit.within(secondOrderDelta, DesignCode.ACI)
+        val refusalEn = "Second-order moment: Pc is not above Pu / 0.75, so the factor of 6.6.4.5.2 does not exist for " +
+            "this column. A larger section or a shorter effective length is needed before a second-order design " +
+            "moment can be formed. No design moment, no capacity and no steel weight are reported; the section's " +
+            "concrete volume is the section's own and is still reported."
+        val refusalAr = "عزم الدرجة الثانية: Pc ليس أعلى من Pu / 0.75، فمعامل البند 6.6.4.5.2 غير موجود لهذا العمود. " +
+            "يلزم مقطع أكبر أو طول فعّال أقصر قبل أن يتكون عزم تصميم من الدرجة الثانية. لا يُعرض عزم تصميم ولا قدرة " +
+            "ولا وزن حديد؛ وحجم خرسانة المقطع هو للمقطع نفسه ويُعرض."
+        if (!secondOrderStable) codeNotes.add(refusalEn)
         if (!short && secondOrderStable && !secondOrderOk) {
             warnings.add(
                 "⚠️ معامل التضخيم %.2f يزيد عن حد 1.4 (ACI 318 6.2.5.3): العزم مع تأثيرات الدرجة الثانية لا يجوز أن يزيد عن 1.4 مرة العزم من الدرجة الأولى. زِد القطاع أو قلّل الطول الفعّال.".format(secondOrderDelta)
@@ -435,9 +443,16 @@ class ACIAdvancedColumn : ColumnDesign {
 
         return AdvancedColumnResult(
             columnType = columnType,
-            axialCapacity = axialCapacity,
-            momentCapacityX = momentCapacityX,
-            momentCapacityY = momentCapacityY,
+            // No capacity on a refused design, the same answer SBCAdvancedColumn gives the same event: the capacities
+            // are numbers for a section that carries this demand, and this section does not. A result that kept them
+            // would let a summary or a report print a capacity beside the sentence saying the design stopped.
+            // The card prints the withheld sentence in place of the two numbers, the same channel the ECP page uses:
+            // a zeroed capacity beside a status row saying the design stops still reads as a computed capacity.
+            momentCapacityWithheldEn = if (secondOrderStable) null else refusalEn,
+            momentCapacityWithheldAr = if (secondOrderStable) null else refusalAr,
+            axialCapacity = if (secondOrderStable) axialCapacity else 0.0,
+            momentCapacityX = if (secondOrderStable) momentCapacityX else 0.0,
+            momentCapacityY = if (secondOrderStable) momentCapacityY else 0.0,
             slendernessRatio = slendernessRatio,
             isSlender = !short,
             effectiveLength = KLu * 1000.0, // mm
@@ -448,17 +463,25 @@ class ACIAdvancedColumn : ColumnDesign {
             punchingCheck = punchingCheck,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelWeightPerMeter = steelWeightPerMeter,
-            steelKg = takeoff.steelKg,
+            // Withheld, not stale: a refused column must not contribute a steel weight to a BOQ, because the quantity
+            // is what the engineer prices. SBCAdvancedColumn already answers 0.0 on its own refusal path.
+            steelWeightPerMeter = if (secondOrderStable) steelWeightPerMeter else 0.0,
+            // The takeoff is the same quantity through the one home the member's steel now has, so the refusal gates
+            // it too: a refused column that zeroed one steel field and priced the other would put the bars in the BOQ
+            // through the newer door while the page said the design stopped.
+            steelKg = if (secondOrderStable) takeoff.steelKg else 0.0,
             concreteM3 = takeoff.concreteVolumeM3,
+
             concreteVolumePerMeter = concreteVolumePerMeter,
             // A short column has no second-order ratio to report: the magnifiers above are 1.0 and a row saying "1.00,
             // not above 1.4" would be noise. A slender column reports the ratio it actually designed with.
             secondOrderDelta = if (short) null else secondOrderDelta,
             secondOrderOk = secondOrderOk,
             secondOrderStable = secondOrderStable,
-            designMomentX = if (short) null else MxDesign,
-            designMomentY = if (short) null else MyDesign,
+            // A column past 0.75 Pc has no finite magnifier, so it has no design moment either. The 10.0 the
+            // magnifier falls back on is a marker, not a number, and a row built from it reads as a computed value.
+            designMomentX = if (short || !secondOrderStable) null else MxDesign,
+            designMomentY = if (short || !secondOrderStable) null else MyDesign,
             // The input that produced the magnifiers and both critical loads they were formed from, so the page and the
             // report can print which beta_dns and which axis gave the delta.
             betaDnsUsed = betaDns,
