@@ -51,9 +51,10 @@ class ACIAdvancedSlab(
      * reads it, and the cover it is given is the exposure row the caller named, never a literal.
      *
      * The bar is a parameter and it is the bar DIAMETER, not the radius - the helper halves it, because d is the depth
-     * to the centroid of the tension steel. Every site passes the diameter its own line has always assumed (Dia 12,
-     * Dia 16, Dia 6), which is the number the old literal took half of, so d does not move; the sibling row replaces
-     * the argument with the diameter the region's design chose.
+     * to the centroid of the tension steel. Every site passes a bar: the seed constant its own line has always assumed
+     * ([SEED_BAR_SLAB_MM], [SEED_BAR_DROP_MM], [SEED_BAR_TOPPING_MM]) to form the first As, and then the diameter the
+     * design chose, so the depth a result reports is the depth of the section that was designed. The punching sites
+     * take the bar as an argument, because the bar is chosen in the flexure design and the punching check runs after it.
      */
     private fun effectiveDepth(thicknessMm: Double, coverMm: Double, barMm: Double): Double =
         thicknessMm - coverMm - barMm / 2.0
@@ -70,6 +71,17 @@ class ACIAdvancedSlab(
 
         // أقطار السيخ المتاحة (مم) - قياس متري
         val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+
+        /**
+         * The bar each site assumes BEFORE the design chooses one, in mm. They are the diameters the sites' own
+         * lines have always carried - a Dia 12 slab bar, a Dia 16 drop bar, a Dia 6 topping bar - and they are a
+         * SEED, not a design decision: every site forms its first As on its seed, chooses a bar, and then re-forms
+         * its effective depth on the bar the design chose. Each site does that once and says in a comment that it
+         * is one pass and not a fixed point.
+         */
+        const val SEED_BAR_SLAB_MM = 12.0
+        const val SEED_BAR_DROP_MM = 16.0
+        const val SEED_BAR_TOPPING_MM = 6.0
     }
 
     // ============================================================
@@ -150,15 +162,20 @@ class ACIAdvancedSlab(
         val deflectionCheck: DeflectionCheckResult? = null
 
         // فحص قص الاختراق (للبلاطات المسطحة والوافل)
+        // The punching section passes through the steel the flexure design placed, so the check runs after that design
+        // and takes its bar: d is formed on the bar the design chose, not on a bar this check assumed. Both paths below
+        // always choose one (selectEconomicalBar returns a diameter), so the argument is a real number; a design that
+        // somehow returned none would carry NaN into the comparison below, which reads not-safe rather than safe.
         val punchingCheck = when (slabType) {
             // The page enters the panel in metres; checkPunchingShear works in millimetres throughout, so the
             // panel is converted here. Feeding metres made the net loaded area negative for any normal panel,
             // which turned the demand negative and the check into a silent pass.
             is SlabType.FlatPlate -> checkPunchingShear(
                 slabType.thickness, slabType.columnSize, slabType.columnSize,
-                slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, fcPrime, totalLoad
+                slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, fcPrime, totalLoad,
+                flexureResult.barDiameter
             )
-            is SlabType.FlatSlab -> checkPunchingShearWithDrop(slabType, fcPrime, totalLoad)
+            is SlabType.FlatSlab -> checkPunchingShearWithDrop(slabType, fcPrime, totalLoad, flexureResult.barDiameter)
             is SlabType.Waffle -> null // early-returned sourced review has no punching assessment
             else -> null
         }
@@ -309,19 +326,28 @@ class ACIAdvancedSlab(
 
         // تصميم التسليح للحالة الحرجة (شريط العمود - سالب عادةً يتحكم)
         val muMax = maxOf(muCsNeg, muCsPos, muMsNeg, muMsPos)
-        // Cover from the exposure row the caller named; the Dia 12 bar is the one this site has always carried, and
-        // the sibling row's work is to pass the bar the flexure design chose for this slab instead.
-        val d = effectiveDepth(h, coverMm, 12.0)
+        // Cover from the exposure row the caller named. The bar is chosen AFTER the depth is formed, so the depth is
+        // formed twice: once on the Dia 12 seed to get an As to choose a bar from, and once on the bar this design
+        // chose. ONE PASS, not a fixed point - the bar is not re-chosen at the second depth, so nothing here is
+        // iterated to convergence, and the seed survives only as the depth the first As was computed at.
+        val dSeed = effectiveDepth(h, coverMm, SEED_BAR_SLAB_MM)
 
         // حساب Rn و ρ بطريقة ACI Rn-ρ
+        val (_, asSeed, _) = computeRnRho(muMax, fcPrime, fy, dSeed)
+
+        // اختيار القضبان - بديل اقتصادي وأكثر أماناً
+        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asSeed, h)
+        val (safeBar, safeSpacing, safeAs) = selectSafestBar(asSeed, h)
+
+        // The chosen bar forms the depth the numbers below are computed at.
+        val d = effectiveDepth(h, coverMm, ecoBar)
         val (rho, asRequired, Rn) = computeRnRho(muMax, fcPrime, fy, d)
 
         codeNotes.add(String.format("Critical: M=%.2f kN.m/m → Rn=%.2f, ρ=%.5f", muMax, Rn, rho))
         codeNotes.add(String.format("As_req = %.1f mm²/m", asRequired))
-
-        // اختيار القضبان - بديل اقتصادي وأكثر أماناً
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, h)
-        val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, h)
+        codeNotes.add(String.format(
+            "Effective depth: d=%.0f mm on the chosen Φ%.0f bar (the Φ%.0f seed gave As=%.1f mm²/m before the bar was chosen)",
+            d, ecoBar, SEED_BAR_SLAB_MM, asSeed))
 
         codeNotes.add(String.format("Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m", ecoBar, ecoSpacing, ecoAs))
         codeNotes.add(String.format("Safest:    Φ%.0f @ %.0fmm → As=%.0f mm²/m", safeBar, safeSpacing, safeAs))
@@ -432,31 +458,41 @@ class ACIAdvancedSlab(
         val muMsPos = 0.40 * Mpos / middleStripWidth
 
         // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
-        // Cover from the named exposure row. The bars stay the diameters these two regions have always carried -
-        // a Dia 16 for the drop and a Dia 12 for the slab beside it, which is what the old 8.0 and 6.0 took half of -
-        // and the sibling row replaces each with the bar the design chose for that region.
-        val dDrop = effectiveDepth(hTotal, coverMm, 16.0)
-        val dSlab = effectiveDepth(h, coverMm, 12.0)
+        // Cover from the named exposure row. Both regions are seeded on the diameters their own lines have always
+        // carried - a Dia 16 for the drop and a Dia 12 for the slab beside it - and both are then re-formed on the
+        // bar this design chose. ONE PASS, not a fixed point: the bar is not re-chosen at the second depths.
+        val dDropSeed = effectiveDepth(hTotal, coverMm, SEED_BAR_DROP_MM)
+        val dSlabSeed = effectiveDepth(h, coverMm, SEED_BAR_SLAB_MM)
 
         // تصميم العزم السالب (منطقة البلاطة المنخفضة - d أكبر)
         val muNegMax = max(muCsNeg, muMsNeg)
-        val (rhoNeg, asNeg, RnNeg) = computeRnRho(muNegMax, fcPrime, fy, dDrop)
+        val (_, asNegSeed, _) = computeRnRho(muNegMax, fcPrime, fy, dDropSeed)
 
         // تصميم العزم الموجب (منطقة البلاطة - d أصغر)
         val muPosMax = max(muCsPos, muMsPos)
+        val (_, asPosSeed, _) = computeRnRho(muPosMax, fcPrime, fy, dSlabSeed)
+
+        // اختيار القضبان على أكبر تسليح مطلوب من الجولة الأولى
+        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(max(asNegSeed, asPosSeed), hTotal)
+        val (safeBar, safeSpacing, safeAs) = selectSafestBar(max(asNegSeed, asPosSeed), hTotal)
+
+        // The chosen bar forms both depths, and every number below is computed at them.
+        val dDrop = effectiveDepth(hTotal, coverMm, ecoBar)
+        val dSlab = effectiveDepth(h, coverMm, ecoBar)
+        val (rhoNeg, asNeg, RnNeg) = computeRnRho(muNegMax, fcPrime, fy, dDrop)
         val (rhoPos, asPos, RnPos) = computeRnRho(muPosMax, fcPrime, fy, dSlab)
 
         codeNotes.add(String.format("Mo=%.1f kN.m → M-=%.1f, M+=%.1f", Mo, Mneg, Mpos))
         // Locale.US so the printed Rn is the number the drop design test parses.
         codeNotes.add(String.format(java.util.Locale.US, "Neg (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dDrop, RnNeg, asNeg))
         codeNotes.add(String.format("Pos (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dSlab, RnPos, asPos))
+        codeNotes.add(String.format(
+            "Effective depths on the chosen Φ%.0f bar: drop d=%.0f mm (Φ%.0f seed), slab d=%.0f mm (Φ%.0f seed)",
+            ecoBar, dDrop, SEED_BAR_DROP_MM, dSlab, SEED_BAR_SLAB_MM))
 
         // أكبر تسليح مطلوب يحدد النتيجة
         val asRequired = max(asNeg, asPos)
         val dDesign = if (asNeg >= asPos) dDrop else dSlab
-
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, hTotal)
-        val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, hTotal)
 
         codeNotes.add(String.format("Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m", ecoBar, ecoSpacing, ecoAs))
         codeNotes.add(String.format("Safest:    Φ%.0f @ %.0fmm → As=%.0f mm²/m", safeBar, safeSpacing, safeAs))
@@ -626,11 +662,10 @@ class ACIAdvancedSlab(
     ): SlabDesignResult {
         val codeNotes = mutableListOf<String>()
         val warnings = mutableListOf<String>()
-        // The topping bar is a literal on both pages and the two literals disagree: ACIAdvancedSlab subtracts half of a
-        // Dia 6 bar on this line, SBCAdvancedSlab subtracts half of a Dia 12 for the same member. Neither literal is
-        // defended by anything in this code, so both stay exactly as they are and the bar row
-        // (todo-01M93MND5S4BMGKENW8PP99B9G) settles it for both by taking the region's chosen bar.
-        val d = effectiveDepth(toppingThickness, coverMm, 6.0)
+        // The topping bar is chosen below, after this depth is formed, so the depth is formed twice: on the Dia 6 seed
+        // this line has always carried, and then on the bar the topping design chose. ONE PASS, not a fixed point - the
+        // bar is not re-chosen at the second depth. The seed is only the depth the first As was computed at.
+        val dSeed = effectiveDepth(toppingThickness, coverMm, SEED_BAR_TOPPING_MM)
         val b = 1000.0
         val span_m = ribSpacing / 1000.0
 
@@ -652,7 +687,7 @@ class ACIAdvancedSlab(
         // maximum spacing is 3h and its minimum is 100 mm, and at h = 15 those cross. The clamp is right and the value
         // reaching it is wrong: this section does not exist, so it is refused before any bar is chosen rather than
         // clamped into looking like a design.
-        if (d <= 0.0) {
+        if (dSeed <= 0.0) {
             warnings.add(String.format(
                 "ACI 318 Table 7.3.1.1: a topping of %.0f mm leaves no effective depth (h - 20 mm cover - db/2), so no bar can be detailed and no shear capacity exists. %.0f mm is required here and nothing is designed",
                 toppingThickness, requiredThickness))
@@ -673,8 +708,15 @@ class ACIAdvancedSlab(
         // عزم التغطية: Mu = wu × L² / 10 (مستمرة)
         val Mu = wu * span_m * span_m / 10.0  // kN.m/m
 
+        val (_, asSeed, _) = computeRnRho(Mu, fcPrime, fy, dSeed)
+        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asSeed, toppingThickness)
+
+        // The chosen bar forms the depth every number below is computed at.
+        val d = effectiveDepth(toppingThickness, coverMm, ecoBar)
         val (rho, asRequired, Rn) = computeRnRho(Mu, fcPrime, fy, d)
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, toppingThickness)
+        codeNotes.add(String.format(
+            "Topping effective depth: d=%.0f mm on the chosen Φ%.0f bar (the Φ%.0f seed gave As=%.1f mm²/m)",
+            d, ecoBar, SEED_BAR_TOPPING_MM, asSeed))
 
         // ACI 318 22.5.5.1: the shear the topping carries into the rib, against the capacity it was given. Vu was
         // computed nowhere before, so the capacity had nothing to be compared with and the result said safe anyway.
@@ -752,14 +794,15 @@ class ACIAdvancedSlab(
         panelL: Double,      // مم - طول اللوحة
         panelW: Double,      // مم - عرض اللوحة
         fcPrime: Double,     // MPa
-        wu: Double           // kN/m² - الحمل التصميمي
+        wu: Double,          // kN/m² - الحمل التصميمي
+        barMm: Double        // مم - قطر السيخ الذي اختاره تصميم الانحناء (نصفه يدخل في العمق الفعال)
     ): PunchingShearCheckResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // Cover from the named exposure row; the Dia 12 bar is the one this punching site has always assumed, and
-        // the sibling row replaces it with the bar the design chose.
-        val d = effectiveDepth(h, coverMm, 12.0)
+        // Cover from the exposure row the caller named, and the bar the flexure design chose: the punching section
+        // passes through the steel that is actually there, so its depth is formed on that bar and not on a guess.
+        val d = effectiveDepth(h, coverMm, barMm)
         val lambda = 1.0  // ACI 22.6.5.2: λ=1 للخرسانة العادية
 
         // محيط الاختراق عند d/2 من وجه العمود - ACI 22.6.4
@@ -832,15 +875,16 @@ class ACIAdvancedSlab(
     private fun checkPunchingShearWithDrop(
         slab: SlabType.FlatSlab,
         fcPrime: Double,
-        wu: Double
+        wu: Double,
+        barMm: Double
     ): PunchingShearCheckResult {
         val hTotal = slab.thickness + slab.dropPanelThickness
         val dropSize = slab.dropPanelSize
         val colSize = slab.columnSize
-        // Cover from the named exposure row, the same row for both sections of the one slab; the Dia 12 bar is the
-        // one both sections have always assumed, and the sibling row gives each section its own chosen bar.
-        val dColumn = effectiveDepth(hTotal, coverMm, 12.0)
-        val dSlab = effectiveDepth(slab.thickness, coverMm, 12.0)
+        // Cover from the named exposure row, the same row for both sections of the one slab, and the bar the flexure
+        // design chose: both sections pass through the steel that design places.
+        val dColumn = effectiveDepth(hTotal, coverMm, barMm)
+        val dSlab = effectiveDepth(slab.thickness, coverMm, barMm)
         // The panel is entered in metres on the page and the punching arithmetic below works in millimetres.
         val panelLmm = slab.panelLength * 1000.0
         val panelWmm = slab.panelWidth * 1000.0
@@ -866,8 +910,8 @@ class ACIAdvancedSlab(
             )
         }
 
-        val atColumn = checkPunchingShear(hTotal, colSize, colSize, panelLmm, panelWmm, fcPrime, wu)
-        val outsideDrop = checkPunchingShear(slab.thickness, dropSize, dropSize, panelLmm, panelWmm, fcPrime, wu)
+        val atColumn = checkPunchingShear(hTotal, colSize, colSize, panelLmm, panelWmm, fcPrime, wu, barMm)
+        val outsideDrop = checkPunchingShear(slab.thickness, dropSize, dropSize, panelLmm, panelWmm, fcPrime, wu, barMm)
 
         val columnGoverns = atColumn.utilizationRatio >= outsideDrop.utilizationRatio
         val headline = if (columnGoverns) atColumn else outsideDrop
@@ -999,6 +1043,33 @@ class ACIAdvancedSlab(
     }
 
     /**
+     * The Rn-rho numbers at one effective depth: Rn, the ratio before and after the minimum, the steel that ratio
+     * asks for, and whether the section was past the point where the equation has a solution.
+     */
+    private data class RnRhoAt(
+        val rn: Double,
+        val rhoRaw: Double,
+        val rhoMin: Double,
+        val rhoFinal: Double,
+        val asRequired: Double,
+        val compressionFailure: Boolean
+    )
+
+    /**
+     * [RnRhoAt] at a given depth. [designFlexureRnRho] calls it twice - once at the seed depth to choose a bar and
+     * once at the depth the chosen bar gives - which is the one pass this row asked for, and not a fixed point.
+     */
+    private fun rnRhoAt(Mu: Double, fcPrime: Double, fy: Double, d: Double): RnRhoAt {
+        val b = 1000.0
+        val rn = Mu * 1e6 / (PHI_FLEXURE * b * d * d)
+        val discriminant = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+        val rho = if (discriminant > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant)) else 0.025
+        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
+        val rhoFinal = max(rho, rhoMin).coerceAtMost(0.025)
+        return RnRhoAt(rn, rho, rhoMin, rhoFinal, rhoFinal * b * d, discriminant <= 0)
+    }
+
+    /**
      * تصميم الانحناء بطريقة Rn-ρ مع تفاصيل كاملة
      */
     private fun designFlexureRnRho(
@@ -1011,40 +1082,35 @@ class ACIAdvancedSlab(
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // Cover from the named exposure row; the Dia 12 bar is the one this path has always assumed, and the
-        // sibling row replaces it with the bar the design chose.
-        val d = effectiveDepth(thickness, coverMm, 12.0)
+        // Cover from the exposure row the caller named. The bar is chosen after the depth is formed, so the depth is
+        // formed twice: once on the Dia 12 seed to get an As to choose a bar from, and once on the bar the design
+        // chose. ONE PASS, not a fixed point - the bar is not re-chosen at the second depth.
         val b = 1000.0
-        val Mu_Nmm = Mu * 1e6
+        val seed = rnRhoAt(Mu, fcPrime, fy, effectiveDepth(thickness, coverMm, SEED_BAR_SLAB_MM))
 
-        // Rn calculation
-        val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
+        // Bar selection - economical
+        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(seed.asRequired, thickness)
+        // Bar selection - safest (next size up)
+        val (safeBar, safeSpacing, safeAs) = selectSafestBar(seed.asRequired, thickness)
+
+        // The chosen bar forms the depth every number below is computed at.
+        val d = effectiveDepth(thickness, coverMm, ecoBar)
+        val at = rnRhoAt(Mu, fcPrime, fy, d)
+        val Rn = at.rn
+        val rho = at.rhoRaw
+        val rhoMin = at.rhoMin
+        val rhoFinal = at.rhoFinal
+        val asRequired = at.asRequired
+        if (at.compressionFailure) warnings.add("ACI 22.2: Compression failure - increase slab depth")
 
         // β₁ - ACI 22.2.2.4.1
         val beta1 = computeBeta1(fcPrime)
         codeNotes.add(String.format("Rn = Mu/(φbd²) = %.2f MPa", Rn))
         codeNotes.add(String.format("β₁ = %.3f (ACI 22.2.2.4.1)", beta1))
-
-        // ρ from Rn
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (discriminant > 0) {
-            (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
-        } else {
-            warnings.add("ACI 22.2: Compression failure - increase slab depth")
-            0.025
-        }
-
-        // Min steel - ACI 7.6.1.1
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        val rhoFinal = max(rho, rhoMin).coerceAtMost(0.025)
-        val asRequired = rhoFinal * b * d
-
         codeNotes.add(String.format("ρ=%.5f, ρ_min=%.5f, ρ_final=%.5f", rho, rhoMin, rhoFinal))
-
-        // Bar selection - economical
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, thickness)
-        // Bar selection - safest (next size up)
-        val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, thickness)
+        codeNotes.add(String.format(
+            "Effective depth: d=%.0f mm on the chosen Φ%.0f bar (the Φ%.0f seed gave As=%.1f mm²/m)",
+            d, ecoBar, SEED_BAR_SLAB_MM, seed.asRequired))
 
         codeNotes.add(String.format("As_req = %.1f mm²/m", asRequired))
         codeNotes.add(String.format("Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m", ecoBar, ecoSpacing, ecoAs))
@@ -1063,7 +1129,7 @@ class ACIAdvancedSlab(
             barSpacing = ecoSpacing,
             minThickness = 0.0,
             shearCapacity = Vc,
-            isSafe = discriminant > 0,
+            isSafe = !at.compressionFailure,
             utilizationRatio = Rn / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
             warnings = warnings,
             codeNotes = codeNotes
