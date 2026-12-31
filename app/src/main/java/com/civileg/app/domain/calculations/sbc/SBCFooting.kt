@@ -656,6 +656,14 @@ class SBCFooting : FootingDesign {
         // SBC 304 closely follows ACI 318 - inverted-beam statics (SBC-COMB-1..4 port)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // The two codes answer a perimeter cut by a free edge differently, and a reader comparing this page with the ECP
+        // one has to be told which is which rather than left to guess that one of them is wrong.
+        codeNotes.add(
+            "A critical perimeter cut by a free edge is taken here on the reduced perimeter that fits, with alpha_s = 20 " +
+                "where more than one edge cuts it (SBC 304 22.6.5.3, Table 22.6.5.2). ECP 203 refuses that section instead: " +
+                "4-2-2-3 draws an interior, an edge and a corner column and no shape cut by two opposite edges. Each page " +
+                "follows its own code."
+        )
         val p1Working = service1
         val p2Working = service2
         val totalWorkingLoad = p1Working + p2Working
@@ -673,6 +681,20 @@ class SBCFooting : FootingDesign {
         // matching the ACI engine; rounding to 50mm up partly compensates)
         val requiredArea = totalWorkingLoad / soilBearingCapacity
         val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0
+        // A footing narrower than the column it carries is not a design: the column overhangs both side edges, the
+        // punching perimeter is cut where there is no concrete, and every row below would describe a shape that cannot be
+        // built. Refused with the two numbers, so the reader knows what to change. A footing the column does fit is not
+        // refused: a section cut by a free edge is taken on the reduced perimeter that fits (22.6.5.3, Table 22.6.5.2).
+        val widestColumnMm = maxOf(columnWidth, col2Width)
+        InputGuard.require(
+            footingWidth >= widestColumnMm,
+            String.format(
+                "SBC: the plan width %.0f mm comes from the bearing area and is less than the column width %.0f mm, so the " +
+                    "column overhangs both side edges and the punching section has no concrete to sit on. No footing is " +
+                    "issued: widen the plan, reduce the column, or raise the bearing capacity so the plan can be wider.",
+                footingWidth, widestColumnMm
+            )
+        )
 
         val actualArea = footingLength * footingWidth / 1e6
         val soilPressure = totalWorkingLoad / actualArea

@@ -518,6 +518,14 @@ class ACIFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // The two codes answer a perimeter cut by a free edge differently; a reader comparing this page with the ECP one
+        // has to be told which is which rather than left to guess that one of them is wrong.
+        codeNotes.add(
+            "A critical perimeter cut by a free edge is taken here on the reduced perimeter that fits, with alpha_s = 20 " +
+                "where more than one edge cuts it (ACI 318 22.6.5.3, Table 22.6.5.2). ECP 203 refuses that section instead: " +
+                "4-2-2-3 draws an interior, an edge and a corner column and no shape cut by two opposite edges. Each page " +
+                "follows its own code."
+        )
         val code = DesignCode.ACI
         val factor = loadCombination.getFactorForCode(code)
         val p1Working = service1
@@ -538,6 +546,20 @@ class ACIFooting : FootingDesign {
         val requiredArea = totalWorkingLoad / soilBearingCapacity
         val effectiveDepth = footingDepth - getMinCover() - 10.0
         val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0  // round up to 50mm
+        // A footing narrower than the column it carries is not a design: the column overhangs both side edges, the
+        // punching section sits on no concrete, and every row below describes a shape that cannot be built. Refused with
+        // the two numbers. A footing the column does fit is not refused, and the width between the column and column + d
+        // keeps the warning below rather than becoming a refusal.
+        val widestColumnMm = maxOf(columnWidth, col2Width)
+        InputGuard.require(
+            footingWidth >= widestColumnMm,
+            String.format(
+                "ACI: the plan width %.0f mm comes from the bearing area and is less than the column width %.0f mm, so the " +
+                    "column overhangs both side edges and the punching section has no concrete to sit on. No footing is " +
+                    "issued: widen the plan, reduce the column, or raise the bearing capacity so the plan can be wider.",
+                footingWidth, widestColumnMm
+            )
+        )
         // The bearing area sets the width, and this engine has nothing else that may set it. The punching critical
         // section sits d/2 from the column face (ACI 318M-14 22.6.4.1), so a width below column + d puts that section
         // outside the footing, where both side edges clip it, and checkPunchingShear here takes no edge distances and
