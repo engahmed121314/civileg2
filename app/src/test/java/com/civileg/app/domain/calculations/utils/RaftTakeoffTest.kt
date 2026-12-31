@@ -15,10 +15,10 @@ class RaftTakeoffTest {
             RaftFoundationEngine.Column(1000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0),
             RaftFoundationEngine.Column(5000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0)
         ),
-        150.0, 25.0, 360.0, DesignCode.ECP, 50.0,
-        // 6-7-3-2 selects the method before there is a strip design to take off, so the soil modulus is entered:
-        // 5 MPa gives Kr 1.467 / 0.733, RIGID by condition (a) (RaftFoundationEngineTest records the hand check).
-        esoilMpa = 5.0,
+        // ACI, not ECP: these tests are about the bar cut and the bill, not about the clause that decides whether a
+        // raft may be analysed as strips at all. Under ECP there is no design to take off (RaftFoundationEngineTest
+        // pins the withholding), so the fixture runs on the lane that still produces one.
+        150.0, 25.0, 360.0, DesignCode.ACI, 50.0,
         stockLengthMm = stock
     )
 

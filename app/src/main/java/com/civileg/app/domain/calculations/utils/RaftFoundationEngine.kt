@@ -205,13 +205,16 @@ object RaftFoundationEngine {
         // 6-7-3-2 is not a caveat on the method, it is what chooses the method: while it cannot run, the strip design is not
         // produced at all. Geometry, contact pressure, punching, the rigidity check and the lifting verdict are.
         val rigidity = rigidityCheck(input)
-        val stripRefusal: String? = if (input.code == DesignCode.ECP && rigidity.status == RigidStatus.NOT_ASSESSED)
-            "Strip design withheld: ECP 203 6-7-3-2 decides whether the rigid method applies, and it cannot run until " +
-                when {
-                    rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K are entered."
-                    rigidity.krX == null -> "Esoil is entered."
-                    else -> "K is entered."
-                } + " Moments, steel, the bar schedule and the quantities are not issued from a method the code has not selected yet."
+        // ECP 203 6-7-3-1 does not permit a raft to be analysed as beams (6-3), nor as 6-2-6 slabs, nor as 6-2-5 flat
+        // slabs. 6-7-3-2 buys a rigid raft a linear contact pressure - not an analysis - and a raft that fails it is
+        // analysed as a flexible plate under 6-7-3-3, which this page does not perform. So under ECP there is no method
+        // behind the strip model at all: nothing is issued from it. Geometry, contact pressure, punching, the rigidity
+        // check and the verdict stay; moments, steel, the schedule and the quantities do not.
+        val stripRefusal: String? = if (input.code == DesignCode.ECP)
+            "Strip design withheld: ECP 203 6-7-3-1 does not permit a raft to be analysed as beams (6-3), as 6-2-6 " +
+                "slabs or as 6-2-5 flat slabs. 6-7-3-2 gives a rigid raft a linear contact pressure, which is not an " +
+                "analysis, and a raft that fails it needs the flexible-plate analysis of 6-7-3-3, which this page " +
+                "does not perform. Moments, steel, the bar schedule and the quantities are not issued."
         else null
         if (stripRefusal != null) notes += stripRefusal
         if (input.stockLengthMm == null) notes +=
@@ -291,9 +294,10 @@ object RaftFoundationEngine {
             }
         }
 
-        notes += "Conventional (rigid) method, statics only; the raft is taken as stiff compared with the soil, so the contact pressure under it is linear. Punching is checked without shear reinforcement; edge strips and cantilevers are not part of this model."
+        if (input.code != DesignCode.ECP)
+            notes += "Conventional (rigid) method, statics only; the raft is taken as stiff compared with the soil, so the contact pressure under it is linear. Punching is checked without shear reinforcement; edge strips and cantilevers are not part of this model."
         when (input.code) {
-            DesignCode.ECP -> notes += "ECP 203 6-7-3: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-3-1); the rigid method applies when a 6-7-3-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis."
+            DesignCode.ECP -> notes += "ECP 203 6-7-3-1: a raft follows the relative stiffness of the foundation and the soil, and neither a 6-2-6 slab analysis, a 6-2-5 flat-slab analysis nor a 6-3 beam analysis is permitted for it. 6-7-3-2 (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b) is what makes the contact pressure linear; it does not select a method for the structure. A raft that fails it is analysed as a flexible plate under 6-7-3-3."
             DesignCode.SBC -> notes += "SBC 304: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
@@ -323,7 +327,10 @@ object RaftFoundationEngine {
         val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }
         if (rigidity.note.isNotBlank()) notes += rigidity.note
         // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-3-2 is met (ECP).
-        val safe = checksOk && (rigidity.status == RigidStatus.RIGID || rigidity.status == RigidStatus.NOT_REQUIRED)
+        // strips.all{} is true on an empty list, so a withheld design must not pass here: with no analysis there is no
+        // design to call safe, whatever the checks that could still run say.
+        val safe = stripRefusal == null && checksOk &&
+            (rigidity.status == RigidStatus.RIGID || rigidity.status == RigidStatus.NOT_REQUIRED)
         return Result(
             input.code, h, cover, dPunch, sc, fc, netAllow, bearingOk, contactOk,
             strips, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk, stripRefusal

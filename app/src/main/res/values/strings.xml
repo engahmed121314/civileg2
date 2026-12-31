@@ -4052,6 +4052,7 @@
     <string name="raft_col_depth">Col. depth (y)</string>
     <string name="raft_err_fields">Check the raft, soil and material fields: every one must be a number greater than zero</string>
     <string name="raft_err_columns">Complete every column: coordinates, size, Pu and Ps</string>
+    <string name="raft_withheld" formatted="false">Strip design withheld: the code does not permit this analysis on this page</string>
     <string name="raft_safe">Design is safe</string>
     <string name="raft_unsafe">Design is not safe, see the checks</string>
     <string name="raft_service_pressure">Service pressure (corners)</string>
