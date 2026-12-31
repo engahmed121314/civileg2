@@ -270,21 +270,7 @@ class PileFoundationViewModel @Inject constructor(
                 val cap = res.capResult
                 val reinf = res.pileReinforcement
 
-                val resultsMap = mapOf(
-                    "Ultimate Capacity" to "${"%.1f".format(capacity.ultimateCapacity)} kN",
-                    "Allowable Capacity" to "${"%.1f".format(capacity.allowableCapacity)} kN",
-                    "Shaft Resistance" to "${"%.1f".format(capacity.shaftResistance)} kN",
-                    "End Bearing" to "${"%.1f".format(capacity.endBearingResistance)} kN",
-                    "Group Efficiency" to "${"%.2f".format(group.efficiencyFactor)}",
-                    "Group Capacity" to "${"%.1f".format(group.groupCapacity)} kN",
-                    "Settlement" to "${"%.2f".format(settlement.totalSettlement)} mm",
-                    "Lateral Capacity (per pile)" to "${"%.1f".format(res.lateralCapacity)} kN",
-                    "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
-                    "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
-                    "Cap Steel (${com.civileg.app.domain.calculations.base.PileSteelBasis.CAP_NOTE})" to "${"%.1f".format(cap.steelWeight)} kg",
-                    "Pile Rebar" to reinf.barString,
-                    "Warnings" to (if (res.warnings.isEmpty()) "none" else res.warnings.joinToString("; "))
-                )
+                val resultsMap = pileResultsMap(res)
 
                 val safetyChecks = pileSafetyChecks(res)
 
@@ -403,13 +389,20 @@ internal fun pileSafetyChecks(res: PileDesignResult): List<GenericSafetyCheck> {
             )
         )
     }
+    // The row is the design's own verdict on the arrangement, not a demand against a capacity: it measured nothing,
+    // so it prints no numbers. NaN is the renderer's "no measurement" and prints as --- in both cells, where 0.00 /
+    // 0.00 beside PASS read as a comparison that was made and passed with nothing on either side.
     safetyChecks.add(
         GenericSafetyCheck(
             name = "Pile longitudinal steel",
             passed = res.pileReinforcement.isSafe,
-            calculated = 0.0,
-            limit = 0.0,
-            unit = ""
+            calculated = Double.NaN,
+            limit = Double.NaN,
+            unit = "",
+            reason = if (res.pileReinforcement.isSafe)
+                "The arrangement is in the schedule; this row carries the design's verdict on it and no demand-to-capacity ratio."
+            else
+                "The arrangement did not satisfy the design's own limits; the rebar row carries what it chose."
         )
     )
     // PILE-C2 (pile-02 form): the app's own rule, with no code cite - at or below 3D spacing
@@ -464,4 +457,41 @@ internal fun pileSafetyChecks(res: PileDesignResult): List<GenericSafetyCheck> {
         )
     }
     return safetyChecks
+}
+
+/**
+ * The summary rows the pile report prints above its check table.
+ *
+ * Pulled out of the export path so the rows that carry a number can be tested without a viewmodel: a row printing
+ * 0.00 for a check that never ran is exactly the kind of thing that regresses silently, and it did - the sheet printed
+ * "Settlement 0.00 mm" two lines above a warning saying settlement had not been run because Es was not entered.
+ */
+/** The settlement row: a number when the check ran, and the engine's own sentence when it did not. */
+internal fun settlementRowText(settlement: com.civileg.app.domain.calculations.base.PileSettlementResult): String =
+    if (settlement.computed) "${"%.2f".format(settlement.totalSettlement)} mm"
+    else (com.civileg.app.domain.calculations.base.pileSettlementNotRunLine(settlement) ?: "not run")
+
+internal fun pileResultsMap(res: PileDesignResult): Map<String, String> {
+    val capacity = res.capacityResult
+    val group = res.groupResult
+    val settlement = res.settlementResult
+    val cap = res.capResult
+    val reinf = res.pileReinforcement
+    return mapOf(
+        "Ultimate Capacity" to "${"%.1f".format(capacity.ultimateCapacity)} kN",
+        "Allowable Capacity" to "${"%.1f".format(capacity.allowableCapacity)} kN",
+        "Shaft Resistance" to "${"%.1f".format(capacity.shaftResistance)} kN",
+        "End Bearing" to "${"%.1f".format(capacity.endBearingResistance)} kN",
+        "Group Efficiency" to "${"%.2f".format(group.efficiencyFactor)}",
+        "Group Capacity" to "${"%.1f".format(group.groupCapacity)} kN",
+        // A settlement that did not run has no number. The row carries the engine's own sentence for why instead,
+        // so the sheet cannot print a measured-looking 0.00 mm above the warning that says it was not measured.
+        "Settlement" to settlementRowText(settlement),
+        "Lateral Capacity (per pile)" to "${"%.1f".format(res.lateralCapacity)} kN",
+        "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
+        "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
+        "Cap Steel (${com.civileg.app.domain.calculations.base.PileSteelBasis.CAP_NOTE})" to "${"%.1f".format(cap.steelWeight)} kg",
+        "Pile Rebar" to reinf.barString,
+        "Warnings" to (if (res.warnings.isEmpty()) "none" else res.warnings.joinToString("; "))
+    )
 }
