@@ -29,6 +29,57 @@ object BeamNoteArabic {
      * what the page does not do, and for the bar alternatives, which name no clause of their own and repeat
      * a choice the page already prints as bars.
      */
+    /**
+     * The advanced engines' traces: an Arabic label, then the expression exactly as the engine wrote it.
+     *
+     * Latin identifiers stay unreversed inside the Arabic line - bw, d, b_eff, K_bal, As - because they are the
+     * symbols the sheet and the report use, and a translated symbol would stop matching them. Where this file has no
+     * precedent for a term the label stays Latin rather than inventing one.
+     */
+    private val TRACE_LABELS = listOf(
+        "Beam Type: " to "نوع الكمرة: ",
+        "K_bal (" to "K_bal — معامل الانحناء المتوازن (",
+        "K (bw=" to "K — معامل الانحناء (bw=",
+        "Neutral axis in FLANGE (a=" to "المحور المتعادل داخل الشفة (a=",
+        "Neutral axis in WEB (a=" to "المحور المتعادل داخل الساق (a=",
+        "Cf (flange) = " to "قوة الشفة Cf = ",
+        "Mf (flange) = " to "عزم الشفة Mf = ",
+        "As_flange = " to "تسليح الشفة As_flange = ",
+        "M_web (remaining) = " to "العزم المتبقي للساق M_web = ",
+        "As_web = " to "تسليح الساق As_web = ",
+        "As_total = " to "إجمالي التسليح As_total = ",
+        "Required steel " to "التسليح المطلوب ",
+        "Bars need " to "الأسياخ تحتاج ",
+        "T-Section: b_eff=" to "مقطع T: b_eff=",
+        "L-Section: b_eff=" to "مقطع L: b_eff=",
+        "Eccentricity factor = " to "معامل اللامركزية = ",
+        "M_design (with eccentricity) = " to "عزم التصميم مع اللامركزية M_design = ",
+        "L/d = " to "النسبة L/d = ",
+        "Strut-and-Tie Model: lever arm z = " to "نموذج الشدادة والتيار: ذراع العزم z = ",
+        "As_flexure = " to "تسليح الانحناء As_flexure = ",
+        "Deep beam shear: Vn = " to "قص الكمرة العميقة Vn = ",
+        "Applied Vu = " to "القص المؤثر Vu = ",
+        "Moment coefficient = " to "معامل العزم = ",
+        "M_design = " to "عزم التصميم M_design = ",
+        "Moment redistribution " to "توزيع العزوم ",
+        "Redistributed section: Table 4-2 Rmax = " to "المقطع بعد التوزيع: جدول \u200e4-2\u200e Rmax = ",
+        "No moment redistribution: mu = " to "بدون توزيع عزوم: mu = ",
+        "TOP reinforcement at support" to "تسليح علوي عند المسند",
+        "BOTTOM reinforcement at midspan" to "تسليح سفلي عند منتصف البحر",
+        "Span " to "البحر ",
+        "Minimum reinforcement applied: ρ_min = " to "طُبِّق أقل حديد: ρ_min = ",
+        "Section exceeds Table 4-2 Rmax = " to "المقطع يتجاوز Rmax من جدول \u200e4-2\u200e = ",
+        "ECP 203-2025: clause 6-3-1-8" to "ECP 203-2025 البند \u200e6-3-1-8\u200e"
+    )
+
+    /** The trace's Arabic line, or null when the note is not one of the listed traces. */
+    private fun traceLabel(text: String): String? {
+        for ((english, arabic) in TRACE_LABELS) {
+            if (text.startsWith(english)) return arabic + text.removePrefix(english)
+        }
+        return null
+    }
+
     fun note(english: String): String? {
         val text = english.trim()
 
@@ -37,7 +88,44 @@ object BeamNoteArabic {
         if (text.contains("Printed, not checked")) return null
         if (text.startsWith("ECP 203 §")) return null
         if (text.startsWith("Economical: ") || text.startsWith("Safest: ")) return null
+
+        // ── The advanced engines' calculation traces ──
+        // Worded, not listed. A trace is "label: expression", and the Arabic is the label with the expression left
+        // exactly as the engine wrote it - Latin identifiers stay unreversed inside the line. Putting a trace on the
+        // deliberate-not-shown list would drop it from the Arabic card while the English report kept it, which makes
+        // the Arabic page thinner than the English one on the page whose point is that it shows its calculations.
+        traceLabel(text)?.let { return it }
         if (text.startsWith("PRELIMINARY: ")) return note(text.removePrefix("PRELIMINARY: "))
+
+        // ── The advanced engines' headings, and the sentences that are sentences ──
+        if (text.startsWith("ECP 203-2025 6-3-2: Deep Beam Design")) {
+            return "تصميم الكمرة العميقة — ECP 203-2025 البند \u200e6-3-2\u200e"
+        }
+        if (text.startsWith("ECP 203: Section 4-2 (Continuous Beam)")) {
+            return "كمرة مستمرة — ECP 203-2025 البند \u200e4-2\u200e"
+        }
+        if (text.startsWith("Deep beam design per ECP 203 §4-2-1-4")) {
+            return "تصميم الكمرة العميقة وفق ECP 203-2025 البند \u200e4-2-1-4\u200e (l/d ≤ 4 للكمرة المستمرة و≤ 5 للبسيطة)"
+        }
+        if (text.startsWith("Design as rectangular beam with b = b_eff = ")) {
+            return "يُصمَّم كمقطع مستطيل بعرض b = b_eff = " +
+                text.removePrefix("Design as rectangular beam with b = b_eff = ").trim()
+        }
+        if (text.startsWith("Design as T-section: flange part + web part")) {
+            return "يُصمَّم كمقطع T: جزء الشفة وجزء الساق، ويُجمع تسليح كل منهما"
+        }
+        if (text.startsWith("The bar rows and the effective depth do not settle")) {
+            return "صفوف الأسياخ والعمق الفعّال لا يستقران: زيادة الحديد تحتاج صفوفاً أكثر، والصفوف تخفض d، " +
+                "والمقطع أصغر من أن يخرج من هذه الحلقة. كبِّر المقطع أو قلِّل الحمل."
+        }
+        if (text.startsWith("Horizontal reinforcement (each face)")) {
+            return "تسليح أفقي على كل وجه: ρ_h = 0.0025، وأقصى تباعد d/2"
+        }
+        if (text.startsWith("Vertical reinforcement (each face)")) {
+            return "تسليح رأسي على كل وجه: ρ_v = 0.0015، وأقصى تباعد d/3"
+        }
+        if (text.startsWith("Horizontal: Ø")) return "أفقي: " + text.removePrefix("Horizontal: ")
+        if (text.startsWith("Vertical: Ø")) return "رأسي: " + text.removePrefix("Vertical: ")
 
         // ── A failed shear-review row, composed by the calculator as one line ──
         REVIEW_ROW.matchEntire(text)?.let { m ->
