@@ -225,7 +225,7 @@ class ECPColumn(
         val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
-        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
+        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة)
         // Use P-M interaction diagram for proper combined axial-flexural check
         //
         // ECP 203-2025 4-2-1-5 item 2: a moment may be neglected only when its OWN load eccentricity is below the

@@ -29,7 +29,7 @@ class ECPFooting : FootingDesign {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0 // kN/m³
-        // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
+        // معاملات التحميل حسب ECP 203-2025 معادلة 3-3: 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
         // The chapter 4 flexural minimum, ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d with that clause's own

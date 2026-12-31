@@ -565,7 +565,7 @@ class ECPTank : TankDesign {
 
         // تصميم التسليح الحلقي
         val fs = fy / GAMMA_S
-        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note, printed 3-3 — سوائل محصورة/خزانات)
+        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note — سوائل محصورة/خزانات)
         var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
 
         // تصميم التسليح العمودي (للانحناء) - K-method حسب ECP 203
@@ -747,7 +747,7 @@ class ECPTank : TankDesign {
         val asProvided = (1000.0 / spacing) * barArea
 
         // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
-        // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c)
+        // نفس معادلة قص البلاطات بالكود (Eq 4-29): qsu = 0.16*sqrt(fcu/gamma_c)
         val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
         val baseVu = totalPressure * shearArm  // kN/m
         val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
