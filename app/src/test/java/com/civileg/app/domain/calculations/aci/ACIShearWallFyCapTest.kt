@@ -34,16 +34,28 @@ class ACIShearWallFyCapTest {
         // Asserted on the page, not on a helper: the ACI engine has no shear helper of its own any more, and the
         // row and the bars a user reads are the shared SBC 304 function's. The entered fyv changes nothing the
         // page prints above 420 MPa, which is what the cap means.
+        // A special wall no longer carries the wall-shear row: 21.2.4.1's factor turns on the nominal moment strength,
+        // and this page reports no flexural capacity to give it, so the shared function states the condition as not
+        // assessed instead of printing a row at an assumed 0.75. What the cap still governs is the steel, and that is
+        // what the page prints, so the cap is asserted on the bars.
         val at420 = wall.designWall(wallInput(420.0))
         val at500 = wall.designWall(wallInput(500.0))
-        val row420 = at420.safetyChecks.first { it.name.startsWith("Wall shear") }
-        val row500 = at500.safetyChecks.first { it.name.startsWith("Wall shear") }
-
-        assertTrue("the steel must actually carry shear for this to mean anything", row420.limit > 0.0)
-        assertEquals("phi Vn must not credit yield above the 420 MPa row", row420.limit, row500.limit, 1e-9)
         assertEquals("the bar diameter the page prints", at420.horizontalReinforcement.diameter,
             at500.horizontalReinforcement.diameter)
         assertEquals("the bar spacing the page prints", at420.horizontalReinforcement.spacing,
             at500.horizontalReinforcement.spacing)
+        assertEquals("and the area it prints", at420.horizontalReinforcement.providedArea,
+            at500.horizontalReinforcement.providedArea, 1e-9)
+        assertTrue("the steel must actually carry shear for this to mean anything",
+            at420.horizontalReinforcement.providedArea > 0.0)
+
+        // The ordinary wall keeps the row, so the cap is asserted there on the capacity itself: the same 420 limit
+        // with a row that exists, which is the assertion this test was written for.
+        val ordinary420 = wall.designWall(wallInput(420.0).copy(wallType = WallType.ORDINARY))
+        val ordinary500 = wall.designWall(wallInput(500.0).copy(wallType = WallType.ORDINARY))
+        val row420 = ordinary420.safetyChecks.first { it.name.startsWith("Wall shear") }
+        val row500 = ordinary500.safetyChecks.first { it.name.startsWith("Wall shear") }
+        assertTrue("the steel must actually carry shear for this to mean anything", row420.limit > 0.0)
+        assertEquals("phi Vn must not credit yield above the 420 MPa row", row420.limit, row500.limit, 1e-9)
     }
 }

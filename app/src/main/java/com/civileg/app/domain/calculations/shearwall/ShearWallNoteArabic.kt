@@ -46,6 +46,24 @@ object ShearWallNoteArabic {
                 "phi = ${it.groupValues[3]}، phi Mn = ${it.groupValues[4]} ك.ن.م (Mu = ${it.groupValues[5]})، " +
                 "phi Pn,max = 0.65 × 0.80 Po = ${it.groupValues[6]} ك.ن.$strength"
         },
+        // The three lines the ACI wall page gained when it stopped reporting a flexural capacity it cannot defend,
+        // and when a wall the shared layout declines took the code minimum. Each is matched on its opening words and
+        // worded whole, because the tail is a sentence rather than a value: a rule that tried to capture the sentence
+        // would print English inside Arabic.
+        rule("""^Axial \(SBC 304 22\.4\.2\.1\):.*$""") {
+            "المحوري (SBC 304 بند 22.4.2.1): phi Pn,max = 0.65 × 0.80 Po، وPo من المساحة الكلية والتسليح الموفَّر. " +
+                "قدرة الانحناء غير مُبلَّغ عنها في هذه الصفحة، وسبب ذلك مذكور في قائمة ما لم يُحسب."
+        },
+        rule("""^Flexure \(ACI 318\):.*$""") {
+            "الانحناء (ACI 318): لا يوجد في التطبيق نموذج انحناء لحائط قص بمواصفات ACI. تسليح الشد الانحنائي توزيع " +
+                "على طول الحائط، والمقطع الوحيد الذي يستطيع هذا المحرك تكوينه يقع عند d = 0.8 Lw، وهو عمق بند 11.5.4.2 " +
+                "للقص في المستوى وليس عمقاً انحنائياً، فلا تُطبع Mu/phiMn ولا phiMn. البند مذكور هنا بلا رقم."
+        },
+        rule("""^Vertical reinforcement \(ACI 318 18\.10\.2\.1.*$""") {
+            "التسليح الرأسي (ACI 318 بند 18.10.2.1، وبند 11.6.2.1 مع 11.7.2.1 للحائط العادي): الأسياخ هي الحد الأدنى " +
+                "الذي يشترطه الكود، rho_v لا تقل عن 0.0025 والتباعد لا يزيد عن الأقل من lw/3 و3h و450 مم. اختيارها من " +
+                "الحمل يحتاج نموذج الانحناء الذي لا تحتويه هذه الصفحة."
+        },
         rule("""^Flexure and axial: (.+)$""") { m ->
             "الانحناء والمحوري: " + flexureReason(m.groupValues[1])
         },
