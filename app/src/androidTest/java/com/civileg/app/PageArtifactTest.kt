@@ -3733,8 +3733,24 @@ class PageArtifactTest {
             k.tap(design)
             val moved = k.textChanged(beforeDesign, 120000)
             if (!moved) {
-                k.failures += "DESIGN " + (s.design ?: s.designText) +
-                    ": the page showed the same text after the design tap within 120s"
+                // A page that did nothing and a sample that could not see what the page did are different findings,
+                // and this reported the second as the first. screenTexts() reads only the composed nodes, so a result
+                // card in a lazy item below the viewport is invisible to it: the retaining wall's run said "the page
+                // showed the same text after the design tap" over a page whose dump carried "PRELIMINARY - DESIGN
+                // FAILS" at five offsets and whose report was eight pages long. The walk answers the same question
+                // against everything the page holds, and the failure says which of the two it is - still a failure,
+                // because a case that cannot see a design that ran is a case to fix, not a page to blame.
+                val ranAnywhere = k.changedAnywhere(beforeDesign, "design-sample-after-tap")
+                k.toTop()
+                k.failures += if (ranAnywhere)
+                    "DESIGN SAMPLE " + (s.design ?: s.designText) +
+                        ": the page holds text it did not hold before the design tap, but nothing it composed at the " +
+                        "viewport changed - so the design ran and this case could not see it. The walk is in " +
+                        "design-sample-after-tap.txt. That is the case's sampling, not a page that did nothing"
+                else
+                    "DESIGN " + (s.design ?: s.designText) +
+                        ": the page showed the same text after the design tap within 120s, and the walk found nothing " +
+                        "new anywhere on the page either"
             }
             // The result, not the movement: a refusal changes the page's text too - an error line appears - so a case
             // that only checks for movement records a refused design as a design. This is the assertion waffle needed

@@ -1498,6 +1498,40 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
 
     /**
+     * Whether the page holds any text it did not hold before, walking the whole page to find out.
+     *
+     * [screenTexts] reads only the nodes Compose has composed, and a result card that lands in a lazy item below the
+     * viewport is not composed until the page is walked. A case that asks "did the design change the page" against
+     * the composed tree therefore reports a design that ran as a design that did nothing, whenever the result lands
+     * below the fold - the retaining wall's run reported exactly that over a page whose own dump carried
+     * "PRELIMINARY - DESIGN FAILS" at five offsets and whose report was eight full pages.
+     *
+     * The walk writes <name>.txt, the same dump every other step writes, so the next reader can see what the page
+     * held when the case said it saw nothing.
+     */
+    fun changedAnywhere(before: Set<String>, name: String): Boolean {
+        val body = dump(name)
+        val withoutMarks = { t: String -> com.civileg.app.utils.BidiText.withoutMarks(t) }
+        val beforeTexts = before.map(withoutMarks).toSet()
+        val walked = body.lineSequence()
+            .filterNot { it.startsWith("#") || it.isBlank() }
+            .map { line ->
+                // A row is "snap=N top=T left=L <text>"; a text that contains a newline continues on the next line
+                // with no prefix, and a row whose node reported no bounds is marked and kept, so both are read as
+                // their own line rather than dropped.
+                val parts = line.split(" ", limit = 4)
+                val text = if (parts.size == 4 && parts[0].startsWith("snap=")) parts[3] else line
+                // A text seen at more than one place carries "[+N more]" on its first line. That suffix is the
+                // dump's own bookkeeping, not content, and comparing it as content would read a page that did not
+                // move as a page that gained a line.
+                text.replace(Regex("\\s*\\[\\+\\d+ more\\]$"), "")
+            }
+            .map(withoutMarks)
+            .toSet()
+        return (walked - beforeTexts).isNotEmpty()
+    }
+
+    /**
      * The same wait, answering instead of failing, for the steps that are genuinely asking.
      *
      * Kept as a separate name rather than a default argument: the quiet form has to be asked for, which is the whole
