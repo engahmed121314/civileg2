@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.tan
 
 /**
@@ -86,6 +87,40 @@ internal object SoilStructureCommon {
 
         val bearingFS = qAllow / pMax
 
+        // ───────── البند 6-7-1: الحد الأدنى للسماكة ولنسبة التسليح ─────────
+        // item 5: سماكة القاعدة لا تقل عن 300 مم ولا عن البعد الأصغر لقطاع العمود.
+        // item 2: نسبة التسليح الدنيا 0.25% للصلب الطري (fy 240)، وللصلب عالي المقاومة 0.15% عند fcu ≤ 30
+        // و0.18% عند fcu ≥ 40 وبالعلاقة الخطية بينهما. الدرجة بين 240 و350 ليس لها عمود في البند، فتُؤخذ النسبة
+        // الأكبر وتُسمّى. الصفحة لا تصمم تسليح القاعدة، فالصف يطبع الحد الذي تستحقه ولا يدّعي تصميمه.
+        fun n0(v: Double) = "%.0f".format(v)
+        fun n2(v: Double) = "%.2f".format(v)
+        val thicknessFloorMm = 300.0
+        val columnSmallerMm = min(inputs.columnWidthMm, inputs.columnDepthMm)
+        val thicknessMinimumMm = if (columnSmallerMm > 0.0) max(thicknessFloorMm, columnSmallerMm) else 0.0
+        val thicknessBelowMinimum = thicknessMinimumMm > 0.0 && inputs.foundationThicknessMm < thicknessMinimumMm
+        if (thicknessMinimumMm > 0.0) {
+            steps.add("سماكة القاعدة (البند \u200e6-7-1\u200e item 5): المطلوب لا يقل عن ${n0(thicknessFloorMm)} مم ولا عن البعد الأصغر للعمود ${n0(columnSmallerMm)} مم، فالحد ${n0(thicknessMinimumMm)} مم، والمُدخل ${n0(inputs.foundationThicknessMm)} مم: " + if (thicknessBelowMinimum) "أقل من الحد" else "لا يقل عن الحد")
+            stepsEn.add("Footing thickness (clause 6-7-1 item 5): not less than ${n0(thicknessFloorMm)} mm and not less than the smaller column dimension ${n0(columnSmallerMm)} mm, so the minimum is ${n0(thicknessMinimumMm)} mm against ${n0(inputs.foundationThicknessMm)} mm entered: " + if (thicknessBelowMinimum) "below the minimum" else "at or above it")
+        } else {
+            steps.add("سماكة القاعدة (البند \u200e6-7-1\u200e item 5): الحد لا يُكوَّن بدون قطاع العمود، ولم يُدخل، فلا يُحكم على السماكة هنا")
+            stepsEn.add("Footing thickness (clause 6-7-1 item 5): the minimum cannot be formed without the column section, which was not entered, so thickness is not judged here")
+        }
+        if (thicknessBelowMinimum) {
+            warnings.add("سماكة القاعدة ${n0(inputs.foundationThicknessMm)} مم أقل من الحد الأدنى ${n0(thicknessMinimumMm)} مم للبند \u200e6-7-1\u200e item 5.")
+        }
+
+        val steelGradeHigh = inputs.fy >= 350.0
+        val noSteelColumn = inputs.fy > 240.0 && inputs.fy < 350.0
+        val minSteelRatio = when {
+            !steelGradeHigh -> 0.0025
+            inputs.fcu <= 30.0 -> 0.0015
+            inputs.fcu >= 40.0 -> 0.0018
+            else -> 0.0015 + 0.0003 * (inputs.fcu - 30.0) / 10.0
+        }
+        val minSteelPerMetre = minSteelRatio * inputs.foundationThicknessMm * 1000.0
+        steps.add("أدنى نسبة تسليح للقاعدة (البند \u200e6-7-1\u200e item 2): fy = ${n0(inputs.fy)} وfcu = ${n0(inputs.fcu)} ← ${n2(minSteelRatio * 100)}% من القطاع الفعلي = ${n0(minSteelPerMetre)} مم²/م على شريط عرضه متر وسماكته ${n0(inputs.foundationThicknessMm)} مم" + (if (noSteelColumn) "، ولا عمود للدرجة ${n0(inputs.fy)} في البند فأُخذت النسبة الأكبر" else "") + ". الصفحة تطبع هذا الحد ولا تصمم تسليح القاعدة")
+        stepsEn.add("Minimum footing reinforcement (clause 6-7-1 item 2): fy = ${n0(inputs.fy)} and fcu = ${n0(inputs.fcu)} give ${n2(minSteelRatio * 100)}% of the actual section = ${n0(minSteelPerMetre)} mm2/m on a strip one metre wide by ${n0(inputs.foundationThicknessMm)} mm deep" + (if (noSteelColumn) "; the clause has no column for fy = ${n0(inputs.fy)}, so the larger column is taken" else "") + ". The page prints this minimum and does not design the footing steel")
+
         // FS values are information only: no sourced limit exists, so they do not enter the verdict.
         // Overall stability has no sourced acceptance criteria (overturning/sliding), so the
         // engine never reports an unqualified "safe". A known failure outranks "incomplete".
@@ -93,7 +128,11 @@ internal object SoilStructureCommon {
         // not computed at all, and the stability factors have no sourced limits, so both report isSafe = false by
         // design and not by accident. A consumer that reads either one gets "not confirmed", never a pass.
         val isSafe = false
-        val verdict = if (!bearingOk) {
+        val verdict = if (thicknessBelowMinimum) {
+            // A code minimum is a refusal, not advice: a footing thinner than the clause allows is not made safe by
+            // the pressure checks passing.
+            "غير آمن: سماكة القاعدة أقل من الحد الأدنى للبند 6-7-1"
+        } else if (!bearingOk) {
             "غير آمن: فشل فحص ضغط التربة أو عدم الشد"
         } else {
             "تحقق فحص ضغط التربة وعدم الشد فقط، والاستقرار الكلي غير مكتمل"
