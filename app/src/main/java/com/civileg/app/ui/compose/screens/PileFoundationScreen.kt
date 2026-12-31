@@ -787,15 +787,19 @@ fun PileFoundationScreen(
 
                             // Warnings, split by what they are for. A BUILDING line changes how the piles or the
                             // cap are built - a geometry the cap cannot take, a refusal, a failed check - and it is
-                            // printed. An EXPLANATION says what a check did or did not assess: it belongs in the
-                            // report, and here it starts folded so it cannot crowd the lines that change the design.
-                            // The split is the engines' own kinds, never a guess from the text.
+                            // printed. A NOT_ASSESSED line says a check did not run or an input it needs is missing,
+                            // and it is printed too: it is the reason this design is not SAFE, so a reader who has to
+                            // press a button to see it reads the capacity above as a design. An EXPLANATION says what
+                            // a check that ran did or did not assess: it belongs in the report, and here it starts
+                            // folded so it cannot crowd the lines that change the design. The split is the engines'
+                            // own kinds, never a guess from the text.
                             if (res.warnings.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 HorizontalDivider()
                                 Spacer(Modifier.height(8.dp))
                                 PileWarningLines(
                                     building = res.buildingWarnings,
+                                    notAssessed = res.notAssessedWarnings,
                                     explanation = res.explanationWarnings,
                                     accent = Color(0xFFFF9800),
                                     fontSize = AppFontSize.Small
@@ -961,10 +965,18 @@ fun PileFoundationScreen(
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
                         }
                         // The cap's own notes carry kinds too, written where the cap wrote them: the layout and the
-                        // refusals print, the method and assumption lines fold.
+                        // refusals print, the not-assessed lines print with them, and the method and assumption lines
+                        // fold.
                         PileWarningLines(
-                            building = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) != PileWarningKind.EXPLANATION },
-                            explanation = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) == PileWarningKind.EXPLANATION },
+                            building = cap.notes.filterIndexed { i, _ ->
+                                cap.warningKinds.getOrNull(i).let { it != PileWarningKind.EXPLANATION && it != PileWarningKind.NOT_ASSESSED }
+                            },
+                            notAssessed = cap.notes.filterIndexed { i, _ ->
+                                cap.warningKinds.getOrNull(i) == PileWarningKind.NOT_ASSESSED
+                            },
+                            explanation = cap.notes.filterIndexed { i, _ ->
+                                cap.warningKinds.getOrNull(i) == PileWarningKind.EXPLANATION
+                            },
                             accent = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = AppFontSize.Small
                         )
@@ -1026,7 +1038,12 @@ fun PileFoundationScreen(
                 // ─── DRAWING ────────────────────────────────────
                 item {
                     val configuration = LocalConfiguration.current
-                    val drawingHeight = if (configuration.smallestScreenWidthDp >= 600) 580 else 480
+                    // Sized to the sheet it shows, the way the column card is: the cap sheet is 5200 x 5200 mm on the
+                    // fixture, and a fixed 480 dp fits that down until the plan reads as a grey rectangle.
+                    val sheetForCard = remember(res) { viewModel.buildDxfDrawing() }
+                    val drawingHeight = sheetForCard
+                        ?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenWidthPx - 32f, 1000) }
+                        ?: if (configuration.smallestScreenWidthDp >= 600) 580 else 480
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.pile_detail_drawing),
@@ -1036,32 +1053,41 @@ fun PileFoundationScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            // The page drawing, not the export sheet: the sheet is the deliverable and carries every
-                            // view at once with the notes band under it, which is what made it unreadable as a page
-                            // preview. The drawing here is the one the engineer reads, with the chips choosing the view.
-                            ProfessionalPileDrawing(
-                                pileDiameter = res.pileDiameterMm,
-                                pileLength = res.pileLengthM,
-                                numberOfPiles = res.numberOfPiles,
-                                pileSpacing = group.spacing,
-                                pattern = group.pattern,
-                                capWidth = cap.capWidth,
-                                capLength = cap.capLength,
-                                capThickness = cap.capThickness,
-                                columnWidth = res.columnWidth, // from input, use default
-                                columnLength = res.columnLength,
-                                longitBars = reinf.longitudinalBars,
-                                longitDia = reinf.longitudinalDiameter,
-                                tiesDia = reinf.tiesDiameter,
-                                tiesSpacing = reinf.tiesSpacing,
-                                capRebarDia = cap.flexuralReinforcement.diameter,
-                                capRebarCount = cap.flexuralReinforcement.bars,
-                                soilType = res.soilType,
-                                viewMode = selectedViewMode,
-                                designCode = calculatedCode,
-                                resultSummary = pileDrawingSummary(res),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            // The sheet first, the way the column card does it: DxfSheetView draws the same DXF the
+                            // export writes, so what the reader sees is the deliverable, and it records every text box
+                            // it places - which is what the overlap gate measures. This page composed only the Compose
+                            // drawing, nothing on the device ever drew the sheet's text, and the boxes file beside
+                            // 03-drawing.dxf carried a header and no boxes: the checker refused to measure it (exit 3,
+                            // "not a verdict") and the page could not pass its own sheet condition. The Compose drawing
+                            // stays as the fallback for a result whose sheet is null.
+                            val sheet = sheetForCard
+                            if (sheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                            } else {
+                                ProfessionalPileDrawing(
+                                    pileDiameter = res.pileDiameterMm,
+                                    pileLength = res.pileLengthM,
+                                    numberOfPiles = res.numberOfPiles,
+                                    pileSpacing = group.spacing,
+                                    pattern = group.pattern,
+                                    capWidth = cap.capWidth,
+                                    capLength = cap.capLength,
+                                    capThickness = cap.capThickness,
+                                    columnWidth = res.columnWidth, // from input, use default
+                                    columnLength = res.columnLength,
+                                    longitBars = reinf.longitudinalBars,
+                                    longitDia = reinf.longitudinalDiameter,
+                                    tiesDia = reinf.tiesDiameter,
+                                    tiesSpacing = reinf.tiesSpacing,
+                                    capRebarDia = cap.flexuralReinforcement.diameter,
+                                    capRebarCount = cap.flexuralReinforcement.bars,
+                                    soilType = res.soilType,
+                                    viewMode = selectedViewMode,
+                                    designCode = calculatedCode,
+                                    resultSummary = pileDrawingSummary(res),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     )
                 }
@@ -1083,29 +1109,38 @@ fun PileFoundationScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalPileDrawing(
-                        pileDiameter = res.pileDiameterMm,
-                        pileLength = res.pileLengthM,
-                        numberOfPiles = res.numberOfPiles,
-                        pileSpacing = group.spacing,
-                        pattern = group.pattern,
-                        capWidth = cap.capWidth,
-                        capLength = cap.capLength,
-                        capThickness = cap.capThickness,
-                        columnWidth = res.columnWidth,
-                        columnLength = res.columnLength,
-                        longitBars = reinf.longitudinalBars,
-                        longitDia = reinf.longitudinalDiameter,
-                        tiesDia = reinf.tiesDiameter,
-                        tiesSpacing = reinf.tiesSpacing,
-                        capRebarDia = cap.flexuralReinforcement.diameter,
-                        capRebarCount = cap.flexuralReinforcement.bars,
-                        soilType = res.soilType,
-                        viewMode = selectedViewMode,
-                        designCode = calculatedCode,
-                        resultSummary = pileDrawingSummary(res),
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    run {
+                        // The PDF embeds the same sheet the page now shows, and it is the sheet the export writes, so
+                        // the capture and the file cannot disagree.
+                        val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                        if (sheet != null) {
+                            com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                        } else {
+                            ProfessionalPileDrawing(
+                                pileDiameter = res.pileDiameterMm,
+                                pileLength = res.pileLengthM,
+                                numberOfPiles = res.numberOfPiles,
+                                pileSpacing = group.spacing,
+                                pattern = group.pattern,
+                                capWidth = cap.capWidth,
+                                capLength = cap.capLength,
+                                capThickness = cap.capThickness,
+                                columnWidth = res.columnWidth,
+                                columnLength = res.columnLength,
+                                longitBars = reinf.longitudinalBars,
+                                longitDia = reinf.longitudinalDiameter,
+                                tiesDia = reinf.tiesDiameter,
+                                tiesSpacing = reinf.tiesSpacing,
+                                capRebarDia = cap.flexuralReinforcement.diameter,
+                                capRebarCount = cap.flexuralReinforcement.bars,
+                                soilType = res.soilType,
+                                viewMode = selectedViewMode,
+                                designCode = calculatedCode,
+                                resultSummary = pileDrawingSummary(res),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1241,11 +1276,12 @@ private fun ResultCard(
 @Composable
 private fun PileWarningLines(
     building: List<String>,
+    notAssessed: List<String>,
     explanation: List<String>,
     accent: Color,
     fontSize: TextUnit
 ) {
-    if (building.isEmpty() && explanation.isEmpty()) return
+    if (building.isEmpty() && notAssessed.isEmpty() && explanation.isEmpty()) return
     var showExplanations by rememberSaveable { mutableStateOf(false) }
     Column {
         building.forEach { line ->
@@ -1253,6 +1289,18 @@ private fun PileWarningLines(
                 // The mark takes the app's own small size: a font-size literal here is what the contrast check counts,
                 // and one stray .sp on a new line turns a correct patch into a red pipeline.
                 AppText("⚠", color = accent, fontSize = AppFontSize.Medium)
+                Spacer(Modifier.width(4.dp))
+                AppTextBlock(line, fontSize = fontSize, color = accent)
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+        // The questions the page is asking, printed rather than folded. A "?" rather than the "⚠" above it: a missing
+        // input is not a defect in what was built, it is the reason nothing was built, and the two read differently to
+        // the engineer who has to answer one of them. This is also the half a page artifact can measure - a folded line
+        // is never composed, so a required sentence behind the Notes button cannot pass any text condition.
+        notAssessed.forEach { line ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText("?", color = accent, fontSize = AppFontSize.Medium)
                 Spacer(Modifier.width(4.dp))
                 AppTextBlock(line, fontSize = fontSize, color = accent)
             }

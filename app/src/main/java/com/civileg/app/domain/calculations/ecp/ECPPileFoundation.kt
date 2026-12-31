@@ -254,10 +254,10 @@ class ECPPileFoundation : PileFoundationDesign {
     )
         // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
         val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
-        warningKinds.addAll(inputPrompts, com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        warningKinds.addAll(inputPrompts, com.civileg.app.domain.PileWarningKind.NOT_ASSESSED)
         // PILE-SET-1: a settlement check that did not run is named once, with the reason, and keeps the page out of
         // SAFE. Without it a rock socket read SAFE with no settlement row and no note: green and silent.
-        pileSettlementNotRunLine(settlementResult)?.let { warningKinds.add(it, com.civileg.app.domain.PileWarningKind.EXPLANATION) }
+        pileSettlementNotRunLine(settlementResult)?.let { warningKinds.add(it, com.civileg.app.domain.PileWarningKind.NOT_ASSESSED) }
         // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
