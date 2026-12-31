@@ -782,7 +782,13 @@ object ProfessionalEnglishPdfReporter {
                 else
                     "STATUS: PRELIMINARY - EVERY CHECK RAN; THE BASIS IS NOT YET AUDITED. The overall result is not confirmed: the constants and demand model behind these checks are not yet audited, and the checks below are shown as calculated."
             }
-            "SAFE" -> "STATUS: SAFE - Design Complies with Code"
+            // What was verified, not what the reader hopes. "Design Complies with Code" is a claim about the whole
+            // design, and the rows under this same band can say the design's cutting lengths have no verified code
+            // basis and that no internal consistency check ran - a report that claims more than its own rows is worse
+            // than one with no verdict at all, because the reader stops reading the rows. The page's own band already
+            // says "Listed checks passed" (footing_safe_review), so the report says it too: one verdict, one wording,
+            // and the notes carry the scope.
+            "SAFE" -> "STATUS: SAFE - the listed checks passed"
             else -> "STATUS: UNSAFE - Design Review Required"
         }
 
