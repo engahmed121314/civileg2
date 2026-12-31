@@ -4280,6 +4280,7 @@
     <string name="frame_slender_not_permitted">Not permitted: lambda is more than the maximum of Table 6-8</string>
     <string name="frame_slender_not_assessed">The check does not run: %1$s.</string>
     <string name="frame_slender_reason_ecp_only">only available for the Egyptian code</string>
+    <string name="adv_col_he_basis">He from Eq 6-33 braced or 6-34 unbraced (6-4-5-1), alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. Tables 6-10a and 6-10b are a permitted alternative, not used here.</string>
     <string name="frame_slender_reason_not_concrete">not a concrete member</string>
     <string name="frame_slender_reason_wall">the section is a wall, not a column</string>
     <string name="frame_slender_reason_not_vertical">the column is not vertical</string>
