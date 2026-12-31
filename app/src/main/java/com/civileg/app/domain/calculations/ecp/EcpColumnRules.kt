@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.ColumnType
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.EndCondition
 import kotlin.math.max
 import kotlin.math.min
 
@@ -159,6 +160,25 @@ object EcpColumnRules {
     fun effectiveLengthUnbraced(h0: Double, alpha1: Double, alpha2: Double): Double {
         val a1 = alpha1.coerceIn(1.0, 10.0); val a2 = alpha2.coerceIn(1.0, 10.0)
         return max(h0, min(h0 * (1.0 + 0.15 * (a1 + a2)), h0 * (2.0 + 0.3 * min(a1, a2))))
+    }
+
+    /**
+     * The end-stiffness ratio alpha of Eq 6-35 for one end condition, as 6-4-5-1 defines it: the maximum value of
+     * alpha is 10 for a member hinged at the end and the minimum is 1 for a member fully fixed there.
+     *
+     * This is the app's one selection for that number: the columns page's ColumnSlendernessInputs.alphas uses the same
+     * two ends of the range (FIXED_FIXED 1 to 1, FIXED_PINNED 1 to 10, PINNED_PINNED 10 to 10), and the advanced column
+     * asks here so the two pages cannot pick different alphas for the same end condition.
+     *
+     * Null for a partially fixed end and for a free end. The clause's range runs from fully fixed to hinged, and
+     * neither of those two conditions is on it: a partially fixed end is a stiffness the page never collected, and a
+     * free end is not a restraint at all. Returning a number for either would be inventing one, so a caller that gets
+     * null keeps whatever rule it had and says so.
+     */
+    fun alphaForEndCondition(condition: EndCondition): Double? = when (condition) {
+        EndCondition.FIXED -> 1.0
+        EndCondition.PINNED, EndCondition.ROLLER -> 10.0
+        EndCondition.PARTIAL_FIXED, EndCondition.FREE -> null
     }
 
     /**

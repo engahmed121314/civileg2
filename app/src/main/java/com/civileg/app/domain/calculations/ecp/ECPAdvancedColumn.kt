@@ -194,9 +194,36 @@ class ECPAdvancedColumn(
         val Ag = columnType.getGrossArea()
         
         // طول العمود الفعال
-        val k = max(endConditions.topCondition.effectiveLengthFactor,
-                   endConditions.bottomCondition.effectiveLengthFactor)
-        val effectiveLength = k * unsupportedLength * 1000  // mm
+        //
+        // ECP 203-2025 6-4-5-1: He comes from Eq 6-33a/b (braced) or 6-34a/b (unbraced) with the two
+        // end-stiffness ratios alpha of Eq 6-35, and the clause fixes the range - alpha is 10 at a hinged end and 1 at a
+        // fully fixed one. That is the mechanism the columns page runs, through the same EcpColumnRules selection, so
+        // the two pages form one effective length for one column.
+        //
+        // What this replaced, and why it was wrong: the length used to be max(top, bottom) of
+        // EndCondition.effectiveLengthFactor, i.e. 0.65 for a fixed end. Item 3 of the same clause permits Tables 6-10a
+        // and 6-10b as an ALTERNATIVE to the alpha equations, and their braced ratio for a fixed-fixed column is 0.75,
+        // not 0.65; the alpha equation gives 0.80. So 0.65 was in neither permitted route - it is the ACI alignment
+        // chart value - and it understated He, and therefore Madd, on every fixed-ended ECP column. The table route is
+        // still open and needs an input this page does not collect: whether the beams at the joint are at least as deep
+        // as the column dimension, which is what separates the table's case 1 from case 2.
+        val hoMm = unsupportedLength * 1000.0
+        val alphaTop = EcpColumnRules.alphaForEndCondition(endConditions.topCondition)
+        val alphaBottom = EcpColumnRules.alphaForEndCondition(endConditions.bottomCondition)
+        val effectiveLength = if (alphaTop != null && alphaBottom != null) {
+            if (braced) EcpColumnRules.effectiveLengthBraced(hoMm, alphaTop, alphaBottom)
+            else EcpColumnRules.effectiveLengthUnbraced(hoMm, alphaTop, alphaBottom)
+        } else {
+            // A partially fixed or a free end has no alpha on the clause's range, so this column keeps the end factor
+            // and the note says which number came from where. Stated rather than defaulted: a silent fallback here
+            // would be a second mechanism running inside a page that says it runs one.
+            codeNotes.add(
+                "He is formed from the end factor, not from Eq 6-33: this app's alpha convention (1 fully fixed to 10 " +
+                    "hinged, 6-4-5-1) has no value for a partially fixed or a free end."
+            )
+            max(endConditions.topCondition.effectiveLengthFactor,
+                endConditions.bottomCondition.effectiveLengthFactor) * hoMm
+        }
         
         // نصف القطر الدوراني (Radius of Gyration)
         val radiusOfGyration = when (columnType) {
@@ -610,7 +637,25 @@ class ECPAdvancedColumn(
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeight / unsupportedLength,
-            concreteVolumePerMeter = Ag / 1e6
+            concreteVolumePerMeter = Ag / 1e6,
+            // 6-4-7 (ب): the longitudinal steel is not more than 4 per cent of Ag at an interior column, 5 at an edge and
+            // 6 at a corner, and the engine has always checked it - as a warning. The card prints this row from the
+            // result, so leaving the field null meant the ceiling was stated in the warnings list while the
+            // Reinforcement card above it showed a bar set and a passing utilization: on the 300 x 300 of 6-4-7's own
+            // example, 8 D25 is 4.36 per cent of Ag, over the interior limit, and nothing on that card said so.
+            longitudinalSteelCheck = SteelRatioCheck(
+                ratioPercent = 100.0 * reinforcementResult.astProvided / Ag,
+                limitPercent = 100.0 * EcpColumnRules.maxSteelRatio(steelPosition),
+                clause = "ECP 203 6-4-7 (ب): not more than 4 per cent of Ag at an interior column, 5 at an edge, 6 at a corner",
+                isSafe = reinforcementResult.astProvided <= EcpColumnRules.maxSteelRatio(steelPosition) * Ag + 1e-9
+            ),
+            // 6-38's design moment, the largest of its four candidates, carried on the result so the card can print it.
+            // It exists only where a second-order moment does: a short column never enters 6-38, and a null says that
+            // instead of a number that would read as the first-order moment. SBCAdvancedColumn and ACIAdvancedColumn
+            // carry the same pair, and this engine was leaving it null on every column - so the card's
+            // "Design moment X = delta x M2" row could never appear on ECP while it did on the other two codes.
+            designMomentX = if (isSlender) designMomentX else null,
+            designMomentY = if (isSlender) designMomentY else null
         )
     }
     

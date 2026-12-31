@@ -101,12 +101,15 @@ class EcpGeneralSectionLambdaUTest {
             braced = true
         )
 
-        assertEquals(67.55, result.slendernessRatio, 0.01)
-        assertTrue("lambda_u = 67.55 is above Table 6-7's 50 for a general section", result.isSlender)
+        // He = 0.80 x 9000 = 7200 mm (Eq 6-33a at alpha 1, 1 - 6-4-5-1 makes a fully fixed end alpha = 1), i = t / sqrt(12)
+        // = 300 / 3.4641 = 86.60 mm, lambda_u = 7200 / 86.60 = 83.14. This read 67.55 while the length was formed as
+        // 0.65 x 9000 = 5850, and 0.65 is the ACI alignment-chart factor, in neither Eq 6-33 nor Table 6-10a.
+        assertEquals(83.14, result.slendernessRatio, 0.01)
+        assertTrue("lambda_u = 83.14 is above Table 6-7's 50 for a general section", result.isSlender)
         val ceiling = result.codeNotes.firstOrNull { it.contains("6-4-5-a") }
         assertNotNull("the page prints the Table 6-8 ceiling", ceiling)
         assertTrue(ceiling!!, ceiling.contains("the slenderness limit is 100 for a general section"))
-        assertTrue(ceiling, ceiling.contains("lambda_u = H0/i = 5850/87 = 67.55"))
+        assertTrue(ceiling, ceiling.contains("lambda_u = H0/i = 7200/87 = 83.14"))
         assertTrue(ceiling, ceiling.contains("inside the limit"))
         assertTrue(
             "a column inside the ceiling must not be warned against 6-4-5-a",
@@ -115,7 +118,7 @@ class EcpGeneralSectionLambdaUTest {
     }
 
     /**
-     * He = 0.65 x 15000 = 9750 mm, i = 86.60 mm, lambda_u = 112.58, above the 100 of Table 6-8. Table 6-9 prints a
+     * He = 0.80 x 15000 = 12000 mm, i = 86.60 mm, lambda_u = 138.56, above the 100 of Table 6-8. Table 6-9 prints a
      * rectangular set and a circular one and no row for lambda_u, so the page must say the relaxation has nothing to
      * offer this shape rather than name the rectangular 35 of 6-9-a.
      */
@@ -138,7 +141,9 @@ class EcpGeneralSectionLambdaUTest {
             braced = true
         )
 
-        assertEquals(112.58, result.slendernessRatio, 0.01)
+        // 12000 / 86.6025 = 138.56. This read 112.58 while He was 0.65 x 15000 = 9750; the factor moved with the
+        // equation, not with anything about this section.
+        assertEquals(138.56, result.slendernessRatio, 0.01)
         assertTrue(result.codeNotes.any { it.contains("no relaxation is printed for a general section") })
         assertTrue(result.warnings.any { it.contains("no general-section row") })
         assertTrue(
