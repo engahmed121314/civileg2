@@ -88,10 +88,24 @@ object FlatSlabDxfSheet {
         val planX0 = 1200.0
         val planY0 = 3600.0
         val planTop = planY0 + ly
-        val titleH = 300.0
-        val viewH = 240.0
-        val noteH = 170.0
-        val callH = 170.0
+        // The scale this sheet prints at, and every text height set in paper millimetres at it. The heights used to be
+        // model constants - 300, 240, 170 - which the shared fit then divided by the denominator it chose: on a page it
+        // took to 1:260 the notes printed at 0.65 mm, a fifth of the 2.5 mm the sheet promises. A sheet's text is a
+        // size on the paper, not a fraction of the drawing; the drawing's own offsets stay in model millimetres and the
+        // fit scales them, which is what a scale is for. See PaperSheet.
+        val sheetScale = PaperSheet.scaleFor(
+            planX0 + lx + 5800.0 + maxOf(lx, ly) + 900.0,
+            planTop + 1600.0
+        )
+        val titleH = PaperSheet.at(3.0, sheetScale)
+        val viewH = PaperSheet.at(2.4, sheetScale)
+        val noteH = PaperSheet.at(2.5, sheetScale)
+        val callH = PaperSheet.at(2.5, sheetScale)
+        // The notes' line pitch and the schedule's row height were constants tied to those heights - 250 against a 170
+        // text, and a 300 row whose cell text is 130/300 of it - so a sheet could print text at one size and space it
+        // at another. Both are expressed against the paper text now.
+        val notePitch = noteH * 1.47
+        val bbsRowPaper = PaperSheet.at(2.2, sheetScale) * (300.0 / 130.0)
 
         // Column position per panel type (edge/corner: column centreline on the panel edge axis).
         val cx = when (input.panelType) {
@@ -331,7 +345,16 @@ object FlatSlabDxfSheet {
         // shows the X set across the X strips. Two cuts along the same axis would show the same steel - the strips run
         // the full length of the panel, so every X cut crosses the same bands - which is why the pair is one cut each way.
         // And the count printed beside a layer is the number of bars drawn for it: the dots are the count.
-        val secX0 = planX0 + lx + 5800.0
+        // The sections sit far enough right that the plan's callout column cannot reach them. The column's labels start
+        // at callX = planX0 + lx + 900 and run right at this sheet's text height; the sections' labels are placed to the
+        // LEFT of their own elbows, so their left edge is fixed by the section's bar run. At the 250 mm text the sheet
+        // sets now, the longest column label - "COLUMN STRIP X = 2250", 21 characters, 3,255 mm - reached 695 mm into
+        // the section's TOP label on the 4.5 x 4.5 panel, and the bar callout under it reached 120 mm into the BOT one:
+        // two overlaps the lint found and the diff could not show. The gap is what buys that room. 5800 left 2,560 mm
+        // between the two origins, which is sixteen characters at this height; 6800 leaves 3,560. A narrower panel moves
+        // the section's elbow left with its bar run and takes room back, so this is the number to raise if a smaller
+        // panel is ever added to the lint's samples.
+        val secX0 = planX0 + lx + 6800.0
         val stubH = 800.0
 
         /**
@@ -632,7 +655,7 @@ object FlatSlabDxfSheet {
             }
         }
         notes.forEachIndexed { i, line ->
-            ex.addText(planX0, 2050.0 - i * 250.0, line, noteH, LAYER_TEXT)
+            ex.addText(planX0, 2050.0 - i * notePitch, line, noteH, LAYER_TEXT)
         }
 
         // ── Bar bending schedule, on the sheet under the design notes ────────
@@ -640,10 +663,11 @@ object FlatSlabDxfSheet {
         // sheet lands outside the border, and the PDF drawing bitmap is rendered from the drawing
         // without entries, so it carried no schedule at all. Drawing it here keeps the DXF file,
         // the PDF drawing page and the app's DXF view on one sheet.
-        val bbsTop = minOf(-800.0, 2050.0 - (notes.size - 1) * 250.0 - 600.0)
+        val bbsTop = minOf(-800.0, 2050.0 - (notes.size - 1) * notePitch - 600.0)
         // The schedule band is capped so a long schedule cannot grow the sheet without limit:
         // rows and their text shrink together instead of the frame running off the page.
-        val bbsRowH = if (bbsEntries.isEmpty()) 300.0 else minOf(300.0, BBS_BAND / (2.0 + bbsEntries.size))
+        val bbsRowH =
+            if (bbsEntries.isEmpty()) bbsRowPaper else minOf(bbsRowPaper, BBS_BAND / (2.0 + bbsEntries.size))
         if (bbsEntries.isNotEmpty()) drawBbsSchedule(ex, bbsEntries, planX0, bbsTop, bbsRowH)
 
         // ── Sheet frame over the full content ────────────────────────────────
