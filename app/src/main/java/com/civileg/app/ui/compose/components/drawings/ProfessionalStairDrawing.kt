@@ -436,7 +436,7 @@ private fun DrawScope.drawStairFlightSection(
     row("FLIGHT DATA")
     row("Risers = $nRisers   Treads = $nTreads")
     row("Riser = ${"%.1f".format(riserHeight)} mm  Tread = ${"%.1f".format(treadWidth)} mm")
-    row("Slope = ${"%.1f".format(slopeAngleDeg)} deg  Waist = ${slabThickness.toInt()} mm")
+    row(slopeText(slopeAngleDeg) + "  Waist = ${slabThickness.toInt()} mm")
     if (hasLanding) row("Landing = ${landingLength.toInt()} mm")
 }
 
@@ -1048,7 +1048,7 @@ private fun DrawScope.drawCrossSectionView(
 
     // ── Slope angle indicator ────────────────────────────────────────
     drawTextAnnotated(
-        text = "θ = ${"%.1f".format(slopeAngleDeg)}°",
+        text = slopeText(slopeAngleDeg),
         x = secLeft + 4f, y = secTop - 6f,
         color = DimensionWhite.copy(alpha = 0.7f), size = 13f
     )
@@ -1878,3 +1878,14 @@ private fun DrawScope.drawSectionHatch(
     }
 }
 
+/**
+ * The slope, written the one way this drawing writes it.
+ *
+ * It was written two ways on the same drawing: "Slope = 28.3 deg" in the flight data panel and "θ = 28.3°"
+ * on the section. One quantity, two names and two unit spellings, on a sheet an engineer checks by reading both.
+ * The word stays, because the data panel is the block a reader scans and a bare symbol there names nothing; the
+ * degree sign stays, because every other angle on this drawing prints with it. The report's own note still says
+ * "Slope angle θ = ...", which is the engine's wording and a separate row: it is one name for the same quantity,
+ * not a second value.
+ */
+private fun slopeText(deg: Double): String = "Slope = ${"%.1f".format(deg)}\u00B0"
