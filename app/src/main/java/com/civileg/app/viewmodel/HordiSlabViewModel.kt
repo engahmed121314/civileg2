@@ -420,7 +420,7 @@ class HordiSlabViewModel @Inject constructor(
                 )
                 fun reviewNumber(value: Double) = String.format(java.util.Locale.US, "%.2f", value)
                 val specificRows = specificReview?.let { review -> buildMap<String, String> {
-                    put("ECP 2020 Review Scope", "Partial case review only. No construction approval")
+                    put("ECP Review Scope", "Partial case review only. No construction approval")
                     put("Unverified Design Requirements", review.limitations)
                     put("Missing Case Inputs", com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs).ifBlank { "None in input contract" })
                     put("Unsupported Case Conditions", review.unsupported.joinToString("; ").ifBlank { "None in bounded strategy" })

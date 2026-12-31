@@ -22,7 +22,10 @@ object ComplianceMatrix {
         val name: String,
         val code: String, // ECP, ACI, SBC, AISC, AASHTO, ASCE
         val version: String,
-        val checklist: List<ChecklistItem>
+        val checklist: List<ChecklistItem>,
+        // A family is not always one edition, and a row that prints one number hides the exception instead of
+        // stating it. The qualification is read in the same row as the edition it qualifies.
+        val note: String = ""
     )
 
     private val ecpConcrete = listOf(
@@ -141,12 +144,16 @@ object ComplianceMatrix {
     )
 
     val standards: Map<String, ComplianceStandard> = mapOf(
-        "ECP" to ComplianceStandard("Egyptian Code of Practice", "ECP", "203-2020", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
-        "ACI" to ComplianceStandard("ACI 318", "ACI", "318-19", aciConcrete + ecpRebar + aiscSteel + soilChecks),
+        "ECP" to ComplianceStandard("Egyptian Code of Practice", "ECP", "ECP 203-2025",
+            ecpConcrete + ecpRebar + ecpSteel + soilChecks,
+            note = "The development-length equation is transcribed from the 2020 fifth update (RcDevelopmentLength), " +
+                "not the 2025 revision. The 2020 engine still in the tree (ECP203Engine) is dead and unreachable."),
+        "ACI" to ComplianceStandard("ACI 318", "ACI", "ACI 318-14 (ACI 318M-14)", aciConcrete + ecpRebar + aiscSteel + soilChecks,
+            note = "The edition the app computes to, and the one the checklist's clause references are read against."),
         "SBC" to ComplianceStandard("Saudi Building Code", "SBC", "304-2018", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
-        "AISC" to ComplianceStandard("AISC 360-16", "AISC", "360-16", aiscSteel),
+        "AISC" to ComplianceStandard("AISC 360", "AISC", "360-16", aiscSteel),
         "AASHTO" to ComplianceStandard("AASHTO LRFD", "AASHTO", "8th Ed.", roadsChecks + bridgesChecks),
-        "ASCE" to ComplianceStandard("ASCE 7-16", "ASCE", "7-16", buildingsChecks),
+        "ASCE" to ComplianceStandard("ASCE 7", "ASCE", "", buildingsChecks),
         "TUNNEL" to ComplianceStandard("Tunnel Standards", "TUNNEL", "NFPA 502 / ISRM", tunnelsChecks)
     )
 

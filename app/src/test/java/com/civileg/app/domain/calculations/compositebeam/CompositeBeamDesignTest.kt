@@ -302,7 +302,7 @@ class CompositeBeamDesignTest {
         val note = notes.firstOrNull { it.startsWith("Basis:") }
         assertNotNull("an SBC composite beam must state its basis", note)
         assertTrue("the demand side is SBC 304's", note!!.contains("the loads and the concrete values are SBC 304's own"))
-        assertTrue("the composite route is named", note.contains("AISC 360-16 Chapter I"))
+        assertTrue("the composite route is named", note.contains("AISC 360 Chapter I"))
         assertTrue(
             "the note says the resistance route is not in SBC 304",
             note.contains("SBC 304 demand over a resistance route SBC 304 does not contain")

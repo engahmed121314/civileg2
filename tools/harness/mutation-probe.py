@@ -17,6 +17,14 @@ which is the opposite of what it is for. A guard whose case test survives
 every mutant is the one that needs looking at first, because then nothing in the file has been shown to
 fail the test at all.
 
+It samples, it does not enumerate. One run picks a set of tokens and the next run may pick a different set, so a
+survivor list is not reproducible: the same guard gave 117, 131 and 202 on one run and 131, 214 and 261 on the next,
+and two mutants reported as survivors turned out to be caught when applied by hand. Read the list as a sample and
+apply a survivor before calling it a gap - edit that one token, run the case test, and watch it pass. A survivor
+that does not reproduce is a probe artefact; a survivor that does is a missing fixture. Nothing in this output is a
+backlog until someone has done that, and the guard that matters is the one this tool found for real: an entry point
+broken in a way the case test never noticed, because the test imports the module instead of running it.
+
 What it does not do: it mutates one token at a time and only in operators and booleans, so it cannot find
 a missing call, a wrong argument, or a decision expressed as a lookup table. Those need a reader. It also
 runs the case test only, never the guard against the tree, so a guard can be correct here and still be

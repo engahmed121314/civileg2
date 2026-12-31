@@ -270,7 +270,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val steelCapacity = fy * Ast
         val nominalCapacity = concreteCapacity + steelCapacity
         
-        // ACI 318 §22.4.2.2: Pn,max = 0.80*Po for tied, 0.85*Po for spiral (حد اللامركزية الدنيا)
+        // ACI 318 §22.4.2.1 and Table 22.4.2.1: Pn,max = 0.80*Po for tied, 0.85*Po for spiral (حد اللامركزية الدنيا)
         // ثم φPn,max = φ * Pn,max
         val alpha = 0.80 // tied column limit
         val phi = PHI_TIED
@@ -296,7 +296,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val steelCapacity = fy * Ast
         val nominalCapacity = concreteCapacity + steelCapacity
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
-        val alpha = if (isSpiral) 0.85 else 0.80 // ACI 22.4.2.2
+        val alpha = if (isSpiral) 0.85 else 0.80 // ACI 22.4.2.1 and Table 22.4.2.1
         return phi * alpha * nominalCapacity / 1000.0
     }
     

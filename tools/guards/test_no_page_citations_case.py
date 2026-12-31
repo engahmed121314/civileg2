@@ -4,12 +4,19 @@ word for printed or page, or by the bare "printed <page>" form.
 
 Run: python3 tools/guards/test_no_page_citations_case.py
 """
-import contextlib, importlib.util, io, json, sys, tempfile
+import importlib.util, json, subprocess, sys, tempfile
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_page_citations.py"))
 g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
 hit = g.matches
+
+# Dec 30: the rule cases below run the guard as a program - --root and --baseline - instead of calling main() on an
+# imported module with its globals patched. An import-only case proves the matcher and never the program CI starts:
+# its argument handling, the baseline file it reads and the exit code were all untested. The pattern tables above
+# stay in process because matches() is a pure function with no program surface; the rules that CI depends on now go
+# through the program.
+GUARD = Path(__file__).with_name("no_page_citations.py")
 
 MUST_CATCH = {
     "capital P, page, range": "Printed page 4-58, clause c",
@@ -160,40 +167,46 @@ MUST_NOT = {
 # The `files` form runs main() over a scan root of its own: one case is the ceiling's boundary, the other is a
 # file the scan must not read at all. The `roots` form is the zero-scan case above.
 
-def run_main(files=None, ceiling_delta=0, empty_baseline=False, roots=None):
-    """Run main() over a temporary scan root.
+def run_main(files=None, ceiling_delta=0, empty_baseline=False, roots=None, argv=()):
+    """Run the guard as a program over a tree of its own: (exit code, output).
 
-    `roots` points ROOTS at literal paths, which is how the zero-scan case is expressed: a root that does not
-    exist, and an empty list. `files` writes a scan root of its own; ceiling_delta lowers every baseline count
-    by that much, and empty_baseline writes {} instead of the scan's own result - which is what the non-source
-    case needs, because a baseline built from the scan cannot fail.
+    `roots` gives the root to scan - a path that does not exist for the zero-scan case, () for a root that exists and
+    holds nothing. `files` writes a tree of its own and, unless `empty_baseline`, ratchets the baseline from it with
+    the guard's own --write-baseline, which is the only way to get a baseline that describes the fixture; the
+    ceiling_delta then lowers every count to make the file over its ceiling by that many.
     """
-    old_roots, old_baseline = g.ROOTS, g.BASELINE
-    out = io.StringIO()
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            if roots is not None:
-                g.ROOTS = list(roots)
-                g.BASELINE = Path(tmp) / "baseline.json"
-                g.BASELINE.write_text("{}", encoding="utf-8")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmpd = Path(tmp)
+        baseline = tmpd / "baseline.json"
+        args = [sys.executable, str(GUARD), "--baseline", str(baseline)]
+        if roots is not None:
+            if roots:
+                root = Path(roots[0])
             else:
-                root = Path(tmp) / "src"
-                root.mkdir(parents=True)
-                for name, body in (files or {}).items():
-                    path = root / name
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(body, encoding="utf-8")
-                g.ROOTS = [str(root)]
-                g.BASELINE = Path(tmp) / "page_citations_baseline.json"
-                found = g.cites()
-                baseline = {} if empty_baseline else {
-                    k: max(0, v - ceiling_delta) for k, v in found.items()}
-                g.BASELINE.write_text(json.dumps(baseline), encoding="utf-8")
-            with contextlib.redirect_stdout(out):
-                code = g.main([])
-    finally:
-        g.ROOTS, g.BASELINE = old_roots, old_baseline
-    return code, out.getvalue()
+                root = tmpd / "empty-root"
+                root.mkdir(parents=True, exist_ok=True)
+            args += ["--root", str(root)]
+            baseline.write_text("{}", encoding="utf-8")
+        else:
+            root = tmpd / "repo"
+            for name, body in (files or {}).items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(body, encoding="utf-8")
+            args += ["--root", str(root)]
+            if empty_baseline:
+                baseline.write_text("{}", encoding="utf-8")
+            else:
+                wrote = subprocess.run(args + ["--write-baseline"], capture_output=True, text=True, timeout=120)
+                if not baseline.exists():
+                    # The guard does not accept --root/--baseline: say so, rather than failing in the JSON read below.
+                    return 2, "the guard did not write a baseline from its own tree (exit %d): %s" % (
+                        wrote.returncode, (wrote.stdout + wrote.stderr).strip()[:300])
+                data = json.loads(baseline.read_text(encoding="utf-8"))
+                baseline.write_text(json.dumps({k: max(0, v - ceiling_delta) for k, v in data.items()}),
+                                    encoding="utf-8")
+        proc = subprocess.run(args + list(argv), capture_output=True, text=True, timeout=120)
+        return proc.returncode, proc.stdout + proc.stderr
 
 
 TWO = "// printed p.4-58\n// printed p.6-61\n"
@@ -224,9 +237,37 @@ for name, roots in {
     print(("ok   " if ok else "FAIL ") + "catch   " + name)
     ok or bad.append(name)
 
-code, out = run_main(roots=("app/src/main",))
-ok = "no such directory" not in out
-print(("ok   " if ok else "FAIL ") + "pass   the real source tree is still scanned")
+# The guard still reads the repository it lives in when no --root is given, which is what CI runs.
+proc = subprocess.run([sys.executable, str(GUARD)], capture_output=True, text=True, timeout=300)
+out = proc.stdout + proc.stderr
+ok = proc.returncode == 0 and "no such directory" not in out and "none new" in out
+print(("ok   " if ok else "FAIL ") + "pass   the real source tree is still scanned" + ("" if ok else " -> " + out.strip()[:200]))
 ok or bad.append("the real tree")
+
+# A citation split over two lines or two literals is still a citation a reader sees. Both shapes were invisible:
+# the scan read one physical line at a time, so "// printed page" followed by "// 4-6", and "printed p." + "4-58",
+# printed a page number that nothing counted. Measured on a green tree before the fix: 167 lines in 69 files with
+# all four of the shapes below added to it.
+SPLIT = """// printed page
+// 4-6
+val a = "printed p." + "4-58"
+val b = "PDF page " +
+    "79"
+val c = "printed page 4-58"
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp) / "src"
+    root.mkdir()
+    (root / "A.kt").write_text(SPLIT, encoding="utf-8")
+    old_roots = g.ROOTS
+    try:
+        g.ROOTS = [str(root)]
+        found = g.cites()
+    finally:
+        g.ROOTS = old_roots
+n = sum(found.values())
+ok = n == 4
+print(("ok   " if ok else "FAIL ") + "catch   a citation split over two lines or two literals")
+ok or bad.append("split citations: expected 4, found %d (%s)" % (n, found))
 
 sys.exit(1 if bad else 0)

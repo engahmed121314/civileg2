@@ -90,8 +90,18 @@ def violations(text):
     return found
 
 
-def main():
+def main(argv=None):
+    # --root points the scan at a tree that is not the repository this file lives in, which is the only way its own
+    # zero-scan rule can be exercised: an import-only case test proves violations() and never the program CI starts.
+    argv = list(sys.argv[1:] if argv is None else argv)
     root = Path(__file__).resolve().parents[2]
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("usage: --root takes the path of the repository to read")
+            return 2
+        root = Path(argv[i + 1]).resolve()
+        del argv[i:i + 2]
     problems = [f"ROOT {r}: no such directory - the scan would cover nothing there"
                 for r in ROOTS if not (root / r).is_dir()]
     if problems:

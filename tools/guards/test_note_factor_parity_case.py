@@ -191,6 +191,30 @@ def main():
     if code != 1 or "1.0" not in out:
         failures.append("the English note dropping a two-digit number must fail and name it: %s" % out.strip()[:300])
 
+    # ── the DOT_MATCHES_ALL flag ────────────────────────────
+    # Kills the mutant that flips `re.S if option == "DOT_MATCHES_ALL" else 0` to `!=`: the rule below matches a
+    # sentence that wraps onto a second line, which it only does with the flag. With the flag inverted the rule
+    # matches nothing, the guard reports it as a rule with no engine string, and this case fails.
+    dot_rules = (
+        'internal val noteRules: List<NoteRule> = listOf(\n'
+        '    NoteRule(Regex("""^Limitation: the moment capacity is a screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_stirrups),\n'
+        ')\n'
+    )
+    dot_engine = (
+        'object ECPColumn {\n'
+        '    fun note() {\n'
+        '        codeNotes.add("""Limitation: the moment capacity is a screening check\n'
+        'that does not design the section""")\n'
+        '    }\n'
+        '}\n'
+    )
+    code, out = run("Limitation: the moment capacity is a screening check that does not design the section",
+                    "\u0627\u0644\u062d\u062f: \u0641\u062d\u0635 \u0645\u0642\u0637\u0639", rules=dot_rules, engine=dot_engine)
+    if code != 0:
+        failures.append(
+            "a DOT_MATCHES_ALL rule over a sentence that wraps two lines must be compared, not reported dead: %s"
+            % out.strip()[:300])
+
     # Dec 28: pointed at a tree that is not the repository, the guard used to raise FileNotFoundError -
     # a stack frame in the log instead of a finding. A tree it cannot read is now named and refused, and
     # a tree whose engine roots hold no sentence is refused rather than reported as 20 unverified rules.

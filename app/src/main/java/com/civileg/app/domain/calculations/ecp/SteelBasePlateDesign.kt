@@ -447,7 +447,7 @@ class SteelBasePlateDesign {
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
-        codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205")
+        codeNotes.add("التصميم حسب AISC 360 الفصل 14 و ECP 205")
         codeNotes.add("طريقة التصميم: LRFD (Load and Resistance Factor Design)")
         addBearingBasisNotes(codeNotes, code, input.anchorFabrication)
         codeNotes.add(String.format(
@@ -694,7 +694,7 @@ class SteelBasePlateDesign {
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
-        codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205 - قاعدة غير مركزية")
+        codeNotes.add("التصميم حسب AISC 360 الفصل 14 و ECP 205 - قاعدة غير مركزية")
         codeNotes.add("طريقة التصميم: LRFD")
         addBearingBasisNotes(codeNotes, code, input.anchorFabrication)
         codeNotes.add(String.format(
@@ -1543,7 +1543,7 @@ class SteelBasePlateDesign {
 
         sb.appendLine()
         sb.appendLine("=".repeat(60))
-        sb.appendLine("  ECP 205 / AISC 360-16 Chapter 14")
+        sb.appendLine("  ECP 205 / AISC 360 Chapter 14")
         sb.appendLine("=".repeat(60))
 
         return sb.toString()

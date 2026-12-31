@@ -205,7 +205,7 @@ class AISCSteelDesignEngine {
         )
         // The note names the checks this call ran. It used to end "/ J4 قص كتلي", and J4 was never run
         // here: a citation for a check that did not happen is worse than a missing check, because it asserts one.
-        val newNotes = result.codeNotes + "📌 AISC 360-16 Ch.J: فحوص الوصلات (J2 لحام / J3 براغي)"
+        val newNotes = result.codeNotes + "📌 AISC 360 Ch.J: فحوص الوصلات (J2 لحام / J3 براغي)"
         return ConnectionDesignResult(
             connectionType = result.connectionType,
             capacity = result.capacity,
@@ -490,7 +490,7 @@ class AISCSteelDesignEngine {
                 }
 
                 if (overall == "Slender") {
-                    warn(warnings, "المقطع نحيف (Slender) — يجب تطبيق عوامل تخفيض Q", "Slender section: the Q reduction factors apply (AISC 360-16 E7)")
+                    warn(warnings, "المقطع نحيف (Slender) — يجب تطبيق عوامل تخفيض Q", "Slender section: the Q reduction factors apply (AISC 360 E7)")
                 }
 
                 return SectionClassification(
@@ -773,7 +773,7 @@ class AISCSteelDesignEngine {
 
         // Code notes
         codeNotes.add(CodeReference.ACI.STEEL_TENSION_MEMBER)
-        codeNotes.add("AISC 360-16 Chapter D: تصميم عضو الشد")
+        codeNotes.add("AISC 360 Chapter D: تصميم عضو الشد")
         codeNotes.add("Fy = ${Fy.toInt()} MPa, Fu = ${Fu.toInt()} MPa")
         codeNotes.add("Ag = ${"%.0f".format(Ag)} mm²")
         codeNotes.add("φ×Pn (yielding) = ${"%.1f".format(phiPnGross)} kN — D2-1")
@@ -1029,7 +1029,7 @@ class AISCSteelDesignEngine {
         val lambdaMax = maxOf(lambdaX, lambdaY)
 
         codeNotes.add(CodeReference.ACI.STEEL_COLUMN_COMPRESSION)
-        codeNotes.add("AISC 360-16 Chapter E: تصميم عضو الضغط")
+        codeNotes.add("AISC 360 Chapter E: تصميم عضو الضغط")
         codeNotes.add("Fy = ${Fy.toInt()} MPa, Ag = ${"%.0f".format(Ag)} mm²")
         codeNotes.add("λx = ${"%.1f".format(lambdaX)}, λy = ${"%.1f".format(lambdaY)}")
         codeNotes.add("نسبة النحافة الحاكمة λ = ${"%.1f".format(lambdaMax)}")
@@ -1276,7 +1276,7 @@ class AISCSteelDesignEngine {
 
         val classification = classifySection(section, grade)
         codeNotes.add(CodeReference.ACI.STEEL_BEAM_FLEXURE)
-        codeNotes.add("AISC 360-16 Chapter F: تصميم الكمرة")
+        codeNotes.add("AISC 360 Chapter F: تصميم الكمرة")
         trace.add("1. تصنيف المقطع: ${classification.overall}")
         trace.add("   λf = ${"%.2f".format(classification.flangeSlenderness)} (Limit λp = ${"%.2f".format(classification.flangeCompactLimit)})")
         trace.add("   λw = ${"%.2f".format(classification.webSlenderness)} (Limit λp = 3.76√(E/Fy) = 106.3)")
@@ -1878,7 +1878,7 @@ class AISCSteelDesignEngine {
         }
 
         codeNotes.add(CodeReference.ACI.STEEL_COMBINED_STRESS)
-        codeNotes.add("AISC 360-16 Chapter H: الحمل المركب")
+        codeNotes.add("AISC 360 Chapter H: الحمل المركب")
         codeNotes.add("المعادلة: ${equation}")
         codeNotes.add("Pu/(φPn) = ${"%.3f".format(pr)}")
         codeNotes.add("Mux/(φMnx) = ${"%.3f".format(mrX)}, Muy/(φMny) = ${"%.3f".format(mrY)}")
@@ -1888,7 +1888,7 @@ class AISCSteelDesignEngine {
             warn(warnings, "معادلة التفاعل تتجاوز 1.0 (η = ${"%.3f".format(interactionRatio)}) — زِد المقطع أو قلل الأحمال", "The interaction equation exceeds 1.0 (η = ${"%.3f".format(interactionRatio)}): increase the section or reduce the loads")
         }
         if (isSwayFrame) {
-            warn(warnings, "إطار جانبي — فحص الاستقرار الكلي مطلوب (AISC C2)", "Side-sway frame: a global stability check is required (AISC 360-16 C2)")
+            warn(warnings, "إطار جانبي — فحص الاستقرار الكلي مطلوب (AISC C2)", "Side-sway frame: a global stability check is required (AISC 360 C2)")
         }
 
         return CombinedLoadingResult(
@@ -1976,7 +1976,7 @@ class AISCSteelDesignEngine {
             warn(warnings, "نسبة النحافة تتجاوز الحد (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_BRACING.toInt()})", "Slenderness exceeds the limit (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_BRACING.toInt()})")
         }
 
-        codeNotes.add("AISC 360-16: تصميم الكوبري (Bracing)")
+        codeNotes.add("AISC 360: تصميم الكوبري (Bracing)")
         codeNotes.add("λx = ${"%.1f".format(lambdaX)}, λy = ${"%.1f".format(lambdaY)}")
         codeNotes.add("قدرة الضغط = ${"%.1f".format(compressionResult.phiPn)} kN")
         codeNotes.add("الحمل المطلوب = ${"%.1f".format(axialLoad)} kN")
@@ -2043,7 +2043,7 @@ class AISCSteelDesignEngine {
         val Ec = 4700.0 * sqrt(fcPrime)  // MPa (ACI 318, cylinder fc')
         val concreteModularRatio = E_STEEL / Ec
 
-        codeNotes.add("AISC 360-16 Chapter I: تصميم الكمرة المركبة")
+        codeNotes.add("AISC 360 Chapter I: تصميم الكمرة المركبة")
         codeNotes.add("Fy = ${Fy.toInt()} MPa, fc' = ${"%.0f".format(fcPrime)} MPa (0.8 × fcu ${fcu.toInt()} MPa)")
         codeNotes.add("Ec = ${"%.0f".format(Ec)} MPa, n = ${"%.1f".format(concreteModularRatio)}")
 

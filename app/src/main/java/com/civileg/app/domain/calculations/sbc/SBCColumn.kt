@@ -75,7 +75,7 @@ class SBCColumn : ColumnDesign {
         val steelCapacity = fy * Ast
         val nominalCapacity = concreteCapacity + steelCapacity
         
-        // SBC 304 / ACI 318-19 §22.4.2.2: Pn,max = 0.80*Po (tied) + φ
+        // SBC 304 / ACI 318M-14 §22.4.2.1 and Table 22.4.2.1: Pn,max = 0.80*Po (tied), Po by Eq. (22.4.2.2) + φ
         val alpha = 0.80
         val phi = 0.65
         return phi * alpha * nominalCapacity / 1000.0 // kN
