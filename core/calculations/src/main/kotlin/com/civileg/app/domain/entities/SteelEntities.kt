@@ -632,6 +632,12 @@ data class SteelMemberResult(
     /** English twin of [warnings], one string per warning at the same position; every export reads this. */
     val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>,
+    /**
+     * English twin of [codeNotes], one row per row at the same position, empty when the engine that built this member
+     * composes only Arabic. The English report reads this list; a page hands the reporter `codeNotesEn.ifEmpty {
+     * codeNotes }`, so a member with no English rows prints the Arabic ones rather than nothing.
+     */
+    val codeNotesEn: List<String> = emptyList(),
     val detailedResults: @RawValue Map<String, Any> = emptyMap(),
     /** Set when the code does not cover this member (for example a plate above the last band of ECP 205 LRFD Table 1.1): nothing was designed, and this says why. */
     val refusal: String? = null
