@@ -82,6 +82,28 @@ fun ProbeDrawing() {
 }
 """
 
+# A sheet's text is composed in a package builder and written by a renderer. The path says "calculations" and no DXF
+# or PDF API appears in the file, so nothing but the primitive identifies it - which is the hole this fixture plants.
+SHEET_BUILDER = """package com.civileg.app.domain.calculations.beam
+
+import com.civileg.app.domain.drawing.Point2D
+import com.civileg.app.domain.drawing.Primitive
+
+class ProbeSheetBuilder {
+    fun primitives() = listOf(Primitive.Text("%s", Point2D(0.0, 0.0), 3.5))
+}
+""" % ARABIC
+
+SHEET_BUILDER_CLEAN = """package com.civileg.app.domain.calculations.beam
+
+import com.civileg.app.domain.drawing.Point2D
+import com.civileg.app.domain.drawing.Primitive
+
+class ProbeSheetBuilder {
+    fun primitives() = listOf(Primitive.Text("CODE: ECP 203", Point2D(0.0, 0.0), 3.5))
+}
+"""
+
 TEST_SOURCE = """package com.civileg.app.utils
 
 import org.junit.Test
@@ -216,6 +238,19 @@ def main():
         "app/src/main/java/com/civileg/app/utils/ProbePlain.kt": "package com.civileg.app.utils\n\ninternal const val X = 1\n",
     })
     check("a test source exits zero", result.returncode == 0, "exit %d" % result.returncode)
+
+    # 9. A composed sheet is a printed surface. The text is built as a primitive in a package builder and written by a
+    #    renderer, so the file holds no DXF or PDF API and its path names no export. Four files compose sheet text today
+    #    (the beam and column package builders, the inclined-column elevation and SheetComposer) and the guard read none
+    #    of them: a label could lose its Arabic half and the guard would still report every writer clean.
+    sheet = "app/src/main/java/com/civileg/app/domain/calculations/beam/ProbeSheetBuilder.kt"
+    expected_line = line_of(SHEET_BUILDER, ARABIC)
+    result = run_guard({sheet: SHEET_BUILDER})
+    check("arabic in a composed sheet exits non-zero", result.returncode != 0, "exit %d" % result.returncode)
+    check("the composed-sheet failure names the line", "Line %d" % expected_line in result.stdout, result.stdout[-200:])
+    result = run_guard({sheet: SHEET_BUILDER_CLEAN})
+    check("a clean composed sheet exits zero", result.returncode == 0, "exit %d" % result.returncode)
+    check("a composed sheet is discovered", "Checked 1 export writer(s)" in result.stdout, result.stdout[-200:])
 
     if failures:
         print("\nFAILED: %d case(s): %s" % (len(failures), ", ".join(failures)))
