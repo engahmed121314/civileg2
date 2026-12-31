@@ -158,7 +158,9 @@ class SBCSteelDesignEngine {
         val warnings: List<String>,
     /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
     val warningsEn: List<String> = emptyList(),
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
+    /** The same rows in English, index-parallel with codeNotes: the English report prints these. */
+    val codeNotesEn: List<String> = emptyList()
     ) : Parcelable
 
     /**
@@ -192,7 +194,9 @@ class SBCSteelDesignEngine {
         val warnings: List<String>,
     /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
     val warningsEn: List<String> = emptyList(),
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
+    /** The same rows in English, index-parallel with codeNotes: the English report prints these. */
+    val codeNotesEn: List<String> = emptyList()
     ) : Parcelable
 
     /**
@@ -212,7 +216,9 @@ class SBCSteelDesignEngine {
         val warnings: List<String>,
     /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
     val warningsEn: List<String> = emptyList(),
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
+    /** The same rows in English, index-parallel with codeNotes: the English report prints these. */
+    val codeNotesEn: List<String> = emptyList()
     ) : Parcelable
 
     /**
@@ -229,7 +235,9 @@ class SBCSteelDesignEngine {
         val warnings: List<String>,
     /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
     val warningsEn: List<String> = emptyList(),
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
+    /** The same rows in English, index-parallel with codeNotes: the English report prints these. */
+    val codeNotesEn: List<String> = emptyList()
     ) : Parcelable
 
     /**
@@ -261,7 +269,9 @@ class SBCSteelDesignEngine {
         val warnings: List<String>,
     /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
     val warningsEn: List<String> = emptyList(),
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
+    /** The same rows in English, index-parallel with codeNotes: the English report prints these. */
+    val codeNotesEn: List<String> = emptyList()
     ) : Parcelable
 
     /**
@@ -308,6 +318,24 @@ class SBCSteelDesignEngine {
      * @param isSeismic هل العنصر زلزالي؟ (متطلب SBC 301)
      * @return نتيجة تصميم الكمرة
      */
+    /**
+     * One note in both languages, written in one call.
+     *
+     * The English list is not a second copy that someone has to remember to update: both lists are appended here, so a
+     * row added to one and not the other cannot happen. The English report takes the English list; the screen and the
+     * Arabic report take the Arabic one. A row that is language-neutral (a code reference, a formula of numbers) passes
+     * the same text to both by leaving [enText] out.
+     */
+    private fun noteBoth(
+        ar: MutableList<String>,
+        en: MutableList<String>,
+        arText: String,
+        enText: String = arText
+    ) {
+        ar.add(arText)
+        en.add(enText)
+    }
+
     fun designBeam(
         section: SteelSectionType,
         grade: SteelGrade,
@@ -329,10 +357,12 @@ class SBCSteelDesignEngine {
 
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
+        // The same rows in English, written by noteBoth beside each Arabic row (see the helper above).
+        val codeNotesEn = mutableListOf<String>()
 
-        codeNotes.add(CodeReference.SBC.STEEL_BEAM_FLEXURE)
-        codeNotes.add("SBC 306: تصميم الكمرات (Chapter F - يتبع AISC 360)")
-        codeNotes.add("درجة الصلب: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)")
+        noteBoth(codeNotes, codeNotesEn, CodeReference.SBC.STEEL_BEAM_FLEXURE)
+        noteBoth(codeNotes, codeNotesEn, "SBC 306: تصميم الكمرات (Chapter F - يتبع AISC 360)", "SBC 306: beam design (Chapter F, following AISC 360-16)")
+        noteBoth(codeNotes, codeNotesEn, "درجة الصلب: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)", "Steel grade: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)")
 
         // خصائص المقطع
         val d = section.depth          // mm - العمق الكلي
@@ -345,12 +375,12 @@ class SBCSteelDesignEngine {
         val Zx = section.zx             // mm³ - معامل المقطع اللدن
         val rx = section.rx             // mm - نصف القطر الدوراني
 
-        codeNotes.add("المقطع: ${section.sectionName}")
-        codeNotes.add("Ag=${String.format("%.0f", Ag)} mm², Ix=${String.format("%.0f", Ix)} mm⁴, Zx=${String.format("%.0f", Zx)} mm³, Sx=${String.format("%.0f", Sx)} mm³")
+        noteBoth(codeNotes, codeNotesEn, "المقطع: ${section.sectionName}", "Section: ${section.sectionName}")
+        noteBoth(codeNotes, codeNotesEn, "Ag=${String.format("%.0f", Ag)} mm², Ix=${String.format("%.0f", Ix)} mm⁴, Zx=${String.format("%.0f", Zx)} mm³, Sx=${String.format("%.0f", Sx)} mm³")
 
         // 1. تصنيف المقطع حسب SBC 306 Table B4.1 (يتبع AISC 360-16)
         val classification = classifySection(section, grade)
-        codeNotes.add("تصنيف المقطع: ${classification.displayNameAr} (${classification.codeRef})")
+        noteBoth(codeNotes, codeNotesEn, "تصنيف المقطع: ${classification.displayNameAr} (${classification.codeRef})", "Section classification: ${classification.name} (${classification.codeRef})")
 
         // 2. قدرة الانحناء - SBC 306 Chapter F2 (يتبع AISC 360-16 F2)
         val Mn_nominal = calculateNominalMomentCapacity(Zx, Sx, grade.fy, d, bf, tw, tf, classification)
@@ -364,7 +394,7 @@ class SBCSteelDesignEngine {
 
         if (ltbResult != null && ltbResult.isGoverning) {
             Mn_design = min(Mn_design, ltbResult.Mn_lt)
-            codeNotes.add("الالتواء البعرضي حاكم: φMn_lt=${String.format("%.1f", ltbResult.phiMn_lt)} kN.m")
+            noteBoth(codeNotes, codeNotesEn, "الالتواء البعرضي حاكم: φMn_lt=${String.format("%.1f", ltbResult.phiMn_lt)} kN.m", "Lateral-torsional buckling governs: φMn_lt=${String.format("%.1f", ltbResult.phiMn_lt)} kN.m")
         }
 
         // تطبيق معامل التآكل الساحلي (SBC 306 خاص)
@@ -373,7 +403,7 @@ class SBCSteelDesignEngine {
             coastalFactor = 1.0 / SBC_COASTAL_CORROSION_ALLOWANCE
             Mn_design *= coastalFactor
             warn(warnings, "تم تطبيق معامل التآكل الساحلي SBC 306: تخفيض ${"%.0f".format((SBC_COASTAL_CORROSION_ALLOWANCE - 1) * 100)}% في القدرة", "Coastal corrosion factor applied per SBC 306: ${"%.0f".format((SBC_COASTAL_CORROSION_ALLOWANCE - 1) * 100)}% reduction in capacity")
-            codeNotes.add("معامل التآكل الساحلي (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}")
+            noteBoth(codeNotes, codeNotesEn, "معامل التآكل الساحلي (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}", "Coastal corrosion factor (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}")
         }
 
         val phiMn = PHI_FLEXURE * Mn_design
@@ -403,7 +433,7 @@ class SBCSteelDesignEngine {
             if (bfOver2tf > seismicLimit) {
                 warn(warnings, "نسبة الشفة تجاوزت الحد الزلزالي (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} > ${String.format("%.1f", seismicLimit)}", "Flange width-to-thickness ratio exceeds the seismic limit (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} > ${String.format("%.1f", seismicLimit)}")
             } else {
-                codeNotes.add("فحص الزلازل (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} ≤ ${String.format("%.1f", seismicLimit)} ✓")
+                noteBoth(codeNotes, codeNotesEn, "فحص الزلازل (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} ≤ ${String.format("%.1f", seismicLimit)} ✓", "Seismic check (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} ≤ ${String.format("%.1f", seismicLimit)} ✓")
             }
 
             val hOverTw = if (tw > 0) (d - 2 * tf) / tw else Double.MAX_VALUE
@@ -426,10 +456,10 @@ class SBCSteelDesignEngine {
         if (shearRatio > 1.0) warn(warnings, "القص يتجاوز القدرة - زِد سماكة الجذع (Vu/φVn=${String.format("%.2f", shearRatio)})", "Shear exceeds the capacity - thicken the web (Vu/φVn=${String.format("%.2f", shearRatio)})")
         if (deflectionRatio > 1.0) warn(warnings, "الانحراف يتجاوز الحد المسموح (δ/δ_allow=${String.format("%.2f", deflectionRatio)})", "Deflection exceeds the permitted limit (δ/δ_allow=${String.format("%.2f", deflectionRatio)})")
 
-        codeNotes.add("φMn=${String.format("%.1f", phiMn)} kN.m, φVn=${String.format("%.1f", phiVn)} kN")
-        codeNotes.add("δ=${String.format("%.2f", deflection)} mm, δ_allow=${String.format("%.2f", deflectionAllowable)} mm")
-        if (isCoastal) codeNotes.add("SBC 306: متطلبات الحماية من التآكل الساحلية مُطبّقة")
-        if (isSeismic) codeNotes.add("SBC 301: متطلبات الأداء الزلزالي مُطبّقة")
+        noteBoth(codeNotes, codeNotesEn, "φMn=${String.format("%.1f", phiMn)} kN.m, φVn=${String.format("%.1f", phiVn)} kN")
+        noteBoth(codeNotes, codeNotesEn, "δ=${String.format("%.2f", deflection)} mm, δ_allow=${String.format("%.2f", deflectionAllowable)} mm")
+        if (isCoastal) noteBoth(codeNotes, codeNotesEn, "SBC 306: متطلبات الحماية من التآكل الساحلية مُطبّقة", "SBC 306: coastal corrosion protection requirements applied")
+        if (isSeismic) noteBoth(codeNotes, codeNotesEn, "SBC 301: متطلبات الأداء الزلزالي مُطبّقة", "SBC 301: seismic performance requirements applied")
 
         val isSafe = momentRatio <= 1.0 && shearRatio <= 1.0 && deflectionRatio <= 1.0
 
@@ -449,7 +479,8 @@ class SBCSteelDesignEngine {
             isSafe = isSafe,
             warnings = warnings.map { it.display },
             warningsEn = warnings.map { it.en },
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            codeNotesEn = codeNotesEn
         )
     }
 
@@ -496,10 +527,12 @@ class SBCSteelDesignEngine {
 
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
+        // The same rows in English, written by noteBoth beside each Arabic row (see the helper above).
+        val codeNotesEn = mutableListOf<String>()
 
-        codeNotes.add(CodeReference.SBC.STEEL_COLUMN_COMPRESSION)
-        codeNotes.add("SBC 306: تصميم الأعمدة (Chapter E - يتبع AISC 360)")
-        codeNotes.add("درجة الصلب: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)")
+        noteBoth(codeNotes, codeNotesEn, CodeReference.SBC.STEEL_COLUMN_COMPRESSION)
+        noteBoth(codeNotes, codeNotesEn, "SBC 306: تصميم الأعمدة (Chapter E - يتبع AISC 360)", "SBC 306: column design (Chapter E, following AISC 360-16)")
+        noteBoth(codeNotes, codeNotesEn, "درجة الصلب: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)", "Steel grade: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)")
 
         // خصائص المقطع
         val d = section.depth
@@ -529,12 +562,12 @@ class SBCSteelDesignEngine {
             else -> Zx * 0.5
         }
 
-        codeNotes.add("المقطع: ${section.sectionName}")
-        codeNotes.add("Ag=${String.format("%.0f", Ag)} mm², rx=${String.format("%.1f", rx)} mm, ry=${String.format("%.1f", ry)} mm")
+        noteBoth(codeNotes, codeNotesEn, "المقطع: ${section.sectionName}", "Section: ${section.sectionName}")
+        noteBoth(codeNotes, codeNotesEn, "Ag=${String.format("%.0f", Ag)} mm², rx=${String.format("%.1f", rx)} mm, ry=${String.format("%.1f", ry)} mm")
 
         // تصنيف المقطع
         val classification = classifySection(section, grade)
-        codeNotes.add("تصنيف المقطع: ${classification.displayNameAr} (${classification.codeRef})")
+        noteBoth(codeNotes, codeNotesEn, "تصنيف المقطع: ${classification.displayNameAr} (${classification.codeRef})", "Section classification: ${classification.name} (${classification.codeRef})")
 
         // نسب النحافة حول المحورين
         val klxRx = if (rx > 0) Kx * Lx / rx else 0.0
@@ -543,7 +576,7 @@ class SBCSteelDesignEngine {
         val governingAxis = if (klxRx >= kyRy) "X" else "Y"
 
         val isSlender = slendernessRatio > 200.0  // SBC 306 / AISC E2: حد النحافة الأقصى
-        codeNotes.add("نسبة النحافة الحاكمة: λ=${String.format("%.1f", slendernessRatio)} (محور $governingAxis)")
+        noteBoth(codeNotes, codeNotesEn, "نسبة النحافة الحاكمة: λ=${String.format("%.1f", slendernessRatio)} (محور $governingAxis)", "Governing slenderness ratio: λ=${String.format("%.1f", slendernessRatio)} (axis $governingAxis)")
         if (isSlender) warn(warnings, "عمود نحيف جداً (λ=${String.format("%.0f", slendernessRatio)} > 200) - غير مسموح حسب SBC 306 E2", "Column is too slender (λ=${String.format("%.0f", slendernessRatio)} > 200) - not permitted by SBC 306 E2")
 
         // حساب إجهاد الانبعاج الحرج Fcr (AISC E3)
@@ -574,7 +607,7 @@ class SBCSteelDesignEngine {
             phiMn_x *= coastalFactor
             phiMn_y *= coastalFactor
             warn(warnings, "تم تطبيق معامل التآكل الساحلي SBC 306: تخفيض 10% في القدرات", "Coastal corrosion factor applied per SBC 306: 10% reduction in capacities")
-            codeNotes.add("معامل التآكل الساحلي (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}")
+            noteBoth(codeNotes, codeNotesEn, "معامل التآكل الساحلي (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}", "Coastal corrosion factor (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}")
         }
 
         // فحص متطلبات الزلازل (SBC 301)
@@ -592,9 +625,9 @@ class SBCSteelDesignEngine {
 
         if (!isSafe) warn(warnings, "الضغط يتجاوز القدرة - اختر مقطع أكبر (Pu/φPn=${String.format("%.2f", axialRatio)})", "Compression exceeds the capacity - choose a larger section (Pu/φPn=${String.format("%.2f", axialRatio)})")
 
-        codeNotes.add("Fcr=${String.format("%.1f", Fcr)} MPa, φPn=${String.format("%.1f", phiPn)} kN")
-        codeNotes.add("φMnx=${String.format("%.1f", phiMn_x)} kN.m, φMny=${String.format("%.1f", phiMn_y)} kN.m")
-        if (isSeismic) codeNotes.add("SBC 301: متطلبات الأداء الزلزالي مُطبّقة")
+        noteBoth(codeNotes, codeNotesEn, "Fcr=${String.format("%.1f", Fcr)} MPa, φPn=${String.format("%.1f", phiPn)} kN")
+        noteBoth(codeNotes, codeNotesEn, "φMnx=${String.format("%.1f", phiMn_x)} kN.m, φMny=${String.format("%.1f", phiMn_y)} kN.m")
+        if (isSeismic) noteBoth(codeNotes, codeNotesEn, "SBC 301: متطلبات الأداء الزلزالي مُطبّقة", "SBC 301: seismic performance requirements applied")
 
         return SteelCompressionResult(
             phiPn = phiPn,
@@ -608,7 +641,8 @@ class SBCSteelDesignEngine {
             isSafe = isSafe,
             warnings = warnings.map { it.display },
             warningsEn = warnings.map { it.en },
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            codeNotesEn = codeNotesEn
         )
     }
 
