@@ -176,6 +176,8 @@ class ProjectViewModel @Inject constructor(
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: a project summary computes no calculation steps.
                     defaultCalculationSteps = false,
+                // A project summary has no sheet to export.
+                drawing = null,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {

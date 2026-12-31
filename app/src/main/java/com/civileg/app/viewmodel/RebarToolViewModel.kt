@@ -436,7 +436,9 @@ class RebarToolViewModel : ViewModel() {
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: a bar schedule computes no calculation steps.
                     defaultCalculationSteps = false,
-                    openPdfOnComplete = true
+                    openPdfOnComplete = true,
+                // A rebar tool result has no sheet to export.
+                drawing = null,
                 )
                 onComplete(bundle.pdfFile)
             } catch (e: Exception) {

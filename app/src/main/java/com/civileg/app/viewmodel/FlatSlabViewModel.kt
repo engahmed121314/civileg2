@@ -370,7 +370,8 @@ class FlatSlabViewModel @Inject constructor(
                     ),
                     boqRows = boqRowsWithCost(res, input),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                drawing = buildDxfDrawing(),
                 ).pdfFile
                 pendingDrawingBitmap = null  // consume after use
 

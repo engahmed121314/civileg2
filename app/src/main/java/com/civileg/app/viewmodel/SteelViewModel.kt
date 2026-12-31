@@ -638,6 +638,8 @@ class SteelViewModel @Inject constructor(
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
+                // A welded connection has no sheet to export.
+                drawing = null,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
@@ -684,6 +686,8 @@ class SteelViewModel @Inject constructor(
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
+                // A bolted connection has no sheet to export.
+                drawing = null,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
@@ -757,6 +761,8 @@ class SteelViewModel @Inject constructor(
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
+                // A base plate has no sheet to export.
+                drawing = null,
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
