@@ -270,7 +270,7 @@ class UnifiedRetainingWallDesign(
 
         // NOT REACHABLE FROM ANY SCREEN (UnifiedRetainingWallDesign has no caller in app or core main code).
         // qcu was 0.24*sqrt(fcu/gamma_c), the q_sub cap of Eq 4-39, not a concrete shear resistance (Eq 4-29 is
-        // 0.16*sqrt(fcu/gamma_c), printed 4-19); corrected below. The cited clause 4-3-1-2 is still not verified.
+        // 0.16*sqrt(fcu/gamma_c)); corrected below. The cited clause 4-3-1-2 is still not verified.
         // ── Stem shear (§4-3-1-2) ──
         val qu = vuStem * 1000.0 / (b * d)
         // Eq 4-29's concrete shear resistance is 0.16*sqrt(fcu/gamma_c). The 0.24 here is Eq 4-39's cap on the

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 Table 4-10 beams row (12 / 14 / 16 / 5) with note b of Table 4-10 (printed p.4-65):
+ * ECP 203-2025 Table 4-10 beams row (12 / 14 / 16 / 5) with note b of Table 4-10:
  * for fy other than 420 the tabulated values are divided by 0.40 + fy/700 (Eq 4-81).
  *
  * span 6 m, total depth 500 mm, simply supported: actual Ln/t = 12, basic limit 12.

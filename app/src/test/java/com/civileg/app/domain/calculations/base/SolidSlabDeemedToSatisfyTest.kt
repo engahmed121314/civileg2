@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 Table 4-10 (printed 4-60) and 6-2-1-2-1 (printed 6-4) for one-way solid slabs.
+ * ECP 203-2025 Table 4-10 and 6-2-1-2-1 for one-way solid slabs.
  * Worked case: clear span 4000 mm, t 150 mm, fy 420 -> clear span/t = 26.67.
  * Eq [4-81] factor at fy 420 = 0.40 + 420/700 = 1.000, so the table limits stand at 25/28/31.
  */

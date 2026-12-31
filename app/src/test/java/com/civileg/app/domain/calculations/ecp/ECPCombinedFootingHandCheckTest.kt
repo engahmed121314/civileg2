@@ -11,7 +11,7 @@ import org.junit.Test
  *   service=2200, netSBC=187.5, Areq=12.907 -> L=5.70, B=2.30, A=13.11, q=251.72 kPa
  *   col1X=0.6682, d=414 = 500 - 75 - 22/2 (the bar the design places; it was 415 while half a Dia 20 stood in),
  *   cantRight=0.7818 -> muPos=176.9 kN.m; muNeg=940.3 kN.m; muTrans=113.6 kN.m/m (the moments do not depend on d)
- *   min steel Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(25)/360, 1.1/360, 0.0015) = 0.003125
+ *   min steel Eq 4-9: mu_min = max(0.225*sqrt(25)/360, 1.1/360, 0.0015) = 0.003125
  *   As,bottom = max(1390, 0.003125*2300*414) = 2976 mm2 = 29.76 cm2
  *   As,top = 8266 mm2 = 82.66 cm2 ; As,trans = 1294 mm2/m = 12.94 cm2/m
  *   one-way Vu at d/2 from col2 inner face (ECP 203-2025 Fig 6-3-26): x = 4.4182 - 0.207 = 4.2112, V = 578.94*4.2112 - 1500 = 938.1 kN (inner col1 side 848.3); at d it was 817.6. Vc = 0.16*sqrt(25/1.5)*2300*414/1000 = 622.0 kN (fails, warned)
