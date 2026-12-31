@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
@@ -148,12 +149,14 @@ fun ConcreteMixScreen(
                 InputRow(
                     label = stringResource(R.string.mix_fc_target),
                     value = targetStrength,
-                    onValueChange = { targetStrength = it }
+                    onValueChange = { targetStrength = it },
+                    tag = "field_targetStrength"
                 )
                 InputRow(
                     label = stringResource(R.string.mix_std_dev),
                     value = standardDeviation,
-                    onValueChange = { standardDeviation = it }
+                    onValueChange = { standardDeviation = it },
+                    tag = "field_standardDeviation"
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 AppText(
@@ -259,22 +262,26 @@ fun ConcreteMixScreen(
                 InputRow(
                     label = stringResource(R.string.mix_fm),
                     value = finenessModulus,
-                    onValueChange = { finenessModulus = it }
+                    onValueChange = { finenessModulus = it },
+                    tag = "field_finenessModulus"
                 )
                 InputRow(
                     label = stringResource(R.string.mix_fine_sg),
                     value = fineAggSG,
-                    onValueChange = { fineAggSG = it }
+                    onValueChange = { fineAggSG = it },
+                    tag = "field_fineAggSG"
                 )
                 InputRow(
                     label = stringResource(R.string.mix_coarse_sg),
                     value = coarseAggSG,
-                    onValueChange = { coarseAggSG = it }
+                    onValueChange = { coarseAggSG = it },
+                    tag = "field_coarseAggSG"
                 )
                 InputRow(
                     label = stringResource(R.string.mix_dry_rodded),
                     value = dryRoddedDensity,
-                    onValueChange = { dryRoddedDensity = it }
+                    onValueChange = { dryRoddedDensity = it },
+                    tag = "field_dryRoddedDensity"
                 )
             }
 
@@ -358,7 +365,8 @@ fun ConcreteMixScreen(
                     InputRow(
                         label = stringResource(R.string.mix_dosage),
                         value = admixtureDosage,
-                        onValueChange = { admixtureDosage = it }
+                        onValueChange = { admixtureDosage = it },
+                        tag = "field_admixtureDosage"
                     )
                 }
             }
@@ -523,13 +531,15 @@ private fun SectionCard(
 private fun InputRow(
     label: String,
     value: String,
-    onValueChange: (String) -> Unit
+    onValueChange: (String) -> Unit,
+    /** The tag a case types into. Named from the state field the row drives, so a tag cannot name another field. */
+    tag: String? = null
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { AppText(label, fontSize = 13.sp) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().let { m -> if (tag == null) m else m.testTag(tag) },
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal
         ),
@@ -578,7 +588,9 @@ private fun ResultRow(
 @Composable
 private fun MixResultCard(result: MixResult) {
     ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
+        // The card a run reads to know a mix was produced: without it a case can only assert that the export control
+        // exists, which says the page has a button, not that it has a result.
+        modifier = Modifier.fillMaxWidth().testTag("concrete_mix_result"),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
