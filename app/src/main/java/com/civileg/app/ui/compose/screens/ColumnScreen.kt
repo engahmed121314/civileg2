@@ -518,7 +518,6 @@ fun ColumnScreen(
                 // fabricated input, and on a cover it stays silent because 40 mm looks plausible.
                 if (uiState.designCode == DesignCode.ECP) {
                     val exposureClasses = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
-                    val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
                     val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -542,18 +541,18 @@ fun ColumnScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_cover_environment), style = MaterialTheme.typography.labelMedium)
-                            durabilityTables.forEach { table ->
-                                AppText("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
-                                ChipRow {
-                                    durabilityRows.filter { it.table == table }.forEach { row ->
-                                        FilterChip(
-                                            selected = uiState.ecpDurabilityRow == row.name,
-                                            onClick = { viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name) },
-                                            label = { AppText("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", fontSize = AppFontSize.Caption) }
-                                        )
-                                    }
+                            // One list of conditions, not three lists headed by the code's own tables. The chip carries the condition
+                            // and nothing else - the cover and the table are the app's answers to give, and the answer below prints both.
+                            // One flat list is safe on this enum only because the eleven condition phrases are distinct, so no two chips
+                            // read the same - a row added with a phrase that repeats another's would need the grouping put back.
+                            ChipRow {
+                                durabilityRows.forEach { row ->
+                                    FilterChip(
+                                        selected = uiState.ecpDurabilityRow == row.name,
+                                        onClick = { viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name) },
+                                        label = { AppText("${row.labelEn} / ${row.labelAr}", fontSize = AppFontSize.Caption) }
+                                    )
                                 }
-                                Spacer(Modifier.height(6.dp))
                             }
                             uiState.result?.let { result ->
                                 val row = result.coverRow

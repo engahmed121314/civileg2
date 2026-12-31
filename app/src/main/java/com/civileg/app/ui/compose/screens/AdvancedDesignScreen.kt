@@ -82,7 +82,6 @@ import com.civileg.app.domain.calculations.compositebeam.CompositeDesignCode
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedBeam
 import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
 import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
-import com.civileg.app.domain.calculations.exposure.EcpDurabilityTable
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedSlab
@@ -1331,19 +1330,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 label = { "\u2066${it.number} - ${it.labelEn} / \u2067${it.labelAr}\u2069\u2069" },
                 onSelected = { form.colExposureClass = it }
             )
-            EcpDurabilityTable.entries.forEach { table ->
-                Spacer(Modifier.height(6.dp))
-                AppText(
-                    AdvancedLocale.loc("\u2066Cover: Table ${table.number}, ${table.titleEn} / \u2067الغطاء: جدول ${table.number}، ${table.titleAr}\u2069\u2069"),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                CodeChips(
-                    options = EcpDurabilityRow.entries.filter { it.table == table },
-                    selected = form.colDurabilityRow,
-                    label = { "\u2066${it.labelEn} - ${it.coverMm.toInt()} mm / \u2067${it.labelAr}\u2069\u2069" },
-                    onSelected = { form.colDurabilityRow = it }
-                )
-            }
+            // One list of conditions, not three lists headed by the code's own tables. The chip carries the condition and
+            // nothing else; the cover, its table and its row are the app's answers, printed on the result. One flat list is
+            // safe on this enum only because the eleven condition phrases are distinct, so no two chips read the same.
+            CodeChips(
+                options = EcpDurabilityRow.entries.toList(),
+                selected = form.colDurabilityRow,
+                label = { "\u2066${it.labelEn} / \u2067${it.labelAr}\u2069\u2069" },
+                onSelected = { form.colDurabilityRow = it }
+            )
         }
     }
         // ACI and SBC have no bracing chip here because their engines take no such input: the second-order moment
