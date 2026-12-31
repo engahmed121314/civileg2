@@ -153,7 +153,10 @@ class BeamValidationUiTest {
   assertNotNull("Beam PDF has no preliminary status banner naming the checks that did not run; the band reads \"$statusLine\"",band)
   val named=band!!.groupValues[1].trim()
   assertTrue("the band names no check, so it withholds the reason it promises below: \"$named\"",named.isNotEmpty())
-  assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
+  // The sentence this used to forbid no longer exists anywhere: the SAFE band now says what was verified rather
+  // than claiming the design complies. Forbidding the band itself keeps the guarantee - an incomplete acceptance
+  // must not print a SAFE verdict, whatever words the SAFE verdict uses.
+  assertTrue("Beam PDF claims a SAFE verdict while acceptance is incomplete",!text.contains("STATUS: SAFE"))
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"STATUS: PRELIMINARY - SOME CHECKS DID NOT RUN ($named)\"; no compliance claim. Not engineering acceptance.\n")
   // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
   // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.

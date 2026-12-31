@@ -142,10 +142,15 @@ class PdfSafetyRowLabelsTest {
         assertFalse("a report with a failed row must not claim compliance: " + text, text.contains("Complies"))
     }
 
-    @Test fun aReportWithNoFailedRowKeepsTheCompliesSentence() {
-        // The naming above changes nothing about a report whose checks all pass: the sentence is what it was.
+    @Test fun aReportWithNoFailedRowStatesWhatWasVerified() {
+        // The verdict a report with no failed row prints, and it is the guarantee this test has always pinned: a
+        // report whose checks all passed prints a SAFE band rather than a failure or preliminary one. The sentence
+        // itself changed by decision. "Design Complies with Code" claimed the whole design, and a report can carry
+        // rows under this band that say its cutting lengths have no verified code basis and that no internal
+        // consistency check ran, so the band now says what was verified and the notes carry the scope. The page's
+        // band says the same thing (footing_safe_review, "Listed checks passed").
         assertEquals(
-            "STATUS: SAFE - Design Complies with Code",
+            "STATUS: SAFE - the listed checks passed",
             ProfessionalEnglishPdfReporter.statusBannerText(listOf(check(true)), isSafe = true, assessmentPending = false)
         )
     }
