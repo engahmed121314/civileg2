@@ -307,7 +307,7 @@ object HordiDeemedToSatisfy {
  * apply and the deflection must be computed (note b). Notes ج/د: no element damaged by
  * deflection, spans <= 6 m (cantilevers <= 2 m), no heavy or irregular loads.
  *
- * 6-2-1-2-6-2 (printed 6-4): t_min = L/30 simply supported, L/35 continuous one end,
+ * 6-2-1-2-6-2: t_min = L/30 simply supported, L/35 continuous one end,
  * L/40 continuous both ends, L the EFFECTIVE span, not less than 80 mm for static loads
  * (120 mm under dynamic or moving loads, which this object does not decide).
  *

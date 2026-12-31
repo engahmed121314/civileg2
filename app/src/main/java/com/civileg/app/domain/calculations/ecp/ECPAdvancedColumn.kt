@@ -678,7 +678,7 @@ class ECPAdvancedColumn(
                     "slab this column passes through, and this page asks for it; no capacity is computed on a default."
             )
         }
-        // ECP 203-2025 4-2-2-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
+        // ECP 203-2025 4-2-2-3 (punching shear), Eq 4-45 and 4-46: concrete only.
         // Critical section at d/2 from the loaded area (Fig 4-13).
         // The slab's cover is taken as this design's cover - the same exposure, the same table - and the half bar is
         // the one thing this page cannot know, because the slab's bars are not this design's. It is named on the card.
@@ -794,7 +794,7 @@ class ECPAdvancedColumn(
 
     // ──────────────────────────────────────────────────────────────────────────────
     // 1) منحنى التفاعل P-M — app method (strain compatibility); the stress block and steel stresses are
-    //    ECP 203-2025 4-2-1-2-أ (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1; the stress
+    //    ECP 203-2025 4-2-1-2-أ with fy/γs per Eq 4-1; the stress
     //    block itself is 4-2-1-1 item ٩
     //    Interaction Diagram Generation
     // ──────────────────────────────────────────────────────────────────────────────
@@ -983,7 +983,7 @@ class ECPAdvancedColumn(
      * The clause, equation by equation:
      *  - lambda = H0/t in the direction being designed (6-4-4-a).
      *  - delta = lambda^2 x t / 2000 for the t direction (6-37a), the same in b (6-37b), and lambda_D^2 x D / 2000
-     *    for a circular section (6-37c). The general case of 6-37d divides by 30000, as printed on page 6-46.
+     *    for a circular section (6-37c). The general case of 6-37d divides by 30000.
      *  - Madd = P x delta (6-36).
      *  - the design moment is the largest of M2, M1 + Madd, M1 + Madd/2 and P x e_min (6-38).
      *  - M1 is the first-order moment at the critical section near mid-height, from

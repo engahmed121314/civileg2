@@ -198,7 +198,7 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-هـ (printed pp.4-4 to 4-8)
+    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-هـ
     // ═══════════════════════════════════════════════════════════════════
 
     /** ECP 203-2025 clause 6-3-1-8: which of the two printed equations applies to the section. */
