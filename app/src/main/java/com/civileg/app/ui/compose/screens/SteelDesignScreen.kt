@@ -547,7 +547,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
+            ResultRow(stringResource(R.string.steel_total_weight) + " " + stringResource(R.string.steel_weight_basis_sentence, res.weightBasis), "${String.format("%.1f", res.totalWeight)} Tons")
             ResultRow(stringResource(R.string.steel_weight_m2) + " " + stringResource(R.string.steel_partial), "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(SteelNoteArabic.takeoffKey(k), "${String.format("%.2f", v)} Tons") }
@@ -805,7 +805,7 @@ fun SecondaryMembersCard(res: SecondaryMembersResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " " + stringResource(R.string.steel_entered_not_checked) } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
+            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " " + stringResource(R.string.steel_entered_not_checked) } ?: stringResource(R.string.steel_purlins_not_designed), fontSize = AppFontSize.Medium)
         }
     }
 }
@@ -2227,7 +2227,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         FormulaText("φRn_shear = 0.75 × Fn × Ab = 0.75 × Fn × π×d²/4")
                         FormulaText("φRn_bearing = 0.75 × min(1.2×Lc×t×Fu, 2.4×d×t×Fu)")
                         FormulaText("φRn_tension = 0.75 × Ft × Ab")
-                        FormulaText("Interaction: (Vu/φVn)² + (Tu/φTn)² ≤ 1.0")
+                        FormulaText(stringResource(R.string.steel_formula_interaction))
                         FormulaText("Nominal area Ab = π×d²/4 = ${String.format("%.1f", ab)} mm²")
 
                         AppButton(
@@ -2341,9 +2341,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             FormulaText(LocaleHelper.text("مساحة الحلق الفعالة = 0.7 s × الطول الفعال = ${String.format("%.1f", res.throatArea)} مم²", "effective throat area = 0.7 s × effective length = ${String.format("%.1f", res.throatArea)} mm²"))
                         } else {
                             val throat = 0.707 * res.weldSize
-                            FormulaText("φRn = φ × Fw × Aw = 0.75 × Fw × throat × length")
-                            FormulaText("Fw = 0.60 × FEXX (electrode tensile strength)")
-                            FormulaText("Throat = 0.707 × weld size = ${String.format("%.2f", throat)} mm")
+                            FormulaText(stringResource(R.string.steel_formula_weld_capacity))
+                            FormulaText(stringResource(R.string.steel_formula_weld_strength))
+                            FormulaText(stringResource(R.string.steel_formula_throat, String.format("%.2f", throat)))
                             FormulaText("Effective throat area Aw = throat × weld length")
                         }
 
@@ -2995,7 +2995,7 @@ private fun BasePlatePocketResultCard(
             Spacer(modifier = Modifier.height(8.dp))
             AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
             FormulaText("tp = λ × √(2 × Pu / (0.9 × Fy × B × L))")
-            FormulaText("Pocket depth = 1.5 × bolt diameter + 50 mm")
+            FormulaText(stringResource(R.string.steel_formula_pocket_depth))
 
             Spacer(modifier = Modifier.height(8.dp))
             AppButton(
@@ -3678,7 +3678,7 @@ fun SteelBOMTable(
     // No placeholder inputs or result: without a real analysis there is no BOM.
     if (inputs == null || result == null) {
         AppText(
-            "Bill of materials unavailable: run the warehouse analysis first.",
+            stringResource(R.string.steel_bom_unavailable),
             color = MaterialTheme.colorScheme.error,
             modifier = modifier.fillMaxWidth().padding(12.dp)
         )
