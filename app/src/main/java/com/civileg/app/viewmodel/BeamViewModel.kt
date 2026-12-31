@@ -26,6 +26,7 @@ import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 @HiltViewModel
 class BeamViewModel @Inject constructor(
@@ -649,7 +650,7 @@ class BeamViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     // What the design stands on goes above the verdict, not into the notes under it.
-                    basis = res.shearCodeReview?.assumptions ?: emptyList(),
+                    basis = (res.shearCodeReview?.assumptions ?: emptyList()) + EcpLoadBasis.EN_ROWS,
                     isSafe = res.isSafe,
                     assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,

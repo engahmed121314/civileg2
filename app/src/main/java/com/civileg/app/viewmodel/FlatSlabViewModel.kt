@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.withContext
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 @HiltViewModel
 class FlatSlabViewModel @Inject constructor(
@@ -361,6 +362,7 @@ class FlatSlabViewModel @Inject constructor(
                     // the deflection was not computed. The codeNotes scan for "NOT ASSESSED" that used to be
                     // the third term was a phrase standing in for those two flags.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
+                    basis = EcpLoadBasis.EN_ROWS,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     // The stud-length note, in the report's own language: the schedule now carries stud steel, and a

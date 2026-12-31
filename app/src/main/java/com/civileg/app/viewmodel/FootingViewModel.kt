@@ -23,6 +23,7 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 @HiltViewModel
 class FootingViewModel @Inject constructor(
@@ -452,6 +453,9 @@ class FootingViewModel @Inject constructor(
                     // footing whose checks passed - including a passing footing with no note at all, where the two cases
                     // became indistinguishable on the page. A computed failure is a failure, not a pending assessment.
                     assessmentPending = com.civileg.app.domain.calculations.base.footingAssessmentIncomplete(res),
+                    // The load basis the verdict rests on: the ECP page names it on the sheet rather than leaving the
+                    // reader to assume the code's own load combination.
+                    basis = EcpLoadBasis.EN_ROWS,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = emptyList(), // bar bending schedule NOT ISSUED, see the results table
                     boqRows = BoqEstimator.footingRows(res, "F1", solved.excavationDepthM, solved.workingSpaceM, solved.blindingThicknessM),

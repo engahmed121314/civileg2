@@ -24,6 +24,7 @@ import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 @HiltViewModel
 class SlabViewModel @Inject constructor(
@@ -485,6 +486,7 @@ class SlabViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = safetyChecks.any { it.notAssessed },
+                    basis = EcpLoadBasis.EN_ROWS,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbs,
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),

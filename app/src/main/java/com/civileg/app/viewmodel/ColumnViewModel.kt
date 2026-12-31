@@ -28,6 +28,7 @@ import javax.inject.Inject
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.domain.calculations.ecp.EcpLoadBasis
 
 data class ColumnUiState(
     val width: String = "300",
@@ -1344,6 +1345,7 @@ class ColumnViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = !res.assessmentComplete,
+                    basis = EcpLoadBasis.EN_ROWS,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = emptyList(),
                     boqRows = BoqEstimator.columnRows(res, h, "C1"),
