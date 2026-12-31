@@ -1991,7 +1991,9 @@ object ElementDxfDrawings {
         /** s0 of the boundary-element ties; 0 or negative draws none, which is what a refused s0 means. */
         tieSpacingMm: Double = 0.0,
         thicknessMm: Double = 0.0,
-        summaryLines: List<String> = emptyList()
+        summaryLines: List<String> = emptyList(),
+        /** The design code the sheet was computed to, printed in the title block beside the scale. Blank prints none. */
+        codeLabel: String = ""
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "WALLS")
@@ -2023,13 +2025,25 @@ object ElementDxfDrawings {
             }
         }
         dimensionOutline(ex, widthMm, heightMm)
+        // The two bar lines state what their count is, because the block is what a detailer orders from. The vertical
+        // run is ONE FACE of a two-face layout: "VERT 15Ø10" alone reads as fifteen bars in the member where the
+        // calculation places thirty, and half the vertical steel gets ordered off it. The horizontal count is the bars
+        // over the storey height at that spacing, not the design's horizontal bar set, and the line says so rather than
+        // leaving the two numbers looking like one.
+        val vCount = SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm)
+        val hCount = SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm)
+        val vLine = "VERT " + SheetBarCallout.of(vCount, verticalBarDiaMm, verticalSpacingMm) +
+            (if (vCount > 0) " EACH FACE (${2 * vCount})" else "")
+        val hLine = "HORZ " + SheetBarCallout.of(hCount, horizontalBarDiaMm, horizontalSpacingMm) +
+            (if (hCount > 0) " OVER THE STOREY HEIGHT" else "")
         ex.notes(
             title,
             widthMm,
             heightMm,
-            "VERT " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm), verticalBarDiaMm, verticalSpacingMm),
-            "HORZ " + SheetBarCallout.spacingText(SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm), horizontalBarDiaMm, horizontalSpacingMm),
-            (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) + summaryLines
+            vLine,
+            hLine,
+            (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) + summaryLines,
+            codeLabel = codeLabel
         )
     }
 
@@ -5162,10 +5176,12 @@ object ElementDxfDrawings {
         titleBelowNotes: Boolean = false,
         drawingShareOfWidth: Double = 0.5,
         bandShareOfPaper: Double = 0.5,
-        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." },
+        /** The design code the sheet was computed to, printed in the title block beside the scale. Blank prints none. */
+        codeLabel: String = ""
     ): Int? = ex.notes(
         title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
-        drawingShareOfWidth, bandShareOfPaper, overflowLine
+        drawingShareOfWidth, bandShareOfPaper, overflowLine, codeLabel = codeLabel
     )
 
     private fun DxfExporter.notes(
@@ -5211,7 +5227,9 @@ object ElementDxfDrawings {
          * the panel is inside that extent its width and the scale that decides its width feed back into each other, and
          * a caption can be set for a scale the sheet does not print at.
          */
-        drawPanel: ((DxfExporter, Int, Double, Double) -> Unit)? = null
+        drawPanel: ((DxfExporter, Int, Double, Double) -> Unit)? = null,
+        /** The design code the sheet was computed to. Blank leaves the block's scale row as it was. */
+        codeLabel: String = ""
     ): Int? {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
@@ -5485,7 +5503,12 @@ object ElementDxfDrawings {
             cell(line1, bx + bw * 0.02, by + bh * 0.50, 2.5, leftCol * 0.96)
             cell("PROJECT: $sheetProject", bx + bw * 0.02, by + bh * 0.30, 2.0, leftCol * 0.96)
             cell("ENGINEER: $sheetEngineer", bx + bw * 0.02, by + bh * 0.12, 2.0, leftCol * 0.96)
-            cell("SCALE: ${fit.scaleLabel}", bx + bw * 0.57, by + bh * 0.70, 2.5, rightCol)
+            // The code belongs in the block, not in the notes: it is the basis of every number on the sheet, and a
+            // reader looks for it beside the scale, not among the warnings. One row, the shape SheetComposer prints
+            // ("CODE: x | SCALE: y"), so a sheet that leaves the app states both.
+            val codeAndScale = if (codeLabel.isNotBlank()) "CODE: $codeLabel | SCALE: ${fit.scaleLabel}"
+                else "SCALE: ${fit.scaleLabel}"
+            cell(codeAndScale, bx + bw * 0.57, by + bh * 0.70, 2.5, rightCol)
             // EXPORTED, not DATE. This is the day the file was written, and a date on a drawing reads as the date of
             // the thing drawn: the design may be months old, and a reader has no way to tell the two apart. The label
             // says which one it is, and there is no design date to print instead - nothing in the app records one.
