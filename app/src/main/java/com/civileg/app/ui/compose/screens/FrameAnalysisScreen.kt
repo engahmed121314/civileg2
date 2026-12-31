@@ -2991,23 +2991,23 @@ private fun SlendernessCard(
                     // says which side of it the column is on. The rows below are ECP's: the end-stiffness ratios, the
                     // pair of effective-length equations and the two tables do not exist on this code, and printing
                     // them with a default in them read as a value the code had produced.
-                    AppText(stringResource(R.string.frame_slender_sbc_ho_fmt, c.hoMm), fontSize = 12.sp)
+                    AppText(stringResource(R.string.frame_slender_sbc_ho_fmt, c.hoMm), fontSize = AppFontSize.Small)
                     AppText(
                         stringResource(R.string.frame_slender_sbc_r_fmt, c.tMm, c.radiusOfGyrationMm),
-                        fontSize = 12.sp
+                        fontSize = AppFontSize.Small
                     )
                     AppText(
                         stringResource(R.string.frame_slender_sbc_lambda_fmt, c.heMm, c.radiusOfGyrationMm, c.lambda),
-                        fontSize = 12.sp
+                        fontSize = AppFontSize.Small
                     )
                     c.limitBasis?.let {
-                        AppText(stringResource(R.string.frame_slender_sbc_limit_fmt, it), fontSize = 12.sp)
+                        AppText(stringResource(R.string.frame_slender_sbc_limit_fmt, it), fontSize = AppFontSize.Small)
                     }
                     val neglect = c.slendernessClass == SlendernessClass.Short
                     AppText(
                         stringResource(if (neglect) R.string.frame_slender_sbc_neglect else R.string.frame_slender_sbc_consider),
                         fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        color = if (neglect) Color(0xFF2E7D32) else Color(0xFFE65100)
+                        color = if (neglect) ThemeColors.safeColor() else ThemeColors.warningColor()
                     )
                 } else {
                     AppText(stringResource(R.string.frame_slender_ho_alpha_fmt, c.hoMm, c.alphaI, c.alphaJ), fontSize = 12.sp)
