@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -227,35 +226,11 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                         value = inputs.zrText,
                         onValueChange = { inputs = inputs.copy(zrText = it); state = null }
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppText(
-                            "Estimate n1 as 30/H (item A-2b) / تقدير التردد 30/H",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = inputs.naturalFrequencyEstimated,
-                            onCheckedChange = {
-                                inputs = inputs.copy(naturalFrequencyEstimated = it)
-                                state = null
-                            }
-                        )
-                    }
-                    if (!inputs.naturalFrequencyEstimated) {
-                        EcpField(
-                            label = "Natural frequency n1 (Hz) / التردد الطبيعي",
-                            value = inputs.naturalFrequencyText,
-                            onValueChange = { inputs = inputs.copy(naturalFrequencyText = it); state = null }
-                        )
-                    } else {
-                        AppText(
-                            "The basis block will say the frequency was estimated as 30/H, not taken from a " +
-                                "dynamic analysis. / " +
-                                "سيذكر بيان الأساس أن التردد مُقدَّر بـ 30/H وليس من تحليل ديناميكي.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    EcpField(
+                        label = "Natural frequency n1 (Hz) from a dynamic analysis / التردد الطبيعي من تحليل ديناميكي",
+                        value = inputs.naturalFrequencyText,
+                        onValueChange = { inputs = inputs.copy(naturalFrequencyText = it); state = null }
+                    )
                 }
             }
 
