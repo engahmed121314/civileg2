@@ -28,6 +28,7 @@ internal object SoilStructureCommon {
         InputGuard.positive("fcu", inputs.fcu)
         InputGuard.positive("fy", inputs.fy)
         InputGuard.positive("embedmentDepthMm", inputs.embedmentDepthMm)
+        InputGuard.positive("soilUnitWeightKnm3", inputs.soilUnitWeightKnm3)
         InputGuard.finite("momentKNm", inputs.momentKNm)
         InputGuard.finite("horizontalForceKN", inputs.horizontalForceKN)
 
@@ -138,9 +139,17 @@ internal object SoilStructureCommon {
             "تحقق فحص ضغط التربة وعدم الشد فقط، والاستقرار الكلي غير مكتمل"
         }
 
+        // What the two stability factors are formed on, and what the bearing comparison is made against. Both were
+        // implicit: the factors use the column load alone, and the comparison uses q_allow exactly as entered. The
+        // gross-or-net question belongs to the soil mechanics code, which this app does not hold, so the page states
+        // that it is open instead of choosing a reading.
+        steps.add("أساس معاملي الأمان (البند \u200e6-7-1\u200e item 1 يحيل مسألة الضغط المسموح إلى كود ميكانيكا التربة والأساسات): الانقلاب P·(L/2)/M والانزلاق P·tanφ/H مكوّنان على حمل العمود وحده، بدون وزن القاعدة ولا وزن التربة فوقها، والضغط المسموح يُقارن كما أُدخل تمامًا دون بيان إن كان إجماليًا أم صافيًا")
+        stepsEn.add("Basis of the two safety factors (clause 6-7-1 item 1 sends the allowable-pressure question to the soil mechanics and foundations code): overturning P·(L/2)/M and sliding P·tanφ/H are formed on the column load alone, with neither the footing's own weight nor the soil above it counted, and the allowable pressure is compared exactly as entered, with no statement whether it is gross or net")
+
         val notes = mutableListOf(codeTitle)
         notes.add("حدود معامل الأمان للانقلاب والانزلاق غير مصدّرة: القيمتان للعلم فقط ولا تدخلان في النتيجة")
         notes.add("المرجع: تصميم القواعد السطحية: F = N/A ± 6M/(B·L²)، الشروط F1 ≤ q_all و F2 > 0")
+        notes.add("بند \u200e6-7-1\u200e item 1 يحيل تحديد ما إذا كان الضغط المسموح إجماليًا أم صافيًا، وكيف يُحسب الوزن فوق القاعدة، إلى الكود المصري لميكانيكا التربة والأساسات، وهو غير متاح هنا: فلا تُخصم التربة ولا وزن القاعدة، والمسألة مفتوحة على الصفحة")
         notes.addAll(codeNotesExtra)
 
         return SoilStructureInteraction.Result(
