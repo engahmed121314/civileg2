@@ -413,7 +413,7 @@ fun ShearWallScreen(
                                 Text(stringResource(R.string.sw_not_fully_checked),
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
-                                    Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
+                                    Text(ShearWallNoteArabic.reason(reason, LocaleHelper.isArabic()), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -431,7 +431,7 @@ fun ShearWallScreen(
                                 Icon(Icons.Default.Warning, contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                AppTextBlock(ShearWallNoteArabic.reason(warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                AppTextBlock(ShearWallNoteArabic.reason(warning, LocaleHelper.isArabic()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -744,7 +744,7 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(ShearWallNoteArabic.checkName(check.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            AppText(ShearWallNoteArabic.checkName(check.name, LocaleHelper.isArabic()), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             AppText(
                 "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant

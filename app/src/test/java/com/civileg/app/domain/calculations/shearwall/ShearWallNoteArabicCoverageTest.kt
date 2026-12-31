@@ -217,14 +217,14 @@ class ShearWallNoteArabicCoverageTest {
     fun `the check names and the unassessed reasons are worded too`() {
         assertEquals(
             "الانحناء: Mu ≤ Mn (توافق التشكّل)",
-            ShearWallNoteArabic.checkName("Flexure Mu <= Mn (strain compatibility)")
+            ShearWallNoteArabic.checkName("Flexure Mu <= Mn (strain compatibility)", arabic = true)
         )
         assertEquals(
             "قص الحائط Vu ≤ phi Vn (SBC 18.10.4)",
-            ShearWallNoteArabic.checkName("Wall shear Vu <= phi Vn (SBC 18.10.4)")
+            ShearWallNoteArabic.checkName("Wall shear Vu <= phi Vn (SBC 18.10.4)", arabic = true)
         )
         val reason = ShearWallNoteArabic.reason(
-            "Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis"
+            "Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis", arabic = true
         )
         assertTrue(reason, reason.contains("18.10.7") && !reason.contains("not computed"))
     }
