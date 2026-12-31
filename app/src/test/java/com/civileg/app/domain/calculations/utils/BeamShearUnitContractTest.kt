@@ -50,7 +50,16 @@ class BeamShearUnitContractTest {
                 r.shearCapacity>=minOf(phi*(vc+vs),max)-1e-9
             )
             assertTrue(r.shearCapacity<1000.0)
-            assertTrue(r.stirrups.description.contains("${r.stirrups.diameter} mm"))
+            // The row states the bar with its diameter sign, so the sheet's glyph checker reads it as a bar rather
+            // than as a size in prose: "2-leg Ø10 @ 200 mm", not "2-leg 10 mm @ 200 mm".
+            assertTrue(
+                "the stirrup row carries the sign: ${r.stirrups.description}",
+                r.stirrups.description.startsWith("${r.stirrups.numLegs}-leg \u00D8${r.stirrups.diameter} @ ")
+            )
+            assertTrue(
+                "and the spacing in the same form the sheet uses: ${r.stirrups.description}",
+                Regex("""^\d-leg Ø\d{1,2} @ \d{1,3} mm""").containsMatchIn(r.stirrups.description)
+            )
             val extreme=engine.designBeam(250.0,600.0,5.0,25.0,400.0,1500.0,1000.0,16,code)
             assertFalse(extreme.isSafe)
         }
