@@ -3,7 +3,6 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.modeler.FrameModelValidator
 import com.civileg.app.domain.modeler.FrameValidationCode
-import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SteelTables
 import java.util.TreeSet
 import kotlin.math.*
@@ -1551,17 +1550,16 @@ object FrameAnalysisEngine {
             FrameNode(4, 0.0, height, SupportType.Free)
         )
         val concreteSec = ConcreteSectionProps(300.0, 600.0)
-        // A template names its members in the language the page is in when it is used. The name is the modeler's data
-        // once it exists, so this is where the language belongs: writing Arabic into the name made the English page show
-        // Arabic labels for a frame the app created itself.
-        val arabic = LocaleHelper.isArabic()
+        // The template names nothing: the name field is the modeler's, and the sheet resolves a label from the member's
+        // role and its own language (FrameMemberLabel). A generated name stored here is what put Arabic labels on an
+        // English sheet.
         val members = listOf(
             FrameMember(1, 1, 4, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec,
-                name = if (arabic) "عمود أيسر" else "Left column"),
+                name = ""),
             FrameMember(2, 2, 3, FrameMaterialType.Concrete, FrameMemberType.Column, concreteSec,
-                name = if (arabic) "عمود أيمن" else "Right column"),
+                name = ""),
             FrameMember(3, 4, 3, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0),
-                name = if (arabic) "كمر سقف" else "Roof beam")
+                name = "")
         )
         val loads = listOf(
             MemberLoad(3, MemberLoadType.UDL, udl, loadCase = "DL")
@@ -1602,7 +1600,7 @@ object FrameAnalysisEngine {
             }
         }
 
-        // Members
+        // Members. Unnamed for the same reason as the simple portal: the sheet names them, in its own language.
         val members = mutableListOf<FrameMember>()
         var memberId = 1
         val colSec = ConcreteSectionProps(300.0, 600.0)
@@ -1616,7 +1614,7 @@ object FrameAnalysisEngine {
                 members.add(FrameMember(
                     memberId++, lowerNode, upperNode,
                     FrameMaterialType.Concrete, FrameMemberType.Column, colSec,
-                    name = if (LocaleHelper.isArabic()) "عمود $i طابق ${s + 1}" else "Column $i, storey ${s + 1}"
+                    name = ""
                 ))
             }
         }
@@ -1629,7 +1627,7 @@ object FrameAnalysisEngine {
                 members.add(FrameMember(
                     memberId++, leftNode, rightNode,
                     FrameMaterialType.Concrete, FrameMemberType.Beam, beamSec,
-                    name = if (LocaleHelper.isArabic()) "كمر $i طابق ${s + 1}" else "Beam $i, storey ${s + 1}"
+                    name = ""
                 ))
             }
         }

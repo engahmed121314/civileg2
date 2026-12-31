@@ -57,28 +57,41 @@ class FrameComboNameLanguageTest {
         }
     }
 
-    /** The template's names must be in the page's language, whichever language this run is in. */
-    private fun assertNamedInPageLanguage(members: List<FrameMember>) {
-        val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
-        assertTrue("every template member is named", members.all { it.name.isNotBlank() })
+    /**
+     * No template writes a name. The label resolves from the member's role and the sheet's language, so a generated
+     * label still never shows the other language's script - the guarantee the named-template tests used to stand on.
+     */
+    private fun assertNamedByTheSheet(nodes: List<FrameNode>, members: List<FrameMember>) {
+        assertTrue("no template member carries a stored name: ${members.map { it.name }}", members.all { it.name.isBlank() })
         for (member in members) {
-            if (arabic) {
-                assertTrue("member ${member.id} is not named in Arabic on an Arabic page: ${member.name}", hasArabic(member.name))
-            } else {
-                assertFalse("member ${member.id} is named in Arabic on an English page: ${member.name}", hasArabic(member.name))
-            }
+            val english = com.civileg.app.utils.FrameMemberLabel.of(member, nodes, arabic = false)
+            assertFalse("member ${member.id} reads with Arabic script on an English sheet: $english", hasArabic(english))
+            val arabicLabel = com.civileg.app.utils.FrameMemberLabel.of(member, nodes, arabic = true)
+            assertTrue("member ${member.id} is not named in Arabic on an Arabic sheet: $arabicLabel", hasArabic(arabicLabel))
         }
     }
 
     @Test
-    fun `a template names its members in the page's language, not in Arabic on an English page`() {
-        val (_, members, _) = FrameAnalysisEngine.createSimplePortalFrame()
-        assertNamedInPageLanguage(members)
+    fun `a template writes no name, and the sheet resolves one in its own language`() {
+        val (nodes, members, _) = FrameAnalysisEngine.createSimplePortalFrame()
+        assertNamedByTheSheet(nodes, members)
     }
 
     @Test
-    fun `the multi-storey template names its members in the page's language too`() {
-        val (_, members, _) = FrameAnalysisEngine.createMultiStoryFrame(listOf(6.0), listOf(4.0, 3.5), 15.0)
-        assertNamedInPageLanguage(members)
+    fun `the multi-storey template writes no name either`() {
+        val (nodes, members, _) = FrameAnalysisEngine.createMultiStoryFrame(listOf(6.0), listOf(4.0, 3.5), 15.0)
+        assertNamedByTheSheet(nodes, members)
     }
+
+    @Test
+    fun `a name the modeler typed still wins over the role in either language`() {
+        val nodes = listOf(
+            FrameNode(id = 1, x = 0.0, y = 0.0, support = SupportType.Fixed),
+            FrameNode(id = 2, x = 0.0, y = 3.0, support = SupportType.Free)
+        )
+        val member = FrameMember(id = 1, nodeI = 1, nodeJ = 2, memberType = FrameMemberType.Column, name = "Grid A column")
+        assertEquals("Grid A column", com.civileg.app.utils.FrameMemberLabel.of(member, nodes, arabic = false))
+        assertEquals("Grid A column", com.civileg.app.utils.FrameMemberLabel.of(member, nodes, arabic = true))
+    }
+
 }
