@@ -227,6 +227,18 @@ class ACIAdvancedColumn : ColumnDesign {
             )
         )
 
+        // The basis of k, in the notes rather than on the row: the row carries the number and the clause, and a
+        // reader who wants the rest - what the commentary recommends, what a lower value would need - reads it here.
+        codeNotes.add(
+            "ACI 318 6.6.4.4.3 and R6.6.4.4.3, printed page 74: for nonsway members k is permitted to be taken as 1.0 " +
+                "and for sway members at least 1.0; the commentary gives a braced member's k as 0.5 to 1.0, recommends " +
+                "1.0, and requires a lower value to be based on a frame analysis with Ec per 19.2.2 and I per " +
+                "6.6.3.1.1 - the alignment charts of Fig. R6.2.5 estimate that analysis. This page runs no frame " +
+                "analysis, so a nonsway member takes the recommended 1.0 and a sway member takes its end-condition " +
+                "average lifted to the clause's floor. This member was classified " +
+                (if (isSway) "sway" else "nonsway") + "."
+        )
+
         val MxDesign = momentX * magnifierX
         val MyDesign = momentY * magnifierY
 
@@ -392,6 +404,8 @@ class ACIAdvancedColumn : ColumnDesign {
             // A short column has no second-order ratio to report: the magnifiers above are 1.0 and a row saying "1.00,
             // not above 1.4" would be noise. A slender column reports the ratio it actually designed with.
             secondOrderDelta = if (short) null else secondOrderDelta,
+            effectiveLengthFactorUsed = kFactor,
+            effectiveLengthIsSway = isSway,
             secondOrderOk = secondOrderOk,
             secondOrderStable = secondOrderStable,
             designMomentX = if (short) null else MxDesign,
@@ -449,12 +463,17 @@ class ACIAdvancedColumn : ColumnDesign {
             else -> false
         }
 
-        // ACI 318M-14 6.6.4.4.3: for nonsway members k shall be permitted to be taken as 1.0, and for sway members k
-        // shall be at least 1.0. The commentary to that clause recommends 1.0 for a braced member, and adds that a lower
-        // value has to come from a frame analysis with Ec per 19.2.2 and I per 6.6.3.1.1 - an analysis this page does
-        // not run, so 1.0 is both the value the clause permits and the only one this page can support. A sway member
-        // keeps the chart, because there 1.0 is the floor and not the answer, and it is the one case the columns page
-        // cannot form for itself.
+        // ACI 318M-14 6.6.4.4.3, printed page 74: "For nonsway members, k shall be permitted to be taken as 1.0, and for
+        // sway members, k shall be at least 1.0." The commentary beside it, R6.6.4.4.3 on the same page, says a k for
+        // braced behavior "ranges from 0.5 to 1.0", recommends 1.0, and adds that a lower value should be based on a
+        // frame analysis with Ec per 19.2.2 and I per 6.6.3.1.1; it permits the Jackson and Moreland alignment charts
+        // (Fig. R6.2.5, page 75) "to estimate appropriate values of k", which is an estimate OF that calculation.
+        //
+        // What is the app's own here is the AVERAGING of the two end-condition factors, not the range: 0.5 to 1.0 is the
+        // commentary's for a braced member and 1.0 is its recommendation. Averaging is neither the analysis the clause
+        // requires nor the charts the commentary permits, so on the nonsway side this page takes the recommended 1.0,
+        // which is both permitted and supportable without an analysis. A sway member keeps the average lifted to the
+        // clause's floor, because there 1.0 is a floor and not the answer.
         val kEffective = if (isSway) {
             max(1.0, kAvg)
         } else {

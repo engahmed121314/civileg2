@@ -1486,10 +1486,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 // leaving the reader to guess which route the number came from. The reason the other route is not used -
                 // a lower k needs a frame analysis this page does not run - is on the row itself, in one sentence.
                 if (form.colCode == DesignCode.ACI) {
-                    ResultRow(
-                        "\u2066Effective length basis / \u2067أساس الطول الفعال\u2069\u2069",
-                        stringResource(R.string.adv_col_he_basis_aci)
-                    )
+                    // The k the design used, then the rule it came from: a card that prints the length and the ratio
+                    // without the factor that produced them cannot be checked against 6.6.4.4.3 by the reader holding it.
+                    val kUsed = r.effectiveLengthFactorUsed
+                    if (kUsed != null) {
+                        // A row is a number and where it came from, not a paragraph: the rest of the basis - the
+                        // commentary's recommendation, the frame analysis a lower k would need, the alignment charts -
+                        // is in the notes card, where a sentence of that length belongs.
+                        // The number and the clause, and no prose: an English word built into this value would print
+                        // inside an Arabic card, where the rule is that clause numbers and calculated values stay Latin
+                        // and everything else is Arabic. Which frame the k was formed for is said in the notes card.
+                        ResultRow(
+                            "\u2066Effective length basis / \u2067أساس الطول الفعال\u2069\u2069",
+                            "k = %.2f - 6.6.4.4.3".format(kUsed)
+                        )
+                    }
                 }
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
                 r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
