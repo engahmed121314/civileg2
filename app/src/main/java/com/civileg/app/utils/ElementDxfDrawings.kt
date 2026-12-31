@@ -3734,7 +3734,17 @@ object ElementDxfDrawings {
     }
 
     /** One pad of a strap footing: plan size, thickness and the bars the calc selected (same count each way). */
-    data class StrapPad(val lengthMm: Double, val widthMm: Double, val thicknessMm: Double, val bars: Int, val diaMm: Double, val spacingMm: Double)
+    /**
+     * One pad of a strap footing on the sheet. The pad is designed in two directions and each has its own count and
+     * spacing: [bars] and [spacingMm] are the row that runs along the length and is spaced across the width, the
+     * across fields are the row that runs across the width and is spaced along the length. The defaults keep a caller
+     * that states one direction drawing what it drew before.
+     */
+    data class StrapPad(
+        val lengthMm: Double, val widthMm: Double, val thicknessMm: Double,
+        val bars: Int, val diaMm: Double, val spacingMm: Double,
+        val barsAcross: Int = bars, val spacingAcrossMm: Double = spacingMm
+    )
 
     /**
      * Strap footing sheet from the calc: plan (pad 1 flush with the property line, pad 2 centred on column 2, strap between, as
@@ -3880,17 +3890,22 @@ object ElementDxfDrawings {
         val strapX0 = pad1.lengthMm
         val strapX1 = x2 - pad2.lengthMm / 2.0
         if (strapX1 > strapX0) ex.rect(strapX0, planCy - strapWidthMm / 2.0, strapX1 - strapX0, strapWidthMm, "BEAMS")
-        fun padMesh(px: Double, pw: Double, pl: Double, pwid: Double, n: Int) {
-            if (n < 1) return
+        // The two directions of a pad are two designs with their own counts: the lines running along the length are
+        // spaced across the width, and the lines running across the width are spaced along the length. Drawing both
+        // from one count put the length row's steel in the width row's layout.
+        fun padMesh(px: Double, pw: Double, pl: Double, pwid: Double, nAlong: Int, nAcross: Int) {
             val y0 = planCy - pwid / 2.0
-            for (i in 0 until n) {
-                val f = if (n == 1) 0.5 else i.toDouble() / (n - 1)
+            if (nAlong >= 1) for (i in 0 until nAlong) {
+                val f = if (nAlong == 1) 0.5 else i.toDouble() / (nAlong - 1)
                 ex.hLine(px + c, y0 + c + f * (pwid - 2 * c), px + pl - c, "REBAR")
+            }
+            if (nAcross >= 1) for (i in 0 until nAcross) {
+                val f = if (nAcross == 1) 0.5 else i.toDouble() / (nAcross - 1)
                 ex.vLine(px + c + f * (pl - 2 * c), y0 + c, y0 + pwid - c, "REBAR")
             }
         }
-        padMesh(0.0, 0.0, pad1.lengthMm, pad1.widthMm, pad1.bars)
-        padMesh(x2 - pad2.lengthMm / 2.0, 0.0, pad2.lengthMm, pad2.widthMm, pad2.bars)
+        padMesh(0.0, 0.0, pad1.lengthMm, pad1.widthMm, pad1.bars, pad1.barsAcross)
+        padMesh(x2 - pad2.lengthMm / 2.0, 0.0, pad2.lengthMm, pad2.widthMm, pad2.bars, pad2.barsAcross)
         ex.addDimensionH(0.0, pad1.lengthMm, planCy - maxW / 2.0 - th * 3.0, fmt(pad1.lengthMm), offset = th * 2.0)
         // The column-centre dimension sits below the pad-length dimensions, and its extension lines stop one
         // dimension text height short of them: at offset th * 5.5 they ran through the pad-2 length text.
@@ -3935,14 +3950,20 @@ object ElementDxfDrawings {
         val shapes = mutableListOf<BarShape>()
         // Every code goes through the same entry: ECP and SBC split to the 12 m stock with their own lap rules and
         // their own bar-size limits, ACI states the bar instead of inventing a splice.
+        // Each mark states its own direction's count and spacing. Both rows used to take p.bars and p.spacingMm, so
+        // the schedule printed one design twice and a reader copying it would order the same steel for both ways.
         fun pad(markX: String, markY: String, p: StrapPad) {
-            if (p.bars < 1) return
+            if (p.bars < 1 && p.barsAcross < 1) return
             val lx = p.lengthMm - 2 * c
             val ly = p.widthMm - 2 * c
-            val wx = Detailing.stockWire(code, markX, lx, p.diaMm, fyMpa, fcuMpa, 0.0, false)
-            val wy = Detailing.stockWire(code, markY, ly, p.diaMm, fyMpa, fcuMpa, 0.0, false)
-            shapes += BarShape(markX, listOf(0.0 to 0.0, lx to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = wx.first?.totalCutMm ?: lx, stock = wx.first, basis = listOfNotNull(wx.second))
-            shapes += BarShape(markY, listOf(0.0 to 0.0, ly to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = wy.first?.totalCutMm ?: ly, stock = wy.first, basis = listOfNotNull(wy.second))
+            if (p.bars >= 1) {
+                val wx = Detailing.stockWire(code, markX, lx, p.diaMm, fyMpa, fcuMpa, 0.0, false)
+                shapes += BarShape(markX, listOf(0.0 to 0.0, lx to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = wx.first?.totalCutMm ?: lx, stock = wx.first, basis = listOfNotNull(wx.second))
+            }
+            if (p.barsAcross >= 1) {
+                val wy = Detailing.stockWire(code, markY, ly, p.diaMm, fyMpa, fcuMpa, 0.0, false)
+                shapes += BarShape(markY, listOf(0.0 to 0.0, ly to 0.0), p.diaMm, p.spacingAcrossMm, p.barsAcross, cutMm = wy.first?.totalCutMm ?: ly, stock = wy.first, basis = listOfNotNull(wy.second))
+            }
         }
         pad("1", "2", pad1)
         pad("3", "4", pad2)
@@ -4008,7 +4029,8 @@ object ElementDxfDrawings {
             "",
             listOf(
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
-                "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
+                "PAD BARS: ${pad1.bars} ALONG AND ${pad1.barsAcross} ACROSS IN PAD 1, ${pad2.bars} ALONG AND " +
+                    "${pad2.barsAcross} ACROSS IN PAD 2, STRAIGHT BETWEEN COVERS.",
                 "STRAP BARS (MARKS 5 AND 6) RUN THE COLUMN SPACING AND ARE DRAWN STRAIGHT, ENDING AT HALF THE COLUMN " +
                     "DEPTH LESS THE COVER PAST EACH COLUMN FACE: NO HOOK OR BEND IS DRAWN, AND THE ANCHORAGE BELOW IS " +
                     "THE CHECK ON THE LENGTH DRAWN."
