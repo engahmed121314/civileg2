@@ -32,7 +32,14 @@ object BeamAnchorageNote {
         return when (code) {
             "ECP" ->
                 "Anchorage at the support face: development length of the $bar = ${fmt(ldMm)} mm " +
-                    "(ECP 203 4-2-5-1, Eq [4-66] with Eq [4-67], Tables 4-7 to 4-9: ribbed uncoated bar, " +
+                    "(ECP 203 4-2-5-1, Eq [4-66] with Eq [4-67], Tables 4-7 to 4-9: ribbed bar, " +
+                    // The sentence said "ribbed uncoated bar" and the app has never collected a coating: every call
+                    // passes CoatingType.UNCOATED, so the words asserted a choice nobody made. What is true is that
+                    // the length is computed as for an uncoated bar, which is a statement about this number rather
+                    // than about the bar on site, and it is the one the sheet can stand behind until a coating is
+                    // entered on the page.
+                    "the bar coating is not entered on this page, so the length is computed as for an uncoated bar " +
+                    "with no coating factor applied, " +
                     (if (topBar) "eta 1.30 for a top bar" else "eta 1.00 for a bottom bar") +
                     ", the clause's minimum applied and the length rounded up to 50 mm); $tail"
             "SBC" ->

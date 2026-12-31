@@ -33,6 +33,21 @@ class BeamAnchorageNoteTest {
     }
 
     @Test
+    fun `the ECP sentence does not assert a coating the page never collected`() {
+        // Every call site passes CoatingType.UNCOATED because no page collects a coating, so a sentence saying
+        // "uncoated bar" claimed a choice the engineer never made. It may say the number is computed as for an
+        // uncoated bar - that is a fact about this length - and it must say why, or a reader takes it for the bar.
+        val s = BeamAnchorageNote.sentence("ECP", 800.0, 16.0, 25.0, topBar = false)
+        assertFalse("the sentence must not call the bar uncoated: $s", s.contains("ribbed uncoated"))
+        assertTrue("it says the coating is not entered: $s", s.contains("coating is not entered"))
+        assertTrue("it says the length is computed as uncoated: $s", s.contains("computed as for an uncoated bar"))
+        assertTrue("and that no coating factor was applied: $s", s.contains("no coating factor applied"))
+        // The rest of the sentence still stands.
+        assertTrue("the number survives: $s", s.contains("800 mm"))
+        assertTrue("the clause survives: $s", s.contains("4-2-5-1"))
+    }
+
+    @Test
     fun `no code says the design code is unknown`() {
         for (code in listOf("ECP", "SBC", "ACI")) {
             val s = BeamAnchorageNote.sentence(code, 500.0, 20.0, 30.0, topBar = true)
