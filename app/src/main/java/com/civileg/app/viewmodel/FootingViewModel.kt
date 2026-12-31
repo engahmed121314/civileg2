@@ -447,9 +447,11 @@ class FootingViewModel @Inject constructor(
                         )
                     },
                     isSafe = res.isSafe,
-                    // Passing checks do not make a complete assessment (punching demand model, constants and layer order are unverified).
-                    // Unassessed checks (res.assessmentIncomplete) keep this pending too; a computed failure has isSafe = false and still reads UNSAFE.
-                    assessmentPending = res.isSafe || res.assessmentIncomplete.orEmpty().isNotEmpty() && res.safetyChecks.none { !it.isSafe && !it.notAssessed },
+                    // One rule, read from the domain: a declined check leaves the assessment open, and nothing else does.
+                    // The overall isSafe flag used to be a term here, which made the band read NOT FULLY CHECKED on every
+                    // footing whose checks passed - including a passing footing with no note at all, where the two cases
+                    // became indistinguishable on the page. A computed failure is a failure, not a pending assessment.
+                    assessmentPending = com.civileg.app.domain.calculations.base.footingAssessmentIncomplete(res),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = emptyList(), // bar bending schedule NOT ISSUED, see the results table
                     boqRows = BoqEstimator.footingRows(res, "F1", solved.excavationDepthM, solved.workingSpaceM, solved.blindingThicknessM),
