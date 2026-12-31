@@ -16,7 +16,7 @@ class StrapFootingSheetTest {
             fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
         )
         val s = DxfExporter().renderToString(d)
-        listOf("1500", "1800", "5000", "700", "TOTAL (PRELIMINARY)", "COVER 60 mm", "CODE COVER NOT VERIFIED", "PROPERTY LINE")
+        listOf("1500", "1800", "5000", "700", "TOTAL = CUT LENGTHS", "COVER 60 mm", "CODE COVER NOT VERIFIED", "PROPERTY LINE")
             .forEach { assertTrue(it, s.contains(it)) }
         assertTrue(!s.contains("NOT ASSESSED"))
     }

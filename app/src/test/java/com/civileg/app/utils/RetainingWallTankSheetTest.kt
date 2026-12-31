@@ -56,7 +56,7 @@ class RetainingWallTankSheetTest {
         listOf(
             "%.0f".format(r.toeLengthMm), "%.0f".format(heel), "%.0f".format(r.baseWidth),
             "%.0f".format(r.baseThicknessMm + stemHeight), "TOP t=%.0f".format(r.stemTopThicknessMm),
-            "TOTAL (PRELIMINARY)", "PER 1 m RUN"
+            "TOTAL = CUT LENGTHS", "PER 1 m RUN"
         ).forEach { assertTrue(it, s.contains(it)) }
     }
 
