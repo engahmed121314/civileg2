@@ -2951,6 +2951,7 @@
     <string name="lbl_strap_width">Strap Beam Width (mm)</string>
     <string name="lbl_main_bar_dia">Main Bar Diameter (mm)</string>
     <string name="lbl_cover_mm">Cover (mm)</string>
+    <string name="strap_distance_not_stored">Not drawn: this saved result does not carry the distance between columns it was designed on, so the sheet and the schedules have nothing to measure against. Run the calculation again to see them.</string>
     <string name="strap_steps_title">Strap Footing Calculation Steps</string>
     <string name="strap_bbs_title">Strap Footing Bar Bending Schedule</string>
     <string name="strap_boq_title">Strap Footing Bill of Quantities</string>
