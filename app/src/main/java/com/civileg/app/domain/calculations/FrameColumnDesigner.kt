@@ -719,8 +719,8 @@ object FrameColumnDesigner {
         // which told the next reader the obstacle was in the code when it was in this page.
         r.minimumSteelPerSpacingMm2PerMm?.let { minVol ->
             val provided = providedAsvPerS
-            notes += "6-4-7 (ح) link volume: A_st/s must be at least %.3f mm2/mm for 0.25%% of the concrete volume " +
-                "(0.0025 x Ag / p, the length cancelling); this design provides %.3f mm2/mm%s".format(
+            notes += ("6-4-7 (ح) link volume: A_st/s must be at least %.3f mm2/mm for 0.25%% of the concrete volume " +
+                "(0.0025 x Ag / p, the length cancelling); this design provides %.3f mm2/mm%s").format(
                     minVol, provided, if (provided + 1e-9 >= minVol) "" else " - BELOW THE MINIMUM"
                 )
         } ?: run {
