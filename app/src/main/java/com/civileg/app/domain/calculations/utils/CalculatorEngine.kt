@@ -4042,7 +4042,11 @@ class CalculatorEngine @Inject constructor(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
                 // The row a reader sees carries the number and, where the shear design did not set that number, the
                 // words that say so. A governed beam reads exactly as it did.
-                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm" +
+                // The diameter sign is on the line because the sheet is read as a bar schedule: "2-leg 10 mm @ 200 mm"
+                // states a size with no sign, which the glyph checker reports as a bar that lost its symbol - and it is
+                // right to, because every other row on the sheet carries one. "2-leg Ø10 @ 200 mm" is the same
+                // statement in the form the sheet already uses, and the nominal-detailing sentence below is untouched.
+                description = "${shearRes.numLegs}-leg \u00D8${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()} mm" +
                     (if (shearRes.spacingIsNominal)
                         " (nominal minimum detailing: the shear design did not set this spacing)" else ""),
                 numLegs = shearRes.numLegs, weightKg = stirrupWeight,
