@@ -574,7 +574,10 @@ object ElementDxfDrawings {
         spanMm: Double, widthMm: Double, depthMm: Double, coverMm: Double,
         bottomDiaMm: Double, bottomCount: Int, topDiaMm: Double, topCount: Int,
         stirrupDiaMm: Double, stirrupLegs: Int, supportSpacingMm: Double, midSpacingMm: Double,
-        supportZoneMm: Double, code: String, fyMpa: Double, fcuMpa: Double, stirrupSpacingNominal: Boolean
+        supportZoneMm: Double, code: String, fyMpa: Double, fcuMpa: Double, stirrupSpacingNominal: Boolean,
+        // The coating the design used. The length this sheet prints is the same engine call the design made, so the
+        // coating has to travel with it or the sheet states an uncoated length beside an epoxy design.
+        coating: com.civileg.app.domain.entities.CoatingType = com.civileg.app.domain.entities.CoatingType.UNCOATED
     ): List<String> {
         val sMid = if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm
         val topBarsEta = depthMm > 300.0
@@ -608,12 +611,12 @@ object ElementDxfDrawings {
                     .calculateDevelopmentLength(
                         bottomDiaMm, fyMpa, fcuMpa,
                         com.civileg.app.domain.entities.BarLocation.BOTTOM,
-                        com.civileg.app.domain.entities.CoatingType.UNCOATED
+                        coating
                     )
             }.getOrNull()
         } else null
         termNotes += if (anchorage != null && anchorage > 0.0) {
-            BeamAnchorageNote.sentence(code = code, ldMm = anchorage, dbMm = bottomDiaMm, fcuMpa = fcuMpa, topBar = false)
+            BeamAnchorageNote.sentence(code = code, ldMm = anchorage, dbMm = bottomDiaMm, fcuMpa = fcuMpa, topBar = false, coating = coating)
         } else {
             "Anchorage at the support face: the development length is not computed on this sheet because the bar diameter, the steel strength and the concrete strength are not all supplied (fcu" +
                 (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else " not entered") + "); the support must provide the code development length"

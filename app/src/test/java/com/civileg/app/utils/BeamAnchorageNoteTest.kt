@@ -33,18 +33,46 @@ class BeamAnchorageNoteTest {
     }
 
     @Test
-    fun `the ECP sentence does not assert a coating the page never collected`() {
-        // Every call site passes CoatingType.UNCOATED because no page collects a coating, so a sentence saying
-        // "uncoated bar" claimed a choice the engineer never made. It may say the number is computed as for an
-        // uncoated bar - that is a fact about this length - and it must say why, or a reader takes it for the bar.
-        val s = BeamAnchorageNote.sentence("ECP", 800.0, 16.0, 25.0, topBar = false)
-        assertFalse("the sentence must not call the bar uncoated: $s", s.contains("ribbed uncoated"))
-        assertTrue("it says the coating is not entered: $s", s.contains("coating is not entered"))
-        assertTrue("it says the length is computed as uncoated: $s", s.contains("computed as for an uncoated bar"))
-        assertTrue("and that no coating factor was applied: $s", s.contains("no coating factor applied"))
-        // The rest of the sentence still stands.
+    fun `an uncoated bar is named, and no factor is claimed for it`() {
+        // Uncoated is the page's opening value and the state in which the engines apply no factor, so the sentence
+        // names the bar and explains nothing: the length is the code's own formula's.
+        val s = BeamAnchorageNote.sentence(
+            "ECP", 800.0, 16.0, 25.0, topBar = false,
+            coating = com.civileg.app.domain.entities.CoatingType.UNCOATED
+        )
+        assertTrue("the bar is named as uncoated: $s", s.contains("ribbed uncoated bar"))
+        assertFalse("nothing is claimed to have changed the length: $s", s.contains("is what makes this length"))
         assertTrue("the number survives: $s", s.contains("800 mm"))
         assertTrue("the clause survives: $s", s.contains("4-2-5-1"))
+    }
+
+    @Test
+    fun `an epoxy bar says the coating is what changed the length, with each code's own factor`() {
+        // ECPBeam multiplies the length by 1.2 for an epoxy-coated bar and ACIBeam by 1.5. The sentence has to carry
+        // the code's factor, not a shared one, or the sheet explains the number with the wrong arithmetic.
+        val ecp = BeamAnchorageNote.sentence(
+            "ECP", 960.0, 16.0, 25.0, topBar = false,
+            coating = com.civileg.app.domain.entities.CoatingType.EPOXY_COATED
+        )
+        assertTrue("ECP names the epoxy coating: $ecp", ecp.contains("ribbed epoxy-coated bar"))
+        assertTrue("ECP says the coating is what changed it: $ecp", ecp.contains("is what makes this length"))
+        assertTrue("ECP states its own 1.2: $ecp", ecp.contains("1.2 times the uncoated one"))
+        val aci = BeamAnchorageNote.sentence(
+            "ACI", 862.0, 16.0, 25.0, topBar = false,
+            coating = com.civileg.app.domain.entities.CoatingType.EPOXY_COATED
+        )
+        assertTrue("ACI states its own 1.5: $aci", aci.contains("1.5 times the uncoated one"))
+    }
+
+    @Test
+    fun `a galvanized bar says the app applies no factor, rather than implying one`() {
+        val s = BeamAnchorageNote.sentence(
+            "ECP", 800.0, 16.0, 25.0, topBar = false,
+            coating = com.civileg.app.domain.entities.CoatingType.GALVANIZED
+        )
+        assertTrue("the bar is named as galvanized: $s", s.contains("ribbed galvanized bar"))
+        assertTrue("it says no factor was applied: $s", s.contains("no factor for galvanizing"))
+        assertFalse("it does not claim a factor moved the length: $s", s.contains("is what makes this length"))
     }
 
     @Test

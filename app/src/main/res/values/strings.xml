@@ -4668,4 +4668,8 @@
     <string name="steel_friction_class_a">Class A - 0.35</string>
     <string name="steel_friction_class_b">Class B - 0.50</string>
     <string name="steel_friction_class_c">Class C - 0.40</string>
+    <string name="beam_bar_coating">Bar coating</string>
+    <string name="beam_coating_uncoated">Uncoated</string>
+    <string name="beam_coating_epoxy">Epoxy coated</string>
+    <string name="beam_coating_galvanized">Galvanized</string>
 </resources>
