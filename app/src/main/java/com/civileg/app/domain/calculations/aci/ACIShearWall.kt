@@ -244,9 +244,12 @@ class ACIShearWall : ShearWallDesign {
                     "3h and 450 mm. Sizing them from the demand needs the wall flexural model this page does not have.")
         }
         if (beType != BoundaryElementType.NONE && beRebar == null) {
-            unassessed.add(String.format(
-                "Boundary element (18.10.6.4): the axial demand %.0f kN is above the %.0f kN the compression block carries at a = lw = %.0f mm, so the block model has no depth inside the wall and no boundary zone is sized",
-                input.axialLoad, 0.85 * fc * bw * Lw / 1000.0, Lw))
+            // The engine's own sentence for why no element is sized, not one composed here: there are two reasons now
+            // (an axial demand past what the block carries, and no entered zone length while the clause that sets the
+            // length is not held), and a sentence written at this call site named the first for both.
+            // The engine's sentence carries the reason and the clause, so it is printed as it comes: a sentence composed
+            // here would be a second author of the fact, and one with no Arabic twin on an Arabic page.
+            unassessed.add(be.refusal ?: "Boundary element (18.10.6.4): the zone is not sized and no reason was recorded")
         }
         if (input.wallType != WallType.ORDINARY) {
             val sg = if (input.flangeThickness > 0.0) Double.NaN
@@ -512,16 +515,25 @@ class ACIShearWall : ShearWallDesign {
         val pMaxN = 0.85 * fc * bw * Lw
         if (input.axialLoad * 1000.0 > pMaxN) {
             return BoundaryElementDesign(beType, null, Double.NaN, String.format(
-                "the axial demand %.0f kN is above the %.0f kN the compression block carries at a = lw = %.0f mm, so the block model has no depth inside the wall and no boundary zone is sized",
+                "Boundary element (18.10.6.4): the axial demand %.0f kN is above the %.0f kN the compression block carries at a = lw = %.0f mm, so the block model has no depth inside the wall and no boundary zone is sized",
                 input.axialLoad, pMaxN / 1000.0, Lw))
         }
 
         // ── BE length ───────────────────────────────────────────────
-        val beLength = if (input.endZoneLength > 0) {
-            input.endZoneLength
-        } else {
-            max(c, Lw / 6.0).coerceAtMost(Lw / 3.0)
-        }.coerceAtMost(Lw / 3.0).coerceAtLeast(2 * cover + 100.0)
+        // ACI 18.10.6.4 governs how far the element extends, and this build holds no print of that clause, so the
+        // engine does not size the element. The expression that stood here, max(c, Lw/6) capped at Lw/3, is no printed
+        // rule: it set the element's area, its longitudinal steel and the boundary element note the page printed, so a
+        // fabricated length was reaching the sheet through all three. An entered zone length is the engineer's number
+        // and still designs the element; without one the element is reported as not assessed, with the reason.
+        if (input.endZoneLength <= 0) {
+            return BoundaryElementDesign(
+                beType, null, Double.NaN,
+                "Boundary element (18.10.6.4): ACI 318 18.10.6.4 sets how far the boundary element extends from the extreme compression fibre; this " +
+                    "build holds no print of that clause, so the length is entered on the page and the element is " +
+                    "designed on it"
+            )
+        }
+        val beLength = input.endZoneLength.coerceAtMost(Lw / 3.0).coerceAtLeast(2 * cover + 100.0)
 
         // ── Longitudinal reinforcement ──────────────────────────────
         val beArea = beLength * bw
