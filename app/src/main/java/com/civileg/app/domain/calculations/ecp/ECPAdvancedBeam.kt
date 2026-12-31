@@ -73,6 +73,36 @@ class ECPAdvancedBeam {
      * row-fit recursion. Wiring them is a product decision, not a repair, so until then the requested
      * type is refused by name rather than echoed into a rectangular design.
      */
+    /**
+     * The factored load for a combination, from the code's own equations rather than an averaged factor.
+     *
+     * ECP 203-2025 clause 3-2-3-1-1 item ب: Eq [3-1] is U = 1.40 D.L. + 1.60 L.L., and Eq [3-2],
+     * U = 1.50 (D.L. + L.L.), is permitted ONLY where the live load does not exceed 75 per cent of the dead load.
+     *
+     * This engine applied LoadCombination.getFactorForCode, whose 1.50 is the RATIO (1.4 D + 1.6 L) / (D + L) at
+     * D = L - a number for turning a factored load back into a service one - as a factor on (D + L) for every case.
+     * At D = L the two agree exactly, which is why it read as right; the lighter the dead load against the live, the
+     * further it falls below Eq [3-1], and the error is in the unsafe direction. At L = 6 D the design load was
+     * 10.5 D against the code's 11.0 D, 4.5 per cent light.
+     *
+     * Eq [3-2] is kept where the print permits it, so a dead-heavy beam keeps the load it had; a live-heavy beam now
+     * gets Eq [3-1]. The other combinations keep their existing factors: this engine takes no wind or earthquake
+     * input, so it cannot form the equations those factors stand for.
+     */
+    internal fun factoredLoadKnPerM(deadLoad: Double, liveLoad: Double, loadCombination: LoadCombination): Double {
+        if (loadCombination != LoadCombination.DEAD_LIVE) {
+            return (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        }
+        // "إذا كان الحمل الحي لا يزيد على 75% من قيمة الأحمال الدائمة" - the print's own condition on Eq [3-2].
+        return if (liveLoad <= 0.75 * deadLoad) 1.5 * (deadLoad + liveLoad) else 1.4 * deadLoad + 1.6 * liveLoad
+    }
+
+    /** What the load combination above the result stands on, for the notes a reader meets. A plain val: this is a
+     *  class, not an object, and a const val is only legal at top level or in an object or companion. */
+    private val LOAD_COMBINATION_NOTE =
+        "Load combination: ECP 203 Eq [3-1], U = 1.40 D.L. + 1.60 L.L.; Eq [3-2], U = 1.50 (D.L. + L.L.), is used " +
+            "only where the print permits it - when the live load does not exceed 75 per cent of the dead load"
+
     fun designBeam(
         beamType: BeamType,
         sectionType: BeamSectionType,
@@ -119,7 +149,8 @@ class ECPAdvancedBeam {
         val codeNotes = mutableListOf<String>()
         
         // الحمل الكلي الموزع (Ultimate Load)
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val totalLoad = factoredLoadKnPerM(deadLoad, liveLoad, loadCombination)
+        codeNotes.add(LOAD_COMBINATION_NOTE)
         
         // حساب القوى القصوى بناءً على نوع الكمرة
         val maxMoment = beamType.getMaxMoment(totalLoad)
@@ -322,7 +353,8 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val totalLoad = factoredLoadKnPerM(deadLoad, liveLoad, loadCombination)
+        codeNotes.add(LOAD_COMBINATION_NOTE)
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
 
@@ -576,7 +608,8 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val totalLoad = factoredLoadKnPerM(deadLoad, liveLoad, loadCombination)
+        codeNotes.add(LOAD_COMBINATION_NOTE)
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
 
@@ -795,7 +828,8 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val totalLoad = factoredLoadKnPerM(deadLoad, liveLoad, loadCombination)
+        codeNotes.add(LOAD_COMBINATION_NOTE)
         val maxMoment = totalLoad * span * span / 8  // kN.m (بسيطة الدعم)
         val maxShear = totalLoad * span / 2          // kN
 
@@ -1006,7 +1040,7 @@ class ECPAdvancedBeam {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val results = mutableListOf<AdvancedBeamResult>()
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val totalLoad = factoredLoadKnPerM(deadLoad, liveLoad, loadCombination)
         val serviceLoad = deadLoad + liveLoad
         val d = depth - COVER
 
