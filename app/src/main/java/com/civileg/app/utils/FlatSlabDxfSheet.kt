@@ -101,10 +101,10 @@ object FlatSlabDxfSheet {
         val viewH = PaperSheet.at(2.4, sheetScale)
         val noteH = PaperSheet.at(2.5, sheetScale)
         val callH = PaperSheet.at(2.5, sheetScale)
-        // The notes' line pitch and the schedule's row height were constants tied to those heights - 250 against a 170
-        // text, and a 300 row whose cell text is 130/300 of it - so a sheet could print text at one size and space it
-        // at another. Both are expressed against the paper text now.
-        val notePitch = noteH * 1.47
+        // The schedule's row height was a constant tied to those heights - a 300 row whose cell text is 130/300 of it -
+        // so a sheet could print text at one size and space it at another. It is expressed against the paper text now.
+        // The notes' pitch was tied the same way; the paper spaces the notes it draws itself at 1.45 of the text height,
+        // 0.05 mm a line tighter than the 1.47 this sheet used.
         val bbsRowPaper = PaperSheet.at(2.2, sheetScale) * (300.0 / 130.0)
 
         // Column position per panel type (edge/corner: column centreline on the panel edge axis).
@@ -587,13 +587,14 @@ object FlatSlabDxfSheet {
             colStripWidth = cswX, withDrop = true, extFactor = 0.30,
             topMidY = (planY0 + 900.0 + stubH) + t + 400.0 + secGapStep)
 
-        // ── Design notes (bottom-left, all ASCII) ────────────────────────────
-        // The room a note line has before it reaches the frame: from the notes' left margin to the sheet's nominal
-        // content width, at this sheet's note text height, by the one wrap rule every sheet note block uses. It is
-        // derived from the sheet rather than fixed, because the sheet is as wide as the panel is: a count that fits a
-        // 6 m panel would still cross the border on a 3 m one. Only where the words break changes; none are cut.
-        val noteWrapChars = com.civileg.app.domain.drawing.SheetText
-            .charsFor(secX0 + lx + 900.0 - planX0, noteH)
+        // ── Design notes, handed to the shared paper ─────────────────────────
+        // The notes used to be wrapped and stacked here, in model millimetres, inside a frame this sheet drew for
+        // itself: a hand wrap at 0.72 of the note height beside a wrap rule of 0.62, a line pitch of 1.47, and an
+        // extraBottom that grew the frame downwards until the schedule fitted inside it. The paper does all of that
+        // now - it wraps at its own text height, hangs the band under the drawing, draws the border and the title
+        // block, and names what does not fit in one line pointing at the report instead of cutting a sentence. The
+        // notes are handed over as one string per note, so each is wrapped once, by the one rule every sheet note
+        // block uses, at the width the paper has for it.
         val notes = mutableListOf<String>()
         notes.addAll(calloutNotes)
         notes.add("DESIGN NOTES:")
@@ -602,11 +603,10 @@ object FlatSlabDxfSheet {
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
         notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
-        // The scope of the method, wrapped to the notes width like every other long note. The sheet is an export and
-        // carries no Arabic, so it prints the English half of the one constant; the report prints the build's language.
-        notes.addAll(com.civileg.app.domain.drawing.SheetText.wrapNote(
-            com.civileg.app.domain.calculations.FlatSlabMethodScope.EN, noteWrapChars
-        ))
+        // The scope of the method, one string: the paper wraps it with the rest of the notes. The sheet is an export
+        // and carries no Arabic, so it prints the English half of the one constant; the report prints the build's
+        // language.
+        notes.add(com.civileg.app.domain.calculations.FlatSlabMethodScope.EN)
         // ECP 203 6-2-5-5 item هـ: the moment the column at each support takes out of the column-strip negative
         // moment. Two lines, not one: the figures, then the qualification that they are totals, so the number never
         // travels without it. Absent on a code that forms no column moment.
@@ -616,9 +616,7 @@ object FlatSlabDxfSheet {
             // The schedule on this sheet carries the stud row, so the sheet carries the length it was built on and
             // what that length leaves out - the same note the report prints under its schedule.
             com.civileg.app.domain.calculations.utils.FlatSlabStuds
-                .noteEn(res, input.slabThickness, input.clearCover)?.let { note ->
-                    notes.addAll(com.civileg.app.domain.drawing.SheetText.wrapNote(note, noteWrapChars))
-                }
+                .noteEn(res, input.slabThickness, input.clearCover)?.let { note -> notes.add(note) }
         } else if (!res.punchingShearOk) {
             notes.add("PUNCHING: CONCRETE ALONE DOES NOT CARRY Vu - SHEAR REINFORCEMENT OR A THICKER SLAB IS REQUIRED; NONE DESIGNED ON THIS SHEET")
         } else {
@@ -635,27 +633,12 @@ object FlatSlabDxfSheet {
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
         notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")
         notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203 4-2-5-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
-        // Warnings are wrapped to the notes width, never cut. The schedule band moves down by the lines
-        // they add, so the notes and the schedule cannot overlap.
+        // Warnings go over the same way, one string each with its bullet: the wrap rule hangs a bulleted line's
+        // continuation under the bullet text, so a continuation reads as the tail of the warning above and not as a new
+        // item at the left margin. Nothing is cut.
         if (warnings.isNotEmpty()) {
-            val maxChars = (((lx + 5800.0 + lx + 900.0) * 0.9) / (noteH * 0.72)).toInt().coerceAtLeast(30)
             notes.add("WARNINGS:")
-            // A wrapped line hangs under the bullet text, so it reads as the tail of the warning above
-            // and not as a new item at the left margin.
-            val hang = "    "
-            warnings.forEach { w ->
-                var cur = "- "
-                var started = false
-                w.split(' ').forEach { word ->
-                    if (started && cur.length + 1 + word.length > maxChars) { notes.add(cur); cur = hang + word }
-                    else cur = if (cur.endsWith(" ")) cur + word else "$cur $word"
-                    started = true
-                }
-                notes.add(cur)
-            }
-        }
-        notes.forEachIndexed { i, line ->
-            ex.addText(planX0, 2050.0 - i * notePitch, line, noteH, LAYER_TEXT)
+            warnings.forEach { w -> notes.add("- $w") }
         }
 
         // ── Bar bending schedule, on the sheet under the design notes ────────
@@ -663,33 +646,48 @@ object FlatSlabDxfSheet {
         // sheet lands outside the border, and the PDF drawing bitmap is rendered from the drawing
         // without entries, so it carried no schedule at all. Drawing it here keeps the DXF file,
         // the PDF drawing page and the app's DXF view on one sheet.
-        val bbsTop = minOf(-800.0, 2050.0 - (notes.size - 1) * notePitch - 600.0)
+        // The schedule follows the drawing. It used to sit at a fixed -800 mm, a floor that existed to clear the notes
+        // drawn above it in the model; the notes are in the paper's band now, and the floor left 4,800 mm of blank
+        // sheet between the lowest ink and the banner - 48 mm of paper at 1:100, which is the whole of what pushed the
+        // fit off the rung this sheet sizes its text at. Nothing else in the file referenced that floor: it arrived
+        // with the merge that first drew the schedule here, and the notes' own 2050 mm baseline was its only reason.
+        //
+        // The lowest ink is the plan's axis circle - planY0 less 800 less its 280 radius, 2,520 mm - not the lowest
+        // callout: B-B's bottom labels sit at 4,000 mm, a metre and a half higher, and anchoring to them would put the
+        // banner across the axis marker. The gap is ten paper millimetres below that ink at the scale this sheet prints
+        // at, so it is a paper measurement and holds whatever the callout text height turns out to be.
+        val lowestInk = planY0 - 800.0 - 280.0
+        val bbsTop = lowestInk - 10.0 * sheetScale
         // The schedule band is capped so a long schedule cannot grow the sheet without limit:
         // rows and their text shrink together instead of the frame running off the page.
         val bbsRowH =
             if (bbsEntries.isEmpty()) bbsRowPaper else minOf(bbsRowPaper, BBS_BAND / (2.0 + bbsEntries.size))
         if (bbsEntries.isNotEmpty()) drawBbsSchedule(ex, bbsEntries, planX0, bbsTop, bbsRowH)
 
-        // ── Sheet frame over the full content ────────────────────────────────
-        // The frame holds both sections: A-A cuts the lx direction and B-B the ly one, so the wider of the two decides.
+        // ── The paper ────────────────────────────────────────────────────────
+        // The frame is the paper's, not one this sheet asserts. addSheetFrame framed CONTENT: it padded it by up to 260
+        // model mm a side and hung the title block below the content's bottom edge, so the border was the drawing's size
+        // plus a margin and the sheet had no fixed page. ex.sheet draws the paper, fits the drawing, the notes band and
+        // the title block to it, prints the scale it chose, and returns that denominator.
+        //
+        // The extent it is given is the drawing's own: both sections, A-A cutting lx and B-B the ly one, so the wider of
+        // the two decides, and the schedule below them is measured from what was emitted rather than declared.
         val contentW = secX0 + maxOf(lx, ly) + 900.0
         val contentH = planTop + 1600.0
-        // The schedule must sit inside the border, so grow the frame downwards when it is drawn.
-        val pad = (maxOf(contentW, contentH) * 0.08).coerceIn(40.0, 260.0)
-        val titleBlockH = (contentW * 0.55).coerceIn(150.0, 2100.0) * 0.28
-        val frameBottomDefault = -pad - titleBlockH - 40.0
-        val bbsBottom = bbsTop - bbsRowH * (2 + bbsEntries.size) - 420.0
-        val extraBottom = if (bbsEntries.isEmpty()) 0.0 else maxOf(0.0, frameBottomDefault - (bbsBottom - 150.0))
-        // The sheet states one annotation height, noteH, and until now the dimensions were the only strings on it
-        // left at the exporter's unset default: flushDimensionText was never called on this path, so every dimension
-        // came out at the style's scale 1 - 2.5 model mm, about 0.05 mm on paper at this sheet's own size - while the
-        // notes and the callouts beside them are drawn at noteH. Passing the height here picks the dimension style
-        // from it, so the strings print at the size the rest of the sheet is read at. Called before the frame so the
-        // frame is grown from the boxes the strings now occupy.
+        // The sheet states one annotation height, noteH, and until now the dimensions were the only strings on it left
+        // at the exporter's unset default: flushDimensionText was never called on this path, so every dimension came out
+        // at the style's scale 1 - 2.5 model mm, about 0.05 mm on paper at this sheet's own size - while the notes and
+        // the callouts beside them are drawn at noteH. Passing the height here picks the dimension style from it, so the
+        // strings print at the size the rest of the sheet is read at.
         ex.flushDimensionText(noteH)
-        ex.addSheetFrame(
-            contentW, contentH, "FLAT SLAB PANEL", "$codeLabel - ${input.panelType.displayName}",
-            extraBottom = extraBottom
+        ex.sheet(
+            title = "FLAT SLAB PANEL",
+            widthMm = contentW,
+            heightMm = contentH,
+            line1 = "$codeLabel - ${input.panelType.displayName}",
+            line2 = "",
+            summaryLines = notes,
+            bandShareOfPaper = 0.45
         )
     }
 
