@@ -6139,7 +6139,9 @@ fun DxfExporter.sheet(
     titleBelowNotes: Boolean = false,
     drawingShareOfWidth: Double = 0.5,
     bandShareOfPaper: Double = 0.5,
-    overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+    overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." },
+    /** Paper millimetres given to a notes column on the right of the drawing, 0 for the notes band under it. */
+    notesColumnMm: Double = 0.0
 ): Int? = ElementDxfDrawings.sheetOn(
     this, title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
     drawingShareOfWidth, bandShareOfPaper, overflowLine, notesColumnMm
