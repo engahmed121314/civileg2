@@ -9,6 +9,7 @@ import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.InputGuard
 
 /**
  * Builds Bill of Quantities rows from design results.
@@ -297,9 +298,14 @@ object BoqEstimator {
 
     fun strapFootingRows(
         result: StrapFootingResult,
-        distanceM: Double,
         mark: String = "Strap footing"
     ): List<BoqRow> {
+        // From the result, for the same reason the bar schedule takes it from there: a caller's own number is not the
+        // distance the design ran on.
+        val distanceM = InputGuard.positive(
+            "distanceBetweenColumnsMm",
+            InputGuard.notNull("distanceBetweenColumnsMm", result.distanceBetweenColumnsMm)
+        ) / 1000.0
         val f1 = result.footing1
         val f2 = result.footing2
         val padFormwork = 2 * (f1.width + f1.length) * f1.thickness / 1_000_000.0 +
