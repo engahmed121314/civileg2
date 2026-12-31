@@ -612,9 +612,16 @@ class ECPAdvancedBeam {
 
         // ── معامل التحميل اللاتمركزي للشفة (Eccentricity Factor) ──
         // في كمرة L، الشفة تحمل الحمل بشكل لامتمركز مما يزيد الإجهاد
-        val eccentricityFactor = 1.1  // 10% زيادة للتحميل اللاتمركزي
+        // An app allowance, not a code factor: no ECP 203 clause requiring an increase on an L section has been
+        // found, and the clause this branch does cite for the L section (6-3-1-8) gives the effective flange width
+        // and its cap and says nothing about one. The note says which it is, because a reader who sees a factor
+        // beside the code's own numbers has no way to tell them apart otherwise.
+        val eccentricityFactor = 1.1
         val Mu_eccentric = Mu * eccentricityFactor
-        codeNotes.add("Eccentricity factor = $eccentricityFactor (L-beam flange eccentricity)")
+        codeNotes.add(
+            "Eccentricity factor = $eccentricityFactor (an app allowance for L-beam flange eccentricity; no ECP 203 " +
+                "clause is cited for it, so the demand below is this app's, not the code's)"
+        )
         codeNotes.add("M_design (with eccentricity) = ${"%.2f".format(Mu_eccentric / 1e6)} kN.m")
 
         // ── تصميم الانحناء بنفس طريقة كمرة T ──
