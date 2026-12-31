@@ -569,8 +569,11 @@ private fun QuickStatsRow(isDark: Boolean, designCount: Int, codeCount: Int, typ
             isDark = isDark,
             modifier = Modifier.weight(1f)
         )
+        // The element-types count is exact - the number of distinct types among the saved designs - so it
+        // carries no "20+" suffix. The suffix used to be unconditional and read "+0" at zero, and in the
+        // Arabic RTL layout the plus is placed before the digits, where it reads as a sign on the number.
         StatCard(
-            value = "$typeCount+",
+            value = "$typeCount",
             label = stringResource(R.string.home_stat_types),
             accentColor = StatCardOrange,
             icon = Icons.Default.Grid3x3,
