@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import com.civileg.app.ui.components.AppChoiceRow
+import com.civileg.app.ui.theme.AppShape
+import com.civileg.app.ui.theme.AppSurfaces
+import com.civileg.app.utils.ComposeDrawingCaptureUtil
 
 /**
  * Drawing wrapper that adds:
@@ -51,6 +56,26 @@ fun InteractiveDrawingScreen(
     onExportDxf: (() -> Unit)? = null,
     designCode: DesignCode = DesignCode.ECP,
     modifier: Modifier = Modifier,
+    /**
+     * True draws the card the pages carry today: a scrollable tab row, a radius that grows with the device and a
+     * shadow. False draws the approved card: the chip row, the one 12 radius and no shadow.
+     *
+     * It defaults to true so this file landing changes no screen; a page passes false in its own patch, with its
+     * own screenshot, and when the last page has passed false this parameter and the legacy branch are deleted.
+     */
+    legacyChrome: Boolean = true,
+    /**
+     * The layer the PDF export records into. When this and [captureContent] are both set, the card renders the
+     * invisible capture area itself, so a page stops carrying its own copy of it.
+     */
+    captureLayer: GraphicsLayer? = null,
+    captureWidthPx: Int = 0,
+    captureHeightPx: Int = 0,
+    /**
+     * What the export records. This is not [drawingContent]: the export is the sheet with every view on it, while
+     * the screen shows the view the chips are on.
+     */
+    captureContent: (@Composable () -> Unit)? = null,
     drawingContent: @Composable () -> Unit
 ) {
     // ── InputGuard: validate title/subtitle are not blank ────────────────
@@ -90,10 +115,14 @@ fun InteractiveDrawingScreen(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1A1A2E)
+            containerColor = AppSurfaces.drawingCard
         ),
-        shape = RoundedCornerShape(cardRadius),
-        elevation = CardDefaults.cardElevation(cardElevation)
+        shape = if (legacyChrome) RoundedCornerShape(cardRadius) else AppShape.input,
+        elevation = if (legacyChrome) {
+            CardDefaults.cardElevation(cardElevation)
+        } else {
+            CardDefaults.cardElevation()
+        }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Top toolbar
@@ -114,33 +143,46 @@ fun InteractiveDrawingScreen(
 
             // View mode tabs
             if (showViewModes && resolvedViewModes.size > 1) {
-                Surface(
-                    color = Color(0x22FFFFFF),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ScrollableTabRow(
-                        selectedTabIndex = selectedViewMode,
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White,
-                        edgePadding = if (cfg.isTablet) 24.dp else 16.dp,
-                        divider = {},
+                if (legacyChrome) {
+                    Surface(
+                        color = Color(0x22FFFFFF),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        resolvedViewModes.forEachIndexed { index, mode ->
-                            Tab(
-                                selected = selectedViewMode == index,
-                                onClick = { onViewModeChanged(index) },
-                                text = {
-                                    AppText(
-                                        mode,
-                                        fontSize = tabFontSize,
-                                        color = if (selectedViewMode == index)
-                                            Color(0xFF4A90D9) else Color(0xAAFFFFFF)
-                                    )
-                                }
-                            )
+                        ScrollableTabRow(
+                            selectedTabIndex = selectedViewMode,
+                            containerColor = Color.Transparent,
+                            contentColor = Color.White,
+                            edgePadding = if (cfg.isTablet) 24.dp else 16.dp,
+                            divider = {},
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            resolvedViewModes.forEachIndexed { index, mode ->
+                                Tab(
+                                    selected = selectedViewMode == index,
+                                    onClick = { onViewModeChanged(index) },
+                                    text = {
+                                        AppText(
+                                            mode,
+                                            fontSize = tabFontSize,
+                                            color = if (selectedViewMode == index)
+                                                Color(0xFF4A90D9) else Color(0xAAFFFFFF)
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
+                } else {
+                    AppChoiceRow(
+                        options = resolvedViewModes.indices.toList(),
+                        selected = selectedViewMode,
+                        label = { resolvedViewModes[it] },
+                        onSelect = onViewModeChanged,
+                        modifier = Modifier.padding(
+                            horizontal = if (cfg.isTablet) 16.dp else 12.dp,
+                            vertical = 4.dp
+                        )
+                    )
                 }
             }
 
@@ -149,9 +191,22 @@ fun InteractiveDrawingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(resolvedHeightDp.dp)
-                    .background(Color(0xFF1A1A2E))
+                    .background(AppSurfaces.drawingCard)
             ) {
                 drawingContent()
+            }
+
+            // The invisible capture area for the export: the drawing at the exported view, not the one on screen.
+            if (captureLayer != null && captureContent != null) {
+                ComposeDrawingCaptureUtil.DrawingCaptureArea(
+                    captureLayer = captureLayer,
+                    widthPx = captureWidthPx,
+                    heightPx = captureHeightPx
+                ) {
+                    Box(modifier = Modifier.background(AppSurfaces.drawingCard)) {
+                        captureContent()
+                    }
+                }
             }
 
             // Info overlay with more detail on tablets
