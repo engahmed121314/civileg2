@@ -429,8 +429,10 @@ def main(argv):
               % (sum(found.values()), len(found), sum(baseline.values()), len(baseline)))
         return 1
 
-    print("Page citations: %d baselined file(s), %d line(s), none new; ceiling allows %d in %d%s"
-          % (len(baseline), sum(baseline.values()), sum(baseline.values()), len(baseline),
+    # The count and the ceiling are two numbers. This line printed the ceiling twice, so every lane that read it
+    # (and every report written from it) called 166 the count while the tree carried 150.
+    print("Page citations: %d line(s) in %d file(s), none new; ceiling allows %d in %d%s"
+          % (sum(found.values()), len(found), sum(baseline.values()), len(baseline),
              "; %d burned down, ratchet the baseline when the batch lands" % burned if burned else "."))
     return 0
 
