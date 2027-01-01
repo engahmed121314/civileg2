@@ -1162,7 +1162,11 @@ class ACIAdvancedColumn : ColumnDesign {
             note = PunchingPerimeter.note(columnPlacement, d) +
                 " Slab depth entered: ${"%.0f".format(slabDepth)} mm; d = slab depth - " +
                 "${"%.0f".format(clearCover)} mm cover - " +
-                PunchingSlabBar.sentence(slabBarDiameterMm) + "."
+                PunchingSlabBar.sentence(slabBarDiameterMm) +
+                " The cover taken off the slab depth is the COLUMN's cover: this page collects no cover for the slab, " +
+                "and a column's cover is not a slab's. It is stated rather than changed, because a column's cover is " +
+                "at least a slab's at every exposure in Table 20.6.1.3.1, so d is short and the capacity is on the " +
+                "conservative side of the check it stands in for."
         )
     }
 

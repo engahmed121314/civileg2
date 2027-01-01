@@ -1302,7 +1302,11 @@ class SBCAdvancedColumn : ColumnDesign {
             // half bar the effective depth came from, neither of which a reader could otherwise see.
             note = PunchingPerimeter.note(columnPlacement, d) +
                 " Slab depth entered: ${"%.0f".format(slabDepth)} mm; d = slab depth - ${"%.0f".format(coverMm)} mm " +
-                PunchingSlabBar.sentence(slabBarDiameterMm) + "."
+                PunchingSlabBar.sentence(slabBarDiameterMm) +
+                " That ${"%.0f".format(coverMm)} mm is the COLUMN's cover: this page collects no cover for the slab, " +
+                "and a column's cover is not a slab's. Stated rather than changed - a column's cover is at least a " +
+                "slab's at every exposure in Table 20.6.1.3.1, so d is short and the capacity is on the conservative " +
+                "side of the check it stands in for."
         )
     }
 
