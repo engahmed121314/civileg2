@@ -629,9 +629,12 @@ class FrameColumnDesignTest {
         // not produce it - (20/141.7)^1.2 + (14.4/141.7)^1.2 is 0.16, and 141.7 is not a capacity on this section at
         // this load - so it was a snapshot nobody had read since it landed. It is now the property it was trying to
         // state, in two parts: the factor IS Eq 6-47 on the result's own numbers, and each capacity is the chain's
-        // number for this section at the steel centroid the diagram is now drawn with - 61.54 kN.m either way, on
-        // 6 bars of 12 (678.58 mm2 in the two extreme layers), flat 1.5/1.15 factors, d = 60. The same chain at the old
-        // d = 50 gives 64.60, which is what makes the factor 0.4233 rather than the 0.4487 it is now.
+        // number for this section at the steel centroid the diagram is drawn with - 59.10 kN.m either way, on 6 bars of
+        // 12 (678.58 mm2 in the two extreme layers), flat 1.5/1.15 factors, and the member's own cover of 50 mm, which
+        // is what ConcreteSectionProps(300, 300, 30, 420, 50.0) enters. The same chain at the old 40 mm cover gives
+        // 61.54, which is what this test pinned before the biaxial check was formed at the member's cover: d' goes from
+        // 56 to 66 mm on a 300 mm depth, so the lever arm goes from 244 to 234 - a fall of 4.10 per cent, against the
+        // 4.01 per cent the capacity falls.
         assertEquals(1.20, b.alphaC, 1e-9)
         assertEquals(
             Math.pow(b.momentXKnM / b.capacityXKnM, b.alphaC) + Math.pow(b.momentYKnM / b.capacityYKnM, b.alphaC),
@@ -639,11 +642,11 @@ class FrameColumnDesignTest {
         )
         assertEquals(
             "x capacity at steel ${b.steelXTwoLayerMm2} mm2, y at ${b.steelYTwoLayerMm2} mm2",
-            61.54, b.capacityXKnM, 1e-2
+            59.10, b.capacityXKnM, 1e-2
         )
         assertEquals(
             "x capacity at steel ${b.steelXTwoLayerMm2} mm2, y at ${b.steelYTwoLayerMm2} mm2",
-            61.54, b.capacityYKnM, 1e-2
+            59.10, b.capacityYKnM, 1e-2
         )
         assertTrue("the factor at this demand is below one", b.factor < 1.0)
         assertEquals("x", b.governingAxis)
