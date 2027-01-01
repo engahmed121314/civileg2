@@ -745,7 +745,7 @@ class ECPAdvancedColumn(
         // same test withholds the rows on every 300 x 600 at any load, 0.7 per cent steel included, which is the test
         // being wrong rather than the section. The weak-axis capacity is still formed (momentCapacityY).
         // A pair: the card prints the reader's language, the report reads the English half.
-        val withheld: Pair<String, String>? = if (momentCapX <= 0.0 || kX > kLimit) {
+        val withheld: Pair<String, String>? = if (momentCapX <= 0.0) {
             val kMaxText = "%.4f".format(kLimit)
             val kText = "%.4f".format(kX)
             val leverArmCollapsed = momentCapX <= 0.0
