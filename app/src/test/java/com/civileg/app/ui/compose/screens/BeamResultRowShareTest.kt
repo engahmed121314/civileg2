@@ -43,6 +43,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class BeamResultRowShareTest {
 
+    @get:Rule
+    val rule = createComposeRule()
+
     private val refusal =
         "Section needs compression steel: K = 0.1234 is over the singly reinforced limit K_max = 0.0912 " +
             "at fcu = 25 N/mm2 and fy = 500 N/mm2 (ECP 203 4-2-1-2-د, Table 4-1 and Eq 4-4). No steel is " +
