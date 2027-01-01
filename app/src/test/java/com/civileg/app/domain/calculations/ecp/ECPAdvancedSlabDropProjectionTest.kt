@@ -4,6 +4,17 @@ import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * ECP 203 6-2-5-2-d, second condition: the drop's thickness below the slab is not less than a
@@ -17,7 +28,9 @@ class ECPAdvancedSlabDropProjectionTest {
             thickness = 200.0, dropPanelThickness = projectionMm, dropPanelSize = 2000.0,
             panelLength = 6.0, panelWidth = 6.0, columnSize = 400.0
         ),
-        30.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE
+        30.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
     )
 
     @Test

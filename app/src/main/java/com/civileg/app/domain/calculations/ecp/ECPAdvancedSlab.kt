@@ -1,6 +1,11 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.utils.WaffleFormwork
+import com.civileg.app.domain.calculations.exposure.CoverOutcome
+import com.civileg.app.domain.calculations.exposure.EcpColumnCover
+import com.civileg.app.domain.calculations.exposure.EcpCoverGroup
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
@@ -15,6 +20,12 @@ import kotlin.math.*
 class ECPAdvancedSlab {
     
     private val baseSlab = ECPSlab()
+
+    // The cover loop's bounds. The two starting bars are the minima of the catalogues this class designs from:
+    // ECPSlab designs with 8, 10, 12 and 14 mm bars, and the precast path below with 10, 12, 14 and 16 mm.
+    private val minSlabBarMm = 8.0
+    private val minPrecastBarMm = 10.0
+    private val maxCoverPasses = 3
 
     // One text for the three K-method paths: the clause, the grade row the ceiling came from, K against K,max, and
     // the three remedies. The sibling ECPSlab message already says this for the paths that were on kMax(fy).
@@ -38,10 +49,116 @@ class ECPAdvancedSlab {
         liveLoad: Double,     // kN/m²
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        /** The exposure class of the tension surface, ECP 203-2025 Table 4-11, classes 1 to 4. Required: the cover
+         *  of Table 4-13 is read from it and there is no class the page may assume. */
+        exposureClass: EcpExposureClass,
+        /** The environment row of Tables 2-21 to 2-23, clause 2-4-3-2-7's floor on the cover. Required, for the
+         *  same reason: the chloride and sea-water rows print 45, 50 and 60 mm against a table that tops out at 45. */
+        durability: EcpDurabilityRow,
         /** What the user declared about serviceability, passed only when the optional deflection check was switched
          *  on. NULL means it was not requested: the check then does not run, reports nothing, and holds nothing
          *  back. When it is on, a declaration still missing is named in the notes instead of being assumed. */
         serviceability: EcpStripServiceability.Declarations? = null
+    ): AdvancedSlabResult {
+        // Cover and bar are circular: the footnote of Table 4-13 makes the cover not less than the largest bar, and
+        // the largest bar comes out of a design that needs the cover. The loop breaks it the way an engineer does,
+        // by assuming a bar, designing, and checking the assumption, instead of asking for a bar the page cannot
+        // know before the design runs. It starts at the smallest bar the path's own catalogue allows, so the first
+        // pass is the cheap one, and it only ever corrects upward, because the cover grows when the bar does.
+        var assumedBarMm = startingBarMm(slabType)
+        var pass = 0
+        while (true) {
+            pass++
+            val coverMm = coverOn(exposureClass, fcu, assumedBarMm, durability)
+            val result = designOnce(
+                slabType, fcu, fy, deadLoad, liveLoad, inventory, loadCombination, coverMm, serviceability
+            )
+            val designedBarMm = largestBarMm(result)
+            if (designedBarMm <= assumedBarMm) {
+                return result.copy(
+                    codeNotes = result.codeNotes + coverNote(exposureClass, fcu, coverMm, assumedBarMm, pass)
+                )
+            }
+            if (pass >= maxCoverPasses) {
+                throw IllegalArgumentException(
+                    String.format(
+                        java.util.Locale.US,
+                        "Cover and bar did not settle in %d passes: the cover was computed on a %.0f mm bar, the " +
+                            "design chose %.0f mm, and that bar needs more cover and so another design. Refused " +
+                            "rather than returning the last pass / لم يستقر الغطاء والقطر في %d محاولات: حُسب الغطاء " +
+                            "على سيخ %.0f مم واختار التصميم %.0f مم، وهذا يحتاج غطاءً أكبر وتصميماً آخر. يُرفض بدل " +
+                            "إرجاع آخر محاولة",
+                        maxCoverPasses, assumedBarMm, designedBarMm, maxCoverPasses, assumedBarMm, designedBarMm
+                    )
+                )
+            }
+            assumedBarMm = designedBarMm
+        }
+    }
+
+    /**
+     * The cover of this slab: Table 4-13 by exposure class and fcu, raised to the largest bar by the table's
+     * footnote and to Tables 2-21 to 2-23 by clause 2-4-3-2-7. Read from EcpColumnCover, so this class holds no
+     * copy of the table; the group is explicit because a slab reads the walls-and-solid-slabs columns and the
+     * general columns are 5 mm larger at exposure classes 2 to 4.
+     */
+    private fun coverOn(
+        exposureClass: EcpExposureClass,
+        fcu: Double,
+        barMm: Double,
+        durability: EcpDurabilityRow
+    ): Double =
+        when (val cover = EcpColumnCover.cover(exposureClass, fcu, barMm, durability, EcpCoverGroup.WALLS_AND_SOLID_SLABS)) {
+            is CoverOutcome.Cover -> cover.mm
+            is CoverOutcome.Refused -> throw IllegalArgumentException(cover.reasonEn + " / " + cover.reasonAr)
+        }
+
+    /**
+     * What the sheet says about the cover the design was run on: the class, fcu, the cover itself, the bar it was
+     * computed on, and the passes it took to settle. A reader who sees a depth and no cover cannot tell whether the
+     * app read Table 4-13 or kept a constant.
+     */
+    private fun coverNote(
+        exposureClass: EcpExposureClass,
+        fcu: Double,
+        coverMm: Double,
+        barMm: Double,
+        passes: Int
+    ): String = String.format(
+        java.util.Locale.US,
+        "Cover %.0f mm: ECP 203-2025 Table 4-13, exposure class %d, fcu %.0f N/mm2, not less than the largest bar " +
+            "%.0f mm; the cover and the bar settled in %d pass%s",
+        coverMm, exposureClass.number, fcu, barMm, passes, if (passes == 1) "" else "es"
+    )
+
+    /**
+     * The largest bar the design actually chose. This class's layout mirrors the flexure result's bar into both the
+     * top and the bottom layer (see createReinforcementLayout), so the bar the design chose is the flexure bar. A
+     * layout that ever gives the top layer its own, larger bar has to be folded in here, or the cover would follow
+     * the bottom steel.
+     */
+    private fun largestBarMm(result: AdvancedSlabResult): Double = result.flexureResult.barDiameter
+
+    /**
+     * The smallest bar of the catalogue the path draws from: ECPSlab designs with 8, 10, 12 and 14 mm bars and the
+     * precast path with 10, 12, 14 and 16 mm. Starting at the minimum keeps the first pass cheap, and the loop
+     * corrects upward from there.
+     */
+    private fun startingBarMm(slab: SlabType): Double = when (slab) {
+        is SlabType.Precast -> minPrecastBarMm
+        else -> minSlabBarMm
+    }
+
+    private fun designOnce(
+        slabType: SlabType,
+        fcu: Double,
+        fy: Double,
+        deadLoad: Double,
+        liveLoad: Double,
+        inventory: RebarInventory?,
+        loadCombination: LoadCombination,
+        coverMm: Double,
+        serviceability: EcpStripServiceability.Declarations?
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -64,16 +181,16 @@ class ECPAdvancedSlab {
             is SlabType.Solid -> designSolidSlab(slabType, fcu, fy, totalLoad, loadCombination)
             is SlabType.OneWay -> designOneWaySlabType(slabType, fcu, fy, totalLoad, loadCombination)
             is SlabType.TwoWay -> designTwoWaySlabType(slabType, fcu, fy, totalLoad, loadCombination)
-            is SlabType.Hordi -> designHordiSlab(slabType, fcu, fy, totalLoad, slabType.supportConditions)
-            is SlabType.Waffle -> designWaffleSlab(slabType, fcu, fy, totalLoad)
+            is SlabType.Hordi -> designHordiSlab(slabType, fcu, fy, totalLoad, slabType.supportConditions, coverMm)
+            is SlabType.Waffle -> designWaffleSlab(slabType, fcu, fy, totalLoad, coverMm)
             is SlabType.PostTensioned -> designPostTensionedSlab(slabType, fcu, fy, totalLoad)
-            is SlabType.Precast -> designPrecastSlab(slabType, fcu, fy, totalLoad)
+            is SlabType.Precast -> designPrecastSlab(slabType, fcu, fy, totalLoad, coverMm)
             is SlabType.FlatPlate -> designFlatPlate(slabType, fcu, fy, totalLoad)
             is SlabType.FlatSlab -> designFlatSlab(slabType, fcu, fy, totalLoad)
         }
         
         // التحقق من القص العادي (Beam-like Shear)
-        val shearCheck = checkSlabShear(slabType, fcu, totalLoad, loadCombination)
+        val shearCheck = checkSlabShear(slabType, fcu, totalLoad, loadCombination, coverMm)
         
         // التحقق من الانحراف (Deflection) — optional. It runs only when the user switched it on by declaring the
         // serviceability inputs; a simply supported one-way strip is then computed from the ECP text. Every other
@@ -87,7 +204,7 @@ class ECPAdvancedSlab {
         // thinner there (d from the slab's own depth) and the loaded perimeter is the drop's plan size. The solid-slab
         // page checks both under ECP 203-2025 4-2-2-3; this page has to as well, or a drop result reads as having
         // checked a section it never looked at.
-        val dropEdge = if (slabType is SlabType.FlatSlab) checkPunchingOutsideDrop(slabType, fcu, totalLoad) else null
+        val dropEdge = if (slabType is SlabType.FlatSlab) checkPunchingOutsideDrop(slabType, fcu, totalLoad, coverMm) else null
         // A refusal is not a failed check: it travels in the structured missing-input field the verdict readers
         // use, so it cannot be read as "the slab failed" and cannot be lost among ordinary warnings.
         val flexureFinal = if (dropEdge?.refusal == null) flexureResult else flexureResult.copy(
@@ -97,8 +214,8 @@ class ECPAdvancedSlab {
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
         // Punching only exists for a column-supported panel, and only from entered geometry: no default panel, no default column.
         val punchingCheck = when (slabType) {
-            is SlabType.FlatPlate -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness, fcu, totalLoad)
-            is SlabType.FlatSlab -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness + slabType.dropPanelThickness, fcu, totalLoad)
+            is SlabType.FlatPlate -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness, fcu, totalLoad, coverMm)
+            is SlabType.FlatSlab -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness + slabType.dropPanelThickness, fcu, totalLoad, coverMm)
             else -> null
         }
         dropEdge?.let { edge ->
@@ -162,7 +279,8 @@ class ECPAdvancedSlab {
         fcu: Double,
         fy: Double,
         totalLoad: Double,
-        supportConditions: SlabSupportConditions
+        supportConditions: SlabSupportConditions,
+        coverMm: Double
     ): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
@@ -187,7 +305,7 @@ class ECPAdvancedSlab {
         
         // عزم الانحناء الأقصى - ECP 203 البند 6-4
         val maxMoment = loadPerRib * slab.span * slab.span / 8.0 // kN.m/rib
-        val effectiveDepth = slab.totalThickness - 30.0  // d = h - cover - bar/2
+        val effectiveDepth = slab.totalThickness - coverMm - 10.0  // d = h - cover - bar/2
         
         // K-method حسب ECP 203 البند 4-2-2-1
         val Mu_Nmm = maxMoment * 1e6  // N.mm
@@ -248,7 +366,8 @@ class ECPAdvancedSlab {
         slab: SlabType.Waffle,
         fcu: Double,
         fy: Double,
-        totalLoad: Double
+        totalLoad: Double,
+        coverMm: Double
     ): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
@@ -257,7 +376,7 @@ class ECPAdvancedSlab {
         // عزم البلاطة ذات الاتجاهين (معامل 10 للبلاطات المستمرة)
         val maxMoment = loadPerRib * slab.shortSpan * slab.shortSpan / 10.0
         
-        val effectiveDepth = slab.totalThickness - 30.0
+        val effectiveDepth = slab.totalThickness - coverMm - 10.0
         
         // K-method حسب ECP 203
         val Mu_Nmm = maxMoment * 1e6
@@ -409,8 +528,8 @@ class ECPAdvancedSlab {
      * cites for the same section). d there is the slab's own depth, not the drop's, and the loaded perimeter is the
      * drop's plan size. dropPanelSize is a single square value on this page, so it is used in both directions.
      */
-    private fun checkPunchingOutsideDrop(slab: SlabType.FlatSlab, fcu: Double, qu: Double): DropEdgeCheck {
-        val dOut = slab.thickness - 20.0 - 10.0
+    private fun checkPunchingOutsideDrop(slab: SlabType.FlatSlab, fcu: Double, qu: Double, coverMm: Double): DropEdgeCheck {
+        val dOut = slab.thickness - coverMm - 10.0
         if (dOut <= 0.0) {
             return DropEdgeCheck(
                 result = null,
@@ -511,10 +630,11 @@ class ECPAdvancedSlab {
         columnSideMm: Double,
         thicknessMm: Double,
         fcu: Double,
-        qu: Double
+        qu: Double,
+        coverMm: Double
     ): PunchingShearCheckResult {
         // Every value here is entered: the panel from the page, the column from the page, the thickness of the kind.
-        val d = thicknessMm - 20.0 - 10.0  // effective depth
+        val d = thicknessMm - coverMm - 10.0  // effective depth
         // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-2-2-3)
         val criticalPerimeter = 2.0 * (columnSideMm + columnSideMm) + 4.0 * d  // bo = 2(c1+c2) + 4d
         val criticalAreaM2 = (columnSideMm + d) * (columnSideMm + d) / 1e6     // m², inside the critical perimeter
@@ -627,14 +747,14 @@ class ECPAdvancedSlab {
             totalLoad * slab.panelLength * slab.panelLength / 12, totalLoad * slab.panelLength / 2, LoadCombination.DEAD_LIVE)
     }
 
-    private fun designPrecastSlab(slab: SlabType.Precast, fcu: Double, fy: Double, totalLoad: Double): SlabDesignResult {
+    private fun designPrecastSlab(slab: SlabType.Precast, fcu: Double, fy: Double, totalLoad: Double, coverMm: Double): SlabDesignResult {
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // تصميم البلاطة المسبقة الصب - ECP 203 البند 8 (العناصر المسبقة الصب)
         // السمك الكلي = سمك البلاطة + سمك التوبينج
         val totalThickness = slab.thickness + slab.toppingThickness
-        val effectiveDepth = totalThickness - 20.0 - 6.0  // cover + bar/2
+        val effectiveDepth = totalThickness - coverMm - 6.0  // cover + bar/2
 
         // عزم الانحناء (بسيط: بسيط الدعم أو مستمر)
         // The page's dimensions are in metres and the span direction is an entered fact: the plank spans one dimension and is
@@ -727,7 +847,7 @@ class ECPAdvancedSlab {
         )
     }
 
-    private fun checkSlabShear(slab: SlabType, fcu: Double, totalLoad: Double, loadCombination: LoadCombination): ShearCheckResult {
+    private fun checkSlabShear(slab: SlabType, fcu: Double, totalLoad: Double, loadCombination: LoadCombination, coverMm: Double): ShearCheckResult {
         val span = when (slab) {
             is SlabType.OneWay -> slab.span
             is SlabType.Solid -> slab.shortSpan
@@ -746,7 +866,7 @@ class ECPAdvancedSlab {
             is SlabType.TwoWay -> slab.thickness
             else -> 200.0
         }
-        val d = thickness - 20.0 - 6.0  // effective depth (cover 20mm + bar/2)
+        val d = thickness - coverMm - 6.0  // effective depth (cover + bar/2)
         val Vu = totalLoad * span / 2.0  // kN/m (القوة القصية التصميمية)
         // ECP 203-2025 Eq 4-29: qcu = 0.16 × √(fcu/γc) MPa. Slabs and footings resist shear by
         // concrete only. 0.24 is Eq 4-39, the cap on q_sub carried by bent-up bars, not a
@@ -829,7 +949,7 @@ class ECPAdvancedSlab {
         }
         // The cover and the bar are the ones the flexure design used, so the deflection section is the section that
         // was designed rather than a second one.
-        val effectiveDepth = slab.thickness - 20.0 - flexure.barDiameter / 2.0
+        val effectiveDepth = slab.thickness - coverMm - flexure.barDiameter / 2.0
         if (effectiveDepth <= 0.0) return notRun(DEFLECTION_BAR_DOES_NOT_FIT_EN)
 
         val input = EcpStripServiceability.Input(

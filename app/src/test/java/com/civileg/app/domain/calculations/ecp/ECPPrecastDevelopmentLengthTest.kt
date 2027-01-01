@@ -4,6 +4,17 @@ import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * The precast path carried its own bond length, max(12 phi, fs phi / 3.5 sqrt(fcu)), citing a clause number that is
@@ -27,7 +38,10 @@ class ECPPrecastDevelopmentLengthTest {
             prestressType = PrestressType.values().first()
         )
         return ECPAdvancedSlab()
-            .designSlab(slab, 30.0, 400.0, 2.0, 3.0, null, LoadCombination.DEAD_LIVE)
+            .designSlab(slab, 30.0, 400.0, 2.0, 3.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
             .flexureResult.codeNotes
     }
 

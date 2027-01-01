@@ -5,6 +5,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * The K ceiling of the three ECPAdvancedSlab K-method paths (hordi, waffle, precast) is the Table 4-1 Rmax row of the
@@ -27,7 +38,10 @@ class ECPAdvancedSlabKCeilingTest {
     private fun hordiRib() = SlabType.Hordi(300.0, 200.0, 600.0, 400.0, 150.0, 9.0, supports)
 
     private fun design(fy: Double) =
-        engine.designSlab(hordiRib(), 30.0, fy, 6.0, 2.0, null, LoadCombination.DEAD_LIVE)
+        engine.designSlab(hordiRib(), 30.0, fy, 6.0, 2.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
 
     /** The English side of the K warning, which is the one an export prints. */
     private fun englishKWarning(fy: Double): String {

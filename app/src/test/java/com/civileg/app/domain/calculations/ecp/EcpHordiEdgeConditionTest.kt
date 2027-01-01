@@ -9,6 +9,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * The ECP hordi page asks for the edge condition. Until this patch that input reached nothing: designHordiSlab
@@ -29,7 +40,9 @@ class EcpHordiEdgeConditionTest {
 
     private fun design(edge: EdgeCondition) = ECPAdvancedSlab().designSlab(
         hordi(edge), fcu = 30.0, fy = 420.0, deadLoad = 3.0, liveLoad = 3.0,
-        inventory = null, loadCombination = LoadCombination.DEAD_LIVE
+        inventory = null, loadCombination = LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
     )
 
     @Test fun aSimplySupportedHordiDesignsTheSameNumberAsBeforeTheWire() {
