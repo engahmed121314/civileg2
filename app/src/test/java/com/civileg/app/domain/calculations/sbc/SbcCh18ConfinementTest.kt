@@ -14,9 +14,10 @@ import org.junit.Test
  *  - 6 db = 96 mm, and the 150 mm cap is above both, so the spacing limit is 96 mm.
  *  - The zone is 2 x 500 = 1000 mm from each end (18.6.4.1).
  * Column 400 x 400, cover 40, Dia 20 bars, Dia 10 hoops, 3 legs, 8 bars, fcu 30, fy 420, Pu 800 kN, length 3000:
- *  - 8 bars place as 3 per face, so the largest perimeter gap is 140 mm and so = 100 + (350 - 140)/3 = 170, capped at
- *    150 mm (18.7.5.3(c)).
- *  - The spacing limit is the least of 400/4 = 100, 6 x 20 = 120 and 150, so 100 mm.
+ *  - hx is not recorded by the design result, so so is taken at its 100 mm floor. 18.7.5.3(c) prints
+ *    so = 100 + (350 - hx)/3, not over 150 mm and need not be less than 100 mm, and the floor is the end of the clause
+ *    that asks for the closer spacing, so it can only make a row fail that the ceiling would have passed.
+ *  - The spacing limit is the least of 400/4 = 100, 6 x 20 = 120 and 100, so 100 mm.
  *  - lo = greatest of 400, 3000/6 = 500 and 450, so 500 mm (18.7.5.1).
  *  - Ag = 160000, Ach = 320 x 320 = 102400, bc = 320 mm.
  *  - Pu = 800 kN is below 0.3 Ag f'c = 0.3 x 160000 x 24 / 1000 = 1152 kN and f'c is below 70 MPa, so the requirement
@@ -124,9 +125,81 @@ class SbcCh18ConfinementTest {
     }
 
     @Test
-    fun thePerimeterGapIsTheLargestGapNotTheAverage() {
-        val (_, d) = columnDesign(spacing = 75.0)
-        assertEquals(140.0, SbcCh18Confinement.perimeterBarSpacing(d)!!, 1e-6)
+    fun so_withNoHx_isTheFloorOf100_andSaysSo() {
+        val term = SbcCh18Confinement.soOf(null)
+        assertEquals(100.0, term.mm, 1e-9)
+        assertEquals(ConfinementNoteArabic.SoRule.FLOOR, term.rule)
+        assertTrue("the basis names the floor: ${term.basis}", term.basis.contains("100 mm floor"))
+        assertFalse("the floor branch must not print a formula value: ${term.basis}", term.basis.contains("hx = "))
+    }
+
+    @Test
+    fun so_withAnHx_isTheFormulaBetweenTheSameTwoEndsTheColumnPageUses() {
+        // 100 + (350 - 140)/3 = 170, over the clause's 150 cap.
+        val wide = SbcCh18Confinement.soOf(140.0)
+        assertEquals(150.0, wide.mm, 1e-9)
+        assertEquals(ConfinementNoteArabic.SoRule.FORMULA, wide.rule)
+        assertTrue("the formula branch names hx: ${wide.basis}", wide.basis.contains("hx = 140"))
+        // 100 + (350 - 260)/3 = 130, inside both ends.
+        assertEquals(130.0, SbcCh18Confinement.soOf(260.0).mm, 1e-9)
+        // 100 + (350 - 800)/3 = -50, under the floor: "need not be less than 100 mm".
+        assertEquals(100.0, SbcCh18Confinement.soOf(800.0).mm, 1e-9)
+        // And the same rule as the single column page, at both ends and in between: one clause, one answer.
+        for (hx in listOf(140.0, 260.0, 800.0, 350.0)) {
+            assertEquals(
+                "the frame path and SBCColumn disagree at hx = $hx",
+                SBCColumn.hoopSo(hx), SbcCh18Confinement.soOf(hx).mm, 1e-9
+            )
+        }
+    }
+
+    @Test
+    fun aColumnWiderThan400_takesTheFloorAt110mm_whereTheCeilingWouldHavePassed() {
+        // 700 x 700, 12 Dia 20 bars, 3 legs of Dia 10 at 110 mm. A quarter of 700 is 175 and 6 db is 120, so so is
+        // the governing term: at its 100 mm floor the limit is 100 and 110 mm fails, where the old 150 mm ceiling
+        // would have left the limit at 120 and 110 mm would have passed. This is the verdict the ceiling was buying.
+        val m = member(1, FrameMemberType.Column, 1, 2, 700.0, 700.0)
+        val d = design(m, spacing = 110.0, legs = 3, barDia = 20.0, asProvided = 12 * Math.PI * 100.0, axialKn = 800.0)
+        val r = SbcCh18Confinement.check(nodes = nodes, members = listOf(m), designs = listOf(d), isPartOfSfrs = true)
+        val row = r.rows.single()
+        assertEquals(100.0, row.maxSpacingMm, 1e-9)
+        assertFalse("110 mm is over the floor's 100 mm", row.spacingPasses)
+        assertEquals(ConfinementNoteArabic.SpacingRule.SO, row.basisPieces!!.spacingRule)
+        assertEquals(ConfinementNoteArabic.SoRule.FLOOR, row.basisPieces!!.soRule)
+        assertTrue(
+            "the row says which end of 18.7.5.3(c) it is at: ${row.notFormed}",
+            row.notFormed.any { it.contains("100 mm floor") }
+        )
+        assertTrue(row.spacingBasis.contains("100 mm floor"))
+    }
+
+    @Test
+    fun aColumnWhereTheQuarterGoverns_carriesNoFloorNote() {
+        // 400 x 400: a quarter is 100 mm, the same number the floor gives, and the quarter is the term the row names.
+        // The floor is doing no work here, so the row says nothing about it: a note on every row is furniture.
+        val (m, d) = columnDesign(spacing = 75.0)
+        val r = SbcCh18Confinement.check(nodes = nodes, members = listOf(m), designs = listOf(d), isPartOfSfrs = true)
+        val row = r.rows.single()
+        assertEquals(100.0, row.maxSpacingMm, 1e-9)
+        assertEquals(ConfinementNoteArabic.SpacingRule.QUARTER_SMALLEST_DIMENSION, row.basisPieces!!.spacingRule)
+        assertFalse(
+            "the floor note belongs only on a row the floor governs: ${row.notFormed}",
+            row.notFormed.any { it.contains("18.7.5.3(c)") }
+        )
+        assertFalse(row.notFormedPieces.any { it.kind == ConfinementSentenceArabic.NotFormedKind.HX_NOTE })
+    }
+
+    @Test
+    fun aJointWhereTheQuarterGoverns_carriesNoFloorNoteEither() {
+        val (jnodes, members) = jointFrame()
+        val r = SbcCh18Confinement.checkJoints(
+            nodes = jnodes, members = members, designs = jointDesigns(members, 140.0),
+            transverse = listOf(JointTransverseBeams(nodeId = 2, count = 2, widthMm = 300.0)),
+            isPartOfSfrs = true
+        )
+        val row = r.rows.single()
+        assertEquals(150.0, row.maxSpacingMm, 1e-9)
+        assertFalse(row.notFormedPieces.any { it.kind == ConfinementSentenceArabic.NotFormedKind.HX_NOTE })
     }
 
     @Test

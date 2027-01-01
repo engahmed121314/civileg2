@@ -1,6 +1,5 @@
 package com.civileg.app.domain.calculations.sbc
 
-import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.entities.*
 import kotlin.math.PI
 import kotlin.math.abs
@@ -19,9 +18,10 @@ import kotlin.math.roundToInt
  *    d/4, six diameters of the smallest primary flexural bar (skin reinforcement excluded), and 150 mm.
  *  - 18.7.5.1: transverse reinforcement over lo, the GREATEST of the member depth at the joint face, one-sixth of the
  *    clear span, and 450 mm.
- *  - 18.7.5.3: spacing not exceeding the least of one-quarter of the smallest column dimension, six diameters of the
- *    smallest longitudinal bar, and so = 100 + (350 - hx)/3, with so not more than 150 mm and need not be less than
- *    100 mm. hx is the spacing of the longitudinal bars laterally supported by a hoop corner or a seismic hook.
+ *  - 18.7.5.3: spacing not exceeding the least of one-quarter of the smallest column dimension,
+ *    six diameters of the smallest longitudinal bar, and so = 100 + (350 - hx)/3, with so not more than 150 mm and
+ *    need not be less than 100 mm. hx is the spacing of the longitudinal bars laterally supported by a hoop corner
+ *    or a seismic hook.
  *  - 18.7.5.4 and Table 18.7.5.4: Ash/(s bc) for a rectilinear hoop, as the greater of 0.3(Ag/Ach - 1)(f'c/fyt) and
  *    0.09 f'c/fyt where Pu does not exceed 0.3 Ag f'c and f'c is not above 70 MPa, and as the greatest of those two
  *    and 0.2 kf kn Pu/(fyt Ach) otherwise. kf = f'c/175 + 0.6, not less than 1.0, and kn = nl/(nl - 2) where nl is
@@ -37,9 +37,11 @@ import kotlin.math.roundToInt
  *  - The comparison is against the reinforcement the design carries (stirrup diameter, spacing and legs, and the
  *    longitudinal bar diameter), so a design that passes shear but is too loosely confined fails here, which is the
  *    whole point of the row.
- *  - hx is measured from the bar layout the app already places: the largest gap between adjacent perimeter bar centres.
- *    A bar the layout does not place cannot be supported, so taking the largest gap rather than the average is the
- *    reading that does not overstate so.
+ *  - hx is NOT measured here, and must not be: it is the spacing of the longitudinal bars laterally supported by a
+ *    hoop corner or a seismic hook, which is a detailing decision. A bar layout says where the bars are, not which of
+ *    them a crosstie supports, so a count taken from it would be a guess that reads like an input. so is therefore
+ *    taken at its 100 mm floor - the end 18.7.5.3(c) prints as "need not be less than 100 mm" - and the row says so.
+ *    SBCColumn.hoopSo takes the same floor for the same reason.
  *  - fyt is taken as the section's fy: the app carries one bar grade, and a different transverse grade would have to
  *    be an input before this row could use it. The row says so.
  *  - The clear span of a column is its own length between nodes: the app models no beam depths to subtract from it, so
@@ -247,15 +249,13 @@ object SbcCh18Confinement {
             val loBasis = loChosen.second
             val loComponent = loChosen.third
 
-            val hx = perimeterBarSpacing(design)
-            if (hx == null) {
-                notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
-                    "ceiling, which is the loosest reading of 18.7.5.3(c)"
-                notePieces += ConfinementSentenceArabic.NotFormedPieces(ConfinementSentenceArabic.NotFormedKind.HX_NOTE)
-            }
-            val so = if (hx == null) SO_MAX_MM else (100.0 + (350.0 - hx) / 3.0).coerceIn(SO_MIN_MM, SO_MAX_MM)
-            val soBasis = if (hx == null) "so, at its ceiling because hx is not measurable"
-                else "so = 100 + (350 - hx)/3 with hx = ${fmt(hx)} mm"
+            // 18.7.5.3(c): so = 100 + (350 - hx)/3, not over 150 mm and need not be less than
+            // 100 mm. Nothing in the design result records hx - a bar layout says where the bars are, not which of
+            // them a crosstie or hoop leg supports - so it is null here and so is formed at its floor.
+            val hxMm: Double? = null
+            val soTerm = soOf(hxMm)
+            val so = soTerm.mm
+            val soBasis = soTerm.basis
             val limits = listOf(
                 Triple(
                     min(s.width, s.depth) / 4.0,
@@ -269,6 +269,13 @@ object SbcCh18Confinement {
             val maxSpacing = spacingChosen.first
             val spacingBasis = spacingChosen.second
             val spacingRule = spacingChosen.third
+            // The note earns its line only where the floor is what sets the limit. On a row where a quarter of the
+            // dimension or 6 db governs, the floor is doing no work and a reader learns nothing from being told it.
+            if (spacingRule == ConfinementNoteArabic.SpacingRule.SO) {
+                notes += "the spacing is set by 18.7.5.3(c) at its 100 mm floor because hx is not recorded by the " +
+                    "design result"
+                notePieces += ConfinementSentenceArabic.NotFormedPieces(ConfinementSentenceArabic.NotFormedKind.HX_NOTE)
+            }
 
             val bc = max(1.0, s.width - 2.0 * s.cover)
             val pu = abs(design.axialForce)   // kN, compression positive
@@ -315,10 +322,9 @@ object SbcCh18Confinement {
                     zoneRule = ConfinementNoteArabic.ZoneRule.COLUMN_LO,
                     spacingRule = spacingRule,
                     loComponent = loComponent,
-                    soRule = if (hx == null) ConfinementNoteArabic.SoRule.CEILING
-                        else ConfinementNoteArabic.SoRule.FORMULA,
+                    soRule = soTerm.rule,
                     dbMm = db,
-                    hxMm = hx,
+                    hxMm = hxMm,
                     amount = ConfinementNoteArabic.AmountPieces(
                         a = requirement.a, b = requirement.b, c = requirement.c,
                         highAxialOrStrongConcrete = requirement.highAxialOrStrongConcrete
@@ -340,41 +346,32 @@ object SbcCh18Confinement {
     }
 
     /**
-     * The largest gap between adjacent longitudinal bar centres around the perimeter of the core, mm, from the layout
-     * the app already places. Null when the layout cannot be formed, which the row then says.
+     * The so term of SBC 304-CR-18 18.7.5.3(c): "so = 100 + (350 - hx)/3, not over 150 mm and need not be less than
+     * 100 mm", where hx is the spacing of the longitudinal bars laterally supported by a hoop corner
+     * or a seismic hook.
+     *
+     * hx is null because nothing in the design result records it: a bar layout says where the bars are, not which of
+     * them a crosstie or hoop leg supports, so there is nothing to pass. Null therefore takes the FLOOR, 100 mm, which
+     * is the end of the clause that asks for the closer spacing - the same answer SBCColumn.hoopSo gives for the same
+     * reason. A count taken from the bar layout is not an hx: it would usually succeed, and the number it produced
+     * could not be told from a measured one, which is worse than having none.
+     *
+     * The number, the words for it and the branch it is at are formed together so they cannot describe different
+     * rules.
      */
-    fun perimeterBarSpacing(design: ConcreteMemberDesignResult): Double? {
-        val s = design.section
-        val db = design.barDia
-        if (db <= 0.0) return null
-        val count = max(4, (design.asProvided / (PI * db * db / 4.0)).roundToInt())
-        val placement = ColumnBarPlacement.rectangular(
-            widthMm = s.width, depthMm = s.depth, coverMm = s.cover,
-            tieDiaMm = max(design.stirrupDia, 6.0), barDiaMm = db, count = count
+    fun soOf(hxMm: Double?): SoTerm =
+        if (hxMm == null) SoTerm(
+            SO_MIN_MM,
+            "so, at its 100 mm floor because hx is not recorded",
+            ConfinementNoteArabic.SoRule.FLOOR
+        ) else SoTerm(
+            (100.0 + (350.0 - hxMm) / 3.0).coerceIn(SO_MIN_MM, SO_MAX_MM),
+            "so = 100 + (350 - hx)/3 with hx = ${fmt(hxMm)} mm",
+            ConfinementNoteArabic.SoRule.FORMULA
         )
-        val pts = placement.points ?: return null
-        if (pts.size < 4) return null
-        val xs = pts.map { it.first }
-        val ys = pts.map { it.second }
-        val x0 = xs.min(); val x1 = xs.max()
-        val y0 = ys.min(); val y1 = ys.max()
-        val w = x1 - x0
-        val h = y1 - y0
-        if (w <= 0.0 || h <= 0.0) return null
-        // Position each bar along the perimeter, starting at the bottom-left corner and going counter-clockwise.
-        val pos = pts.map { (x, y) ->
-            when {
-                abs(y - y0) < 1e-6 -> x - x0
-                abs(x - x1) < 1e-6 -> w + (y - y0)
-                abs(y - y1) < 1e-6 -> w + h + (x1 - x)
-                else -> 2.0 * w + h + (y1 - y)
-            }
-        }.sorted()
-        val perimeter = 2.0 * (w + h)
-        var maxGap = pos.first() + (perimeter - pos.last())
-        for (i in 1 until pos.size) maxGap = max(maxGap, pos[i] - pos[i - 1])
-        return maxGap
-    }
+
+    /** 18.7.5.3(c)'s so: the value, the words for it, and which end of the clause it is at. */
+    data class SoTerm(val mm: Double, val basis: String, val rule: ConfinementNoteArabic.SoRule)
 
     /**
      * Ash/(s bc) required by Table 18.7.5.4 for a column's rectilinear hoop, with the expressions it compared.
@@ -553,18 +550,18 @@ object SbcCh18Confinement {
             val ash = column.stirrupLegs * PI * tie * tie / 4.0
             val provided = ash / (spacing * bc)
 
-            val hx = perimeterBarSpacing(column)
-            if (hx == null) {
-                notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
-                    "ceiling, which is the loosest reading of 18.7.5.3(c)"
+            // 18.8.3.1 makes the joint take 18.7.5.2 to 18.7.5.4, so its so is the column's: same input, same floor.
+            val hxMm: Double? = null
+            val so = soOf(hxMm).mm
+            val quarterOfSmallest = min(s.width, s.depth) / 4.0
+            val sixDb = 6.0 * db
+            // The same rule as the member row: the line appears only where so is the term that sets the limit.
+            if (so < quarterOfSmallest && so < sixDb) {
+                notes += "the spacing is set by 18.7.5.3(c) at its 100 mm floor because hx is not recorded by the " +
+                    "design result"
                 notePieces += ConfinementSentenceArabic.NotFormedPieces(ConfinementSentenceArabic.NotFormedKind.HX_NOTE)
             }
-            val so = if (hx == null) SO_MAX_MM else (100.0 + (350.0 - hx) / 3.0).coerceIn(SO_MIN_MM, SO_MAX_MM)
-            val clauseSpacing = listOf(
-                min(s.width, s.depth) / 4.0,
-                6.0 * db,
-                so
-            ).min()
+            val clauseSpacing = minOf(quarterOfSmallest, sixDb, so)
             val maxSpacing = if (reductionApplies) max(clauseSpacing, SPACING_CAP_MM) else clauseSpacing
             notes += "the joint's hoops are the column's: 18.8.3.1 makes the joint take 18.7.5.2 to 18.7.5.4, and this " +
                 "row reads the column's stirrup diameter, spacing and legs as the hoops inside it"

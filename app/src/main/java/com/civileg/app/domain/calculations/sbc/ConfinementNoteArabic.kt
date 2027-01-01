@@ -31,8 +31,8 @@ object ConfinementNoteArabic {
     /** Which of the clause's limits gave the largest allowed hoop spacing. */
     enum class SpacingRule { D_OVER_FOUR, QUARTER_SMALLEST_DIMENSION, SIX_DB, SO, CAP_150 }
 
-    /** How so was formed: from hx, or at its ceiling because hx could not be measured. */
-    enum class SoRule { FORMULA, CEILING }
+    /** How so was formed: from a known hx, or at its floor because the design result does not record one. */
+    enum class SoRule { FORMULA, FLOOR }
 
     /** Which of 18.8.3.2's conditions decided the joint's reduction. */
     enum class ReductionRule { APPLIES, NO_OUT_OF_PLANE_BEAM, NOT_FRAMED_ALL_SIDES, BEAM_TOO_NARROW }
@@ -88,7 +88,7 @@ object ConfinementNoteArabic {
                 "الأقل من ربع أصغر بُعد و6 db وso (18.7.5.3)، وهو هنا: ربع أصغر بُعد للعمود"
             SpacingRule.SO ->
                 "الأقل من ربع أصغر بُعد و6 db وso (18.7.5.3)، وهو هنا: " + when (pieces.soRule) {
-                    SoRule.CEILING, null -> "so عند حده الأعلى لأن hx غير قابل للقياس"
+                    SoRule.FLOOR, null -> "so عند حده الأدنى 100 مم لأن hx غير مسجَّل في نتيجة التصميم"
                     SoRule.FORMULA -> "so = 100 + (350 - hx)/3 حيث hx = ${fmt(pieces.hxMm ?: 0.0)} مم"
                 }
         }

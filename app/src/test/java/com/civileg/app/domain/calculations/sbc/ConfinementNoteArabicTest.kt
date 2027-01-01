@@ -48,11 +48,12 @@ class ConfinementNoteArabicTest {
             pieces(spacing = ConfinementNoteArabic.SpacingRule.SO, so = ConfinementNoteArabic.SoRule.FORMULA, hx = 140.0)
         )
         assertTrue("formula branch names hx = 140: $formula", formula.contains("hx = 140"))
-        val ceiling = ConfinementNoteArabic.spacingBasis(
-            pieces(spacing = ConfinementNoteArabic.SpacingRule.SO, so = ConfinementNoteArabic.SoRule.CEILING)
+        val floor = ConfinementNoteArabic.spacingBasis(
+            pieces(spacing = ConfinementNoteArabic.SpacingRule.SO, so = ConfinementNoteArabic.SoRule.FLOOR)
         )
-        assertFalse("ceiling branch must not print a formula value: $ceiling", ceiling.contains("hx = 140"))
-        assertTrue("ceiling branch says why: $ceiling", ceiling.contains("غير قابل للقياس"))
+        assertFalse("floor branch must not print a formula value: $floor", floor.contains("hx = 140"))
+        assertTrue("floor branch says why: $floor", floor.contains("غير مسجَّل"))
+        assertTrue("floor branch names the floor it took: $floor", floor.contains("100"))
     }
 
     @Test
@@ -102,10 +103,10 @@ class ConfinementNoteArabicTest {
 
     @Test
     fun theAssembledLine_isNoLongerThanTheEnglishItReplaces() {
-        // The measured worst case: the column line, high-axial ratio, so at its ceiling.
+        // The measured worst case: the column line, high-axial ratio, so at its floor.
         val zone = ConfinementNoteArabic.zoneBasis(pieces(lo = ConfinementNoteArabic.LoComponent.MEMBER_DEPTH))
         val spacing = ConfinementNoteArabic.spacingBasis(
-            pieces(spacing = ConfinementNoteArabic.SpacingRule.SO, so = ConfinementNoteArabic.SoRule.CEILING)
+            pieces(spacing = ConfinementNoteArabic.SpacingRule.SO, so = ConfinementNoteArabic.SoRule.FLOOR)
         )
         val ratio = ConfinementNoteArabic.ratioBasis(
             ConfinementNoteArabic.AmountPieces(0.0030, 0.0045, 0.0035, true)
