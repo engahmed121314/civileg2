@@ -787,7 +787,7 @@ class ECPColumn(
             (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
         } else 2.0
         return BiaxialCheckResult(
-            abs(Mx), abs(My), factor,
+            factor,
             factor <= 1.0,
             if (formed) {
                 String.format("ECP 203 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)

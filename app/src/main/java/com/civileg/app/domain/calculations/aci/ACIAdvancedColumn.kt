@@ -328,8 +328,6 @@ class ACIAdvancedColumn : ColumnDesign {
                 Pu, MxDesign, MyDesign
             )
             BiaxialCheckResult(
-                mxRatio = abs(MxDesign) / momentCapacityX.coerceAtLeast(1e-9),
-                myRatio = abs(MyDesign) / momentCapacityY.coerceAtLeast(1e-9),
                 interactionFactor = utilization ?: Double.POSITIVE_INFINITY,
                 isSafe = utilization != null && utilization <= 1.0,
                 formula = if (utilization == null) {

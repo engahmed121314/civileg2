@@ -1532,8 +1532,6 @@ class ECPAdvancedColumn(
         }
 
         return BiaxialCheckResult(
-            mxRatio = if (Mnx > 0) abs(Mx) / Mnx else 0.0,
-            myRatio = if (Mny > 0) abs(My) / Mny else 0.0,
             interactionFactor = interactionFactor,
             isSafe = isSafe,
             formula = formula

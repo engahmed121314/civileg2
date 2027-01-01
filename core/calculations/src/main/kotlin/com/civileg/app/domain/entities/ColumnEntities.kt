@@ -246,8 +246,6 @@ data class ColumnShearDesignResult(
 
 @Parcelize
 data class BiaxialCheckResult(
-    val mxRatio: Double,
-    val myRatio: Double,
     val interactionFactor: Double,
     val isSafe: Boolean,
     val formula: String,

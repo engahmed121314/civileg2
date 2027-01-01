@@ -1062,7 +1062,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val tieDia = 10.0
 
         fun notAssessed(reason: String) = BiaxialCheckResult(
-            mxRatio = 0.0, myRatio = 0.0, interactionFactor = 0.0, isSafe = false,
+            interactionFactor = 0.0, isSafe = false,
             formula = reason, assessed = false, note = reason
         )
 
@@ -1108,8 +1108,6 @@ class SBCAdvancedColumn : ColumnDesign {
         // non-finite capacity cannot produce a ratio at all - it is not a ratio of infinity, it is no ratio.
         val utilization = UtilizationDisplay.demandOverCapacity(demand, capacity) ?: Double.POSITIVE_INFINITY
         return BiaxialCheckResult(
-            mxRatio = if (capacity > 0.0) abs(Mx) / capacity else 0.0,
-            myRatio = if (capacity > 0.0) abs(My) / capacity else 0.0,
             interactionFactor = utilization,
             isSafe = demand <= capacity,
             formula = ("SBC 304 10.5.1.1 with 10.5.2.1: %.1f kN.m capacity at phiPn = Pu = %.0f kN, from the " +
