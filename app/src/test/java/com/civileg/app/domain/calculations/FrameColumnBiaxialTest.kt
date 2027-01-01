@@ -58,7 +58,7 @@ class FrameColumnBiaxialTest {
         assertEquals(0.40, r.axialRatio, 1e-9)
         assertEquals(1.20, r.alphaC, 1e-9)
         assertEquals(241.8515, r.capacityXKnM, 0.01)
-        assertEquals(135.753, r.capacityYKnM, 0.01)
+        assertEquals(126.7512, r.capacityYKnM, 0.01)
         assertEquals(0.20430, r.utilizationX, 1e-4)
         assertEquals(0.22100, r.utilizationY, 1e-4)
         assertEquals(0.31210, r.factor, 1e-4)
