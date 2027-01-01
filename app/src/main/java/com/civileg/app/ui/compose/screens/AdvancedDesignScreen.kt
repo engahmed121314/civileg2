@@ -647,6 +647,10 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
                     isSeismicZone = form.colSeismicZone,
                     betaDns = form.colBetaDns.numOrNull() ?: 1.0,
+                    // The exposure the page collects, which the SBC door already passes: ACI 318M-14 Table
+                    // 20.6.1.3.1 keys the cover on it, so a page that reads one code's table and not the other's
+                    // covers the same column two ways.
+                    exposure = form.colExposure,
                     slabDepth = form.colSlabDepth.numOrNull(),
                     slabBarDiameterMm = form.colSlabBarDia.numOrNull()
                 )

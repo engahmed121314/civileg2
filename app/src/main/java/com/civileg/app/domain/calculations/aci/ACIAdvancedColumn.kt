@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.column.PunchingSlabBar
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.PunchingPerimeter
+import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
@@ -143,7 +144,13 @@ class ACIAdvancedColumn : ColumnDesign {
         loadCombination: LoadCombination,
         columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
-        clearCover: Double = CLEAR_COVER,
+        /**
+         * The exposure of the tension surface, which is what ACI 318M-14 Table 20.6.1.3.1 keys the cover on. The page
+         * has collected it all along and the SBC door passes it; this one did not, so every ACI column designed here
+         * was covered at the constant 40 mm whatever its exposure - 10 mm under the table on an exposed column and
+         * 35 mm under on one cast against ground.
+         */
+        exposure: SurfaceExposure = SurfaceExposure.INTERIOR,
         /**
          * The thickness of the slab this column punches through, mm. Null when the page did not collect one, and the
          * punching check then reports that it was not evaluated rather than forming a capacity on a default slab: a
@@ -165,6 +172,15 @@ class ACIAdvancedColumn : ColumnDesign {
          */
         betaDns: Double = DEFAULT_BETA_DNS
     ): AdvancedColumnResult {
+        // ── The cover, from the table and the exposure, before anything is placed ──
+        // ACI 318M-14 Table 20.6.1.3.1: 75 mm cast against and permanently in contact with ground; 50 mm exposed to
+        // weather or in contact with ground for Dia 18 through Dia 50 bars (40 for Dia 16 and smaller); 40 mm for the
+        // primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed. The bar-size half of the
+        // exposed row cannot be read before the design places a bar, so the exposed row is taken at its Dia 18 to
+        // Dia 50 value and the note says which row that is - the same choice the SBC door makes, so the two codes
+        // cover the same column the same way.
+        val clearCover = coverFor(exposure)
+
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("columnType", columnType)
         InputGuard.positive("fcu", fcu)
@@ -383,7 +399,12 @@ class ACIAdvancedColumn : ColumnDesign {
         if (fcu > 0) {
             codeNotes.add(String.format("fc' = 0.8 × fcu = %.0f MPa (cylinder strength)", fcPrime))
         }
-        codeNotes.add(String.format("ACI 20.6.1: Clear cover = %.0fmm", clearCover))
+        codeNotes.add(
+            "ACI 318M Table 20.6.1.3.1: cover = " + String.format("%.0f", clearCover) + " mm - row: " +
+                coverRow(exposure) + ". Read from the exposure entered on the page (" + exposure.labelEn + "). " +
+                "The table keys cover on exposure and bar size; the exposed row is taken at its Dia 18 through " +
+                "Dia 50 value, because the bar is an output of this design and cannot pick the sub-row before it runs."
+        )
 
         // ── The member's steel and concrete, from the one column takeoff ──
         // It used to be As / 1e6 * 7850 here: longitudinal bars only, no ties, and a second density formula in a second
@@ -1556,4 +1577,26 @@ class ACIAdvancedColumn : ColumnDesign {
     override fun getMinSpacing(): Double = 40.0               // ACI 25.2
     override fun getMaxSpacing(): Double = 300.0              // ACI 25.7.2.1
     override fun getMinCover(): Double = CLEAR_COVER           // ACI 20.6.1
+
+    /**
+     * Table 20.6.1.3.1's cover for the exposure the page entered, in the rows a column reads. An interior column takes
+     * the not-exposed row, an exposed or ground-contact one the Dia 18 through Dia 50 row, and one cast against ground
+     * the 75 mm row.
+     */
+    private fun coverFor(exposure: SurfaceExposure): Double = when (exposure) {
+        SurfaceExposure.INTERIOR -> 40.0
+        SurfaceExposure.EXPOSED_TO_WEATHER, SurfaceExposure.IN_CONTACT_WITH_GROUND -> 50.0
+        SurfaceExposure.CAST_AGAINST_GROUND -> 75.0
+    }
+
+    /** The row the cover was read from, in the table's own words, for the note on the design. */
+    private fun coverRow(exposure: SurfaceExposure): String = when (exposure) {
+        SurfaceExposure.INTERIOR ->
+            "not exposed to weather or in contact with ground, beams, columns, pedestals and tension ties, " +
+                "primary reinforcement, stirrups, ties, spirals and hoops"
+        SurfaceExposure.EXPOSED_TO_WEATHER, SurfaceExposure.IN_CONTACT_WITH_GROUND ->
+            "exposed to weather or in contact with ground, Dia 18 through Dia 50 bars"
+        SurfaceExposure.CAST_AGAINST_GROUND ->
+            "cast against and permanently in contact with ground, all members, all reinforcement"
+    }
 }
