@@ -79,11 +79,18 @@ class ECPAdvancedColumn(
                     "exposure class and no durability row of Tables 2-21 to 2-23. ${fmt(COVER)} mm is the engine " +
                     "constant this path has always used, and it is Table 2-21's last row - cycles of wetting and " +
                     "drying - standing for every environment: above the print for a dry column, below it for a " +
-                    "chloride or sea-water one. / " +
+                    "chloride or sea-water one, and below Table 4-13 itself in the one cell where the table asks " +
+                    "for more than this constant - exposure class 4 at fcu 25 N/mm2 or below, where the column " +
+                    "group prints 45. So the direction is not one way: on a dry column this note over-covers, and " +
+                    "on a class 4 column at that strength it under-covers by 5 mm. / " +
                     "الغطاء ${fmt(COVER)} مم: لم يُقرأ جدول 4-13 من الكود المصري 203، لأن هذا التصميم لم يُعطَ قسم " +
                     "تعرض ولا صف متانة من الجداول 2-21 إلى 2-23. والقيمة ${fmt(COVER)} مم هي ثابت المحرك الذي " +
                     "استُخدم دائماً، وهي الصف الأخير من جدول 2-21 - دورات من البلل والجفاف - قائماً مقام كل بيئة: " +
-                    "أعلى من المطبوع لعمود جاف، وأقل منه لعمود معرض للكلوريدات أو لماء البحر."
+                    "أعلى من المطبوع لعمود جاف، وأقل منه لعمود معرض للكلوريدات أو لماء البحر، " +
+                    "وأقل من جدول 4-13 نفسه في الخلية الوحيدة التي يطلب فيها الجدول أكثر من هذا الثابت: " +
+                    "قسم التعرض الرابع عند fcu تساوي 25 ن/مم2 أو أقل، حيث تطبع مجموعة الأعمدة 45. " +
+                    "فالاتجاه ليس واحداً: على عمود جاف يزيد هذا الغطاء، وعلى عمود من القسم الرابع عند " +
+                    "تلك المقاومة يقل بمقدار 5 مم."
         } else {
             val read = EcpColumnCover.cover(
                 ecpCover.exposureClass,
