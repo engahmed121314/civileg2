@@ -501,8 +501,14 @@ class ECPColumn(
         val pmSafe = finalChecks.all { it.second.first }
         val momentUtilization = finalChecks.maxOf { it.second.second }
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
+        // The section, when the page knows it: without it this call re-forms Ag as width x axialDepthMm, the bounding
+        // box, while the card reads the section's capacity from the public overload. On a T or an L that made the page
+        // print one capacity beside a verdict formed on a larger one - 5,014 kN on the section against 6,484 on the box
+        // on the case EcpColumnAxialCapacityTakesTheSectionTest pins, 29 per cent apart in the unsafe direction. A
+        // circle and a rectangle pass null here (ColumnViewModel.sectionOf builds a section for TEE and ELL only), so
+        // their numbers cannot move.
         val capacity = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination,
-            EcpColumnRules.columnPosition(position))
+            EcpColumnRules.columnPosition(position), section = section)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
         InputGuard.finite("axialUtilization", axialUtilization)
         // The verdict is the absence of reasons, not a boolean the reasons are bolted onto afterwards. Every conjunct of
