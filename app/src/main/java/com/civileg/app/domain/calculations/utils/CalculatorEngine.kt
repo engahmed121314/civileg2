@@ -4071,13 +4071,20 @@ class CalculatorEngine @Inject constructor(
             // lines are applicability statements the page takes no input for, so they stay sentences on the report.
             codeAcceptanceComplete = crackWidthCheck.isComputed &&
                 linkSteelType != com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
+            // The refusal travels with the row. A face the engine refused carries no bar count and a sentence saying
+            // why - over the singly reinforced limit, compression steel required - and dropping the sentence here
+            // printed the bare NOT_DESIGNED constant in its place, so the card showed a verdict and a utilisation
+            // beside a face that said only that it was not designed. placeable and placementProblem are the engine's
+            // own words and are carried, not re-written.
             reinforcementBottom = ReinforcementBar(
                 numBars = bottomRes.numberOfBars, diameter = bottomRes.barDiameter.toInt(),
-                weightKg = bottomBarWeight
+                weightKg = bottomBarWeight,
+                placeable = bottomRes.placeable, placementProblem = bottomRes.placementProblem
             ),
             reinforcementTop = ReinforcementBar(
                 numBars = topRes.numberOfBars, diameter = topRes.barDiameter.toInt(),
-                weightKg = topBarWeight
+                weightKg = topBarWeight,
+                placeable = topRes.placeable, placementProblem = topRes.placementProblem
             ),
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
