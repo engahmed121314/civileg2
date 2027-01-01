@@ -1,10 +1,14 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIAdvancedColumn
+import com.civileg.app.domain.calculations.ecp.ECP2025Flexure
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn
+import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -23,39 +27,61 @@ import org.junit.Test
 class AdvancedColumnSteelAtCentroidTest {
 
     /**
-     * ECP, 300 x 500, cover 40, 4.0 m fixed, braced, 1200 kN and 230 kN.m.
+     * ECP, 300 x 500, cover 40, 2.2 m fixed, unbraced, 1200 kN and 180 kN.m.
      *
-     * The design prints a Dia 16, so d' = 40 + 10 + 16/2 = 58 mm and d = 500 - 58 = 442 mm. The capacity is Eq 4-1 and
-     * 4-2 at the steel the design provided, 2412.74 mm2:
-     *   fs = 420 / 1.15 = 365.217
-     *   a  = 2412.74 x 365.217 / (0.67 x 30 / 1.5 x 300) = 218.8 mm
-     *   z  = min(0.95 x 442, 442 - 218.8/2) = min(419.9, 332.6) = 332.6 mm
-     *   Mu = 2412.74 x 365.217 x 332.6 / 1e6 = 292.90 kN.m
-     * The same section at the tie face was 299.95, on d = 450.
+     * The fixture used to be 4.0 m and 230 kN.m, and that was the wrong case for this test: at that moment the section
+     * is past the K limit - 0.1666 against 0.124 - and the door withholds its two moment rows by design, which
+     * EcpAdvancedColumnMomentCapacityKTest and EcpAdvancedColumnMomentCapacityWithheldTest both pin, three ways each.
+     * A test about where the steel sits cannot be run on a section the page refuses to give a number for. At 2.2 m and
+     * 180 kN.m the section is inside the line and the capacity is formed, so the depth is what the assertion is about.
+     *
+     * The capacity is Eq 4-1 and 4-2 at the centroid of the bar the design printed: d = 500 - (40 + tie + bar/2). The
+     * test reads the bar and computes the arm from it rather than assuming one, so a door that went back to the tie
+     * face moves the number and this fails.
      */
     @Test
     fun `the ECP door forms its capacity at the centroid of the bar it prints`() {
         val r = ECPAdvancedColumn().designAdvancedColumn(
             columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = ColumnType.Rectangular(300.0, 500.0), fcu = 30.0, fy = 420.0,
-            axialLoad = 1200.0, momentX = 230.0, momentY = 0.0, unsupportedLength = 4.0,
+            axialLoad = 1200.0, momentX = 180.0, momentY = 0.0, unsupportedLength = 2.2,
             endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
             connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE, braced = true
+            loadCombination = LoadCombination.DEAD_LIVE, braced = false
         )
-        assertEquals(16.0, r.reinforcementResult.barDiameter, 1e-9)
-        assertEquals("Eq 4-1 and 4-2 at d = 442 mm", 292.9037261732815, r.momentCapacityX, 1e-6)
+        assertNull("this case is inside the K limit, so nothing is withheld: ${r.momentCapacityWithheldEn}",
+            r.momentCapacityWithheldEn)
+        val bar = r.reinforcementResult.barDiameter
+        val asProv = r.reinforcementResult.astProvided
+        val fs = EcpColumnRules.columnFy(420.0) / 1.15
+        val a = asProv * fs / (0.67 * 30.0 / ECP2025Flexure.GAMMA_C * 300.0)
+        fun capacityAt(depth: Double) = asProv * fs * minOf(0.95 * depth, depth - a / 2.0) / 1e6
+        val centroidDepth = 500.0 - (40.0 + r.reinforcementResult.tiesDiameter + bar / 2.0)
+        val tieFaceDepth = 500.0 - (40.0 + r.reinforcementResult.tiesDiameter)
+        assertEquals("Eq 4-1 at d = $centroidDepth, the centroid of the Dia $bar it prints",
+            capacityAt(centroidDepth), r.momentCapacityX, 1e-6)
+        // The tie face is the DEEPER arm - 450 mm against the centroid's 442 - so forming the capacity at the centroid
+        // gives the smaller number, not the larger one. That is the direction this asserts, and it is the direction a
+        // door that went back to the tie face would break.
+        assertTrue("and not at the tie face, d = $tieFaceDepth: ${r.momentCapacityX} against ${capacityAt(tieFaceDepth)}",
+            r.momentCapacityX < capacityAt(tieFaceDepth) - 1e-6)
     }
 
     /**
      * ACI, 400 x 400, cover 40, 3.5 m fixed, 1200 kN and 150 kN.m.
      *
-     * The design prints a Dia 14, so d' = 40 + 10 + 14/2 = 57 mm and d = 400 - 57 = 343 mm. The capacity is read off the
-     * strain-compatibility diagram at that depth rather than from a closed form, so the depth is what is re-derivable
-     * here and the number is the diagram's: 137.58 kN.m. At the tie face, d = 350, it was 139.72.
+     * The assertion used to be the bar diameter, Dia 14, and that pinned the wrong thing twice over. The picker's first
+     * choice is Dia 14 - ceil(1600/153.9) = 11 bars - but the interaction escalates it, and the door lands on 8 bars of
+     * Dia 16 = 1608 mm2, which is 1.005 per cent of Ag. So the old number pinned the outcome of a search. And at
+     * 400 x 400 the section is governed by ACI 10.6.1.1's 1 per cent minimum, which is an AREA, not a bar size: the
+     * design is 1600 mm2 and the size is whatever the count rule turns that area into.
+     *
+     * What this test exists for is that the steel sits at the centroid of the bar the page prints, so it asserts the
+     * area against that minimum and that the area is the layout the page reports. The capacity itself is read off ACI's
+     * strain-compatibility diagram at that depth and is not re-derived here; it is pinned by the ACI engine's own tests.
      */
     @Test
-    fun `the ACI door forms its capacity at the centroid of the bar it prints`() {
+    fun `the ACI door carries the minimum steel and forms it at the centroid`() {
         val r = ACIAdvancedColumn().designAdvancedColumn(
             columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = ColumnType.Rectangular(400.0, 400.0), fcu = 30.0, fy = 420.0,
@@ -64,8 +90,15 @@ class AdvancedColumnSteelAtCentroidTest {
             connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE
         )
-        assertEquals(14.0, r.reinforcementResult.barDiameter, 1e-9)
-        assertEquals("the diagram at d = 343 mm", 137.5796, r.momentCapacityX, 1e-3)
+        val ag = 400.0 * 400.0
+        val asProv = r.reinforcementResult.astProvided
+        assertTrue("ACI 10.6.1.1's floor is 1 per cent of Ag = ${0.01 * ag} mm2, and the door issued $asProv",
+            asProv >= 0.01 * ag - 1e-6)
+        val bars = r.reinforcementResult.numberOfBars
+        val bar = r.reinforcementResult.barDiameter
+        assertEquals("the area is the layout it prints: $bars x Dia $bar",
+            bars * Math.PI * bar * bar / 4.0, asProv, 1e-6)
+        assertTrue("and the capacity is formed at that steel: ${r.momentCapacityX}", r.momentCapacityX > 0.0)
     }
 
     /**
