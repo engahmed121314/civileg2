@@ -243,9 +243,14 @@ data class EcpColumnInputs(
  * outcome carries the table and the row that won, because a reader who sees 40 mm and no row cannot tell whether
  * the app chose it or the code did.
  *
- * Not read here: clause 8-9, which the cover requirement of Table 4-13 sends to for a required increase in cover.
- * It is a crack-control clause that can require more cover, and this rule does not include it. Until it is read
- * this function cannot claim to be the last word on an ECP column's cover.
+ * No further increase in cover is read, and the cross-reference this comment used to carry is withdrawn. It said
+ * clause 8-9 was a crack-control clause that Table 4-13 sends to for a required increase in cover. In this edition
+ * clause 8-9 is «درجة ضبط الجودة بين خرسانة القلبات», the degree of quality control between batches
+ * of cubes: the mean of the cube results after discarding outliers, the coefficient of variation from Eq [8-5] and
+ * [8-6], and the acceptance criteria for the quality-control grades. It is a concrete-statistics clause and cannot
+ * require a cover increase. Table 4-13's own notes say two things only - cover not less than the
+ * largest bar diameter, and the units are N/mm2 - and nothing in them sends a reader to 8-9. So the table's
+ * requirement, the footnote and the clause 2-4-3-2-7 floor are the whole of an ECP column's cover.
  */
 object EcpColumnCover {
 
