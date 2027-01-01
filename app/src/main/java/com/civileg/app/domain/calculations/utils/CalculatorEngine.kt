@@ -2920,10 +2920,35 @@ class CalculatorEngine @Inject constructor(
             coverMm = cover,
             fcuMpa = fcu,
             fyMpa = fy,
-            coverTable = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)
-                ?.governingTable,
-            coverRow = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)
-                ?.governingRow,
+            // When no class was supplied the cover is the engine constant and no table was read - which is every SBC
+            // and ACI column on this page, because it collects an exposure class for ECP only. The card said nothing
+            // then, so a reader saw 50 mm or 40 mm with no row and could not tell whether the code chose it or the app
+            // did. It says now, and it says which rows the constant is right for, because the constant is right for one
+            // of them and short for the other two.
+            coverTable = when (val read = coverRead) {
+                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read.governingTable
+                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> null
+                null -> if (code == DesignCode.SBC || code == DesignCode.ACI) {
+                    "SBC 304-CR / ACI 318M Table 20.6.1.3.1 - not read"
+                } else {
+                    "ECP 203 Table 4-13 - not read"
+                }
+            },
+            coverRow = when (val read = coverRead) {
+                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read.governingRow
+                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> null
+                null -> if (code == DesignCode.SBC || code == DesignCode.ACI) {
+                    "no row: this page collects no exposure for " + code.name + ", so the cover is the engine " +
+                        "constant " + com.civileg.app.domain.calculations.column.ColumnCover.mm(code).toInt() +
+                        " mm. Table 20.6.1.3.1 gives 40 mm to a column not exposed to weather or in contact with " +
+                        "ground, 50 mm to one exposed for Dia 18 through Dia 50 bars, and 75 mm to one cast against " +
+                        "and permanently in contact with ground."
+                } else {
+                    "no row: no exposure class was entered, so the cover is the engine constant " +
+                        com.civileg.app.domain.calculations.column.ColumnCover.mm(code).toInt() +
+                        " mm and Table 4-13 was not read."
+                }
+            },
             axialCapacity = axialCapacity,
             appliedAxial = puDesign,
             mxCapacity = mxCapacity,
