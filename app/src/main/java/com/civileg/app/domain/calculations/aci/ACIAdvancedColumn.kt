@@ -1576,7 +1576,14 @@ class ACIAdvancedColumn : ColumnDesign {
     override fun getMaxReinforcementRatio(): Double = 0.08   // ACI 10.6.1.1: 8%
     override fun getMinSpacing(): Double = 40.0               // ACI 25.2
     override fun getMaxSpacing(): Double = 300.0              // ACI 25.7.2.1
-    override fun getMinCover(): Double = CLEAR_COVER           // ACI 20.6.1
+    /**
+     * The interface's default, not the cover this design used. The cover is resolved inside [designAdvancedColumn] from
+     * the exposure the page passes, through Table 20.6.1.3.1, and it lives in that call - this class holds no state
+     * between calls, so there is no design cover to answer here. A caller that needs the cover a design was sized on
+     * reads it from the result, not from this. No caller reads this today; it says what it is so the first one that does
+     * cannot mistake 40 mm for a column the table covered at 50 or 75.
+     */
+    override fun getMinCover(): Double = CLEAR_COVER
 
     /**
      * Table 20.6.1.3.1's cover for the exposure the page entered, in the rows a column reads. An interior column takes

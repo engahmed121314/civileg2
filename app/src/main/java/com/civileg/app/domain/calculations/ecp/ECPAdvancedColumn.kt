@@ -928,7 +928,14 @@ class ECPAdvancedColumn(
     // No bar diameter reaches this override, so it returns the 200 mm ceiling of that rule; the column's own
     // tie-spacing routine applies min(15 x bar, 200) where the bar is known. The former 300 mm had no source.
     override fun getMaxSpacing(): Double = 200.0
-    override fun getMinCover(): Double = 40.0
+    /**
+     * The cover this design is sized on, which is [coverMm]: the number Table 4-13 gave with the class the page passed,
+     * or the engine constant when it passed none. It answered a bare 40.0 before this, so a caller reading the interface
+     * would have got 40 mm from a column designed at 45 - the same split SBCColumn records having had between the cover
+     * it was built with and the cover it reported. No caller reads it today; it answers the design's number now so the
+     * first one that does cannot be wrong.
+     */
+    override fun getMinCover(): Double = coverMm
 
     // ──────────────────────────────────────────────────────────────────────────────
     // ثوابت الكود المصري ECP 203 (ECP Constants)
