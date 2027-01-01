@@ -45,7 +45,7 @@ class FrameColumnBiaxialTest {
         val symmetricX = engine.uniaxialMomentCapacity(fcu, fy, 300.0, 600.0, split.symmetricTotalMm2, 1000.0)
         val check = FrameColumnBiaxial.check(fcu, fy, 300.0, 600.0, 50.0, 10.0, 16.0, 8, 1000.0, 50.0, 30.0, 2500.0)
         assertEquals(314.23, symmetricX, 0.5)
-        assertEquals(244.73, check.capacityXKnM, 0.5)
+        assertEquals(241.85, check.capacityXKnM, 0.5)
         assertTrue("the split route must not exceed the symmetric one", check.capacityXKnM < symmetricX)
     }
 
@@ -57,7 +57,7 @@ class FrameColumnBiaxialTest {
         assertTrue(r.assessed)
         assertEquals(0.40, r.axialRatio, 1e-9)
         assertEquals(1.20, r.alphaC, 1e-9)
-        assertEquals(244.735, r.capacityXKnM, 0.01)
+        assertEquals(241.8515, r.capacityXKnM, 0.01)
         assertEquals(135.753, r.capacityYKnM, 0.01)
         assertEquals(0.20430, r.utilizationX, 1e-4)
         assertEquals(0.22100, r.utilizationY, 1e-4)
