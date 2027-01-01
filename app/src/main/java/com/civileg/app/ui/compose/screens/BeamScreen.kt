@@ -1066,7 +1066,7 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
 }
 
 @Composable
-internal fun ResultRow(label: String, value: String) {
+private fun ResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     // Both sides carry a weight, so the split is decided before anything is measured and neither side can be squeezed
     // to nothing. The row used to be two unweighted children under SpaceBetween: the label was measured first at its own
