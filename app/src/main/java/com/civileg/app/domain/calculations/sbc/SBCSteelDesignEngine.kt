@@ -26,6 +26,14 @@ import kotlin.math.*
  * - SBC 301: Saudi Building Code for Seismic Loads
  * - EN 10025: Hot rolled products of structural steels
  *
+ * The SBC 306 copy held for this repo is the AR provisions summary, SBC 306-AR-18, 137 pages, sha256 beginning
+ * 8d5191c8. Its chapter 6 (الباب 6, flexure) lists which limit states apply - for a compact doubly
+ * symmetric I-shape, yielding under 6.2.1 and lateral-torsional buckling under 6.2.2, the lesser governing - and
+ * points at those sections without reproducing them. The volume carries no equation of the chapter: no Lp, no Lr,
+ * no Cb, and no F2-1 through F2-4. No arithmetic in this engine is therefore verified against SBC 306 at the copy
+ * held. Where a number here follows the AISC 360-16 form, that is what it follows, and the card says so per check.
+ * Unblocking that would take the SBC 306 CR or CC volumes; neither is held and no standard is bought.
+ *
  * @author Civileg Engineering Team
  */
 class SBCSteelDesignEngine {
