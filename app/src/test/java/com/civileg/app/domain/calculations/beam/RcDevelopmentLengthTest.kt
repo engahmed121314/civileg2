@@ -70,10 +70,15 @@ class RcDevelopmentLengthTest {
 
     @Test
     fun ecpLapIs1p0LdOnlyWhenAreaRatioAndFractionAreKnownAndSatisfied() {
-        assertEquals(1000.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.0, 0.5), 1e-9)
-        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 1.9, 0.5), 1e-9)
-        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.5, 0.6), 1e-9)
-        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, null, null), 1e-9)
+        // The scenario is a staggered lap - condition (b) of 4-2-5-4-1 holds - so each assertion below isolates one of
+        // the two area conditions in (c). It is true rather than null because of what this test pins: the first line
+        // asserts the relaxation, 1.0 Ld, and a null stagger takes 1.3 Ld there as well, which would turn the only
+        // assertion that pins it into a second assertion of the same thing. The stagger's own three cases are pinned
+        // in EcpTensionLapTest.
+        assertEquals(1000.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.0, 0.5, true), 1e-9)
+        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 1.9, 0.5, true), 1e-9)
+        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.5, 0.6, true), 1e-9)
+        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, null, null, true), 1e-9)
     }
 
     @Test

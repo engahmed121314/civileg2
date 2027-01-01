@@ -13,9 +13,11 @@ object RaftTakeoff {
     private fun barKg(diaMm: Double, lengthMm: Double): Double = Math.PI * diaMm * diaMm / 4.0 / 1e6 * (lengthMm / 1000.0) * 7850.0
 
     /** The lap every joint is cut to: the tension development length (ECP 203 Eq 4-66, Table 4-8) times 1.3. The reduction to
-     *  the development length needs both a provided area at least twice the required and no more than half the bars lapped at a
-     *  section, and neither is known for a raft strip, so the 1.3 case is the one that applies. Null = the app holds no lap rule
-     *  for the selected code, and the schedule is withheld rather than cut to a lap the app cannot state. */
+     *  the development length under ECP 203-2025 4-2-5-4-1 (b) needs three facts: a provided area at least
+     *  twice the required, no more than half the bars lapped at a section, and the joints staggered with adjacent splice axes
+     *  at least 1.3 lap lengths apart. None of the three is known for a raft strip - the joints fall where the stock length
+     *  ends and this takeoff does not place the bars - so the (c) case, 1.3 Ld, is the one that applies. Null = the app holds
+     *  no lap rule for the selected code, and the schedule is withheld rather than cut to a lap the app cannot state. */
     private fun lapMm(input: RaftFoundationEngine.Input, diaMm: Double): Double? {
         if (input.code != DesignCode.ECP) return null
         val ld = RcDevelopmentLength.ecpTension(input.fcu, input.fy, diaMm).length

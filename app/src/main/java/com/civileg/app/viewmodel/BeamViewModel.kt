@@ -83,7 +83,10 @@ class BeamViewModel @Inject constructor(
             ).length
         else 0.0
 
-    /** ECP tension lap at the 1.3 Ld case (As ratio and lapped fraction not available). 0.0 = not computed. */
+    /** ECP tension lap at the 1.3 Ld case. This function holds none of the three facts ECP 203-2025 4-2-5-4-1 (b)
+     *  needs to shorten the lap to Ld: the provided-over-required area ratio, the fraction of the section
+     *  lapped, and the stagger of the joints. 1.3 Ld is therefore the clause's answer here, not a default for an
+     *  unknown. 0.0 = not computed. */
     fun drawingLapLengthMm(code: com.civileg.app.domain.entities.DesignCode, dbMm: Double): Double {
         val ld = drawingDevelopmentLengthMm(code, dbMm)
         return if (ld > 0.0) com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTensionLap(ld, null, null, null) else 0.0

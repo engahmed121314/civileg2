@@ -155,12 +155,19 @@ object SlabBarDetailing {
         }
     }
 
-    /** Lap length for a bar spliced at one section: 1.3 lb (ECP clause c) or Class B 1.3 ld (SBC/ACI). */
+    /** Lap length for a bar spliced at one section: 1.3 lb (ECP 203-2025 4-2-5-4-1 (c)) or
+     *  Class B 1.3 ld (SBC/ACI). */
     fun lapLengthMm(ctx: CodeContext, diameterMm: Int, role: Role): Double {
         val ld = developmentLengthMm(ctx, diameterMm, role)
         return when (ctx.code) {
-            // asProvidedOverRequired = null and fractionLapped = null take the 1.3 lb case.
-            Code.ECP -> RcDevelopmentLength.ecpTensionLap(ld, null, null, null)
+            // The fraction lapped here is 1.0, not unknown: this function is defined for a bar spliced at one
+            // section, and plan() cuts every bar of a group to the same stock length, so the joints of the group
+            // fall at the same section. 4-2-5-4-1 (c) gives 1.3 Ld where the lapped area exceeds 50 per cent of
+            // the section, so that condition fails on its own and the area ratio cannot shorten the lap. A caller
+            // that can state both the ratio and the fraction gets the (b) relaxation from
+            // EcpTankBondLength.lapLengthMm; this one cannot, and the 1.3 Ld is the clause's answer rather than
+            // a default standing in for an unknown.
+            Code.ECP -> RcDevelopmentLength.ecpTensionLap(ld, null, 1.0, null)
             Code.SBC, Code.ACI -> RcDevelopmentLength.aciSbcTensionLap(ld, classB = true)
         }
     }
