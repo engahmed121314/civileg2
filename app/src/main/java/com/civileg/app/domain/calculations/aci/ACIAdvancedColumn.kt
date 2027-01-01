@@ -126,7 +126,7 @@ class ACIAdvancedColumn : ColumnDesign {
      * @param inventory مخزون الحديد المتاح
      * @param loadCombination مجموعة التحميل
      * @param isSpiral هل العمود حلزوني
-     * @param clearCover الغطاء الخرساني (mm)
+     * @param exposure تعرض سطح الشد، ومنه يُقرأ الغطاء من جدول 20.6.1.3.1
      * @param slabDepth سمك البلاطة للقص الاختراقي (mm)
      */
     fun designAdvancedColumn(
