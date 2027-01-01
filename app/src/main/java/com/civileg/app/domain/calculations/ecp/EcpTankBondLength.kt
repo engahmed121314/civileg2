@@ -51,8 +51,13 @@ object EcpTankBondLength {
     fun bondStress(fcu: Double): Double = 0.30 * kotlin.math.sqrt(fcu / RcDevelopmentLength.ECP_GAMMA_C)
 
     /**
-     * Clause 4-2-5-4-1: a tension lap is Ld when the steel at the section is at least twice the required area and no
-     * more than half of it is spliced in one section, and 1.3 Ld otherwise.
+     * Clause 4-2-5-4-1: the tension lap is Ld where the splices are staggered, with the
+     * axes of adjacent splices at least 1.3 lap lengths apart, AND the steel at the section is at least twice the
+     * required area with no more than half of it spliced in one section; it is 1.3 Ld otherwise.
+     *
+     * The stagger is passed as null - not known here - so this page takes 1.3 Ld, which is the fail-closed answer.
+     * Nothing in the tank design establishes the splice layout, and a lap may not be shortened on a layout nobody
+     * stated.
      *
      * @param splicedFraction the fraction of the section's bars spliced at the same section, 0..1.
      */
@@ -64,6 +69,7 @@ object EcpTankBondLength {
     ): Double = RcDevelopmentLength.ecpTensionLap(
         ld = developmentLengthMm,
         asProvidedOverRequired = if (asRequired > 0.0) asProvided / asRequired else null,
-        fractionLapped = splicedFraction
+        fractionLapped = splicedFraction,
+        staggered = null
     )
 }

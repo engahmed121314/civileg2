@@ -160,7 +160,7 @@ object SlabBarDetailing {
         val ld = developmentLengthMm(ctx, diameterMm, role)
         return when (ctx.code) {
             // asProvidedOverRequired = null and fractionLapped = null take the 1.3 lb case.
-            Code.ECP -> RcDevelopmentLength.ecpTensionLap(ld, null, null)
+            Code.ECP -> RcDevelopmentLength.ecpTensionLap(ld, null, null, null)
             Code.SBC, Code.ACI -> RcDevelopmentLength.aciSbcTensionLap(ld, classB = true)
         }
     }

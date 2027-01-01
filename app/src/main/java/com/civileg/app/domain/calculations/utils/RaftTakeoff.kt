@@ -19,7 +19,7 @@ object RaftTakeoff {
     private fun lapMm(input: RaftFoundationEngine.Input, diaMm: Double): Double? {
         if (input.code != DesignCode.ECP) return null
         val ld = RcDevelopmentLength.ecpTension(input.fcu, input.fy, diaMm).length
-        return RcDevelopmentLength.ecpTensionLap(ld, null, null)
+        return RcDevelopmentLength.ecpTensionLap(ld, null, null, null)
     }
 
     /** The cut of one straight bar of a raft strip: the pieces it is cut into, the lap at each joint, the cutting length and

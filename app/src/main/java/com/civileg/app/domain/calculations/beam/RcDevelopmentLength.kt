@@ -120,13 +120,26 @@ object RcDevelopmentLength {
     }
 
     /**
-     * ECP 203-2020 tension lap: Ld when the bars are staggered and the provided area is at
-     * least twice the required area and not more than 50 percent of the bars are lapped at the section,
-     * otherwise 1.3 Ld. [asProvidedOverRequired] is null when the required area at the splice is not known,
-     * which takes the 1.3 Ld case.
+     * ECP 203-2025 4-2-5-4-1 "Lap Splices". The clause sets the tension lap in two places and both have to
+     * hold:
+     *  (b) the lap length is Ld where the splices are staggered, the distance between the axes of adjacent lap
+     *      splices being not less than 1.3 lap lengths (figure 4-28(c));
+     *  (c) it is 1.3 Ld where the bar area at the section is less than twice the required area, or where the
+     *      lapped area at the section exceeds 50 per cent of the bar area there.
+     * So Ld needs the stagger AND both area conditions; the two area conditions on their own are not the clause.
+     * A null in any of the three is unknown, and unknown takes 1.3 Ld - the fail-closed direction.
+     *
+     * @param asProvidedOverRequired provided area at the splice over the required area, or null when unknown
+     * @param fractionLapped fraction of the section's bars lapped at the same section, 0..1, or null when unknown
+     * @param staggered whether adjacent lap splices are at least 1.3 lap lengths apart, or null when not known
      */
-    fun ecpTensionLap(ld: Double, asProvidedOverRequired: Double?, fractionLapped: Double?): Double {
-        val relaxed = asProvidedOverRequired != null && fractionLapped != null &&
+    fun ecpTensionLap(
+        ld: Double,
+        asProvidedOverRequired: Double?,
+        fractionLapped: Double?,
+        staggered: Boolean?
+    ): Double {
+        val relaxed = staggered == true && asProvidedOverRequired != null && fractionLapped != null &&
             asProvidedOverRequired >= 2.0 && fractionLapped <= 0.50
         return if (relaxed) ld else 1.3 * ld
     }
