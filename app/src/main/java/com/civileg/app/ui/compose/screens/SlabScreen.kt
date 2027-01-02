@@ -835,8 +835,8 @@ fun SlabScreen(
                                         isSafe = res.isSafe,
                                         incomplete = res.isSafe && !res.serviceabilityAssessed,
                                         utilizationRatio = res.utilizationRatio,
-                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
-                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit,
+                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.key == CalculatorEngine.KEY_SLAB_FLEX_MAIN }?.limit,
+                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.key == CalculatorEngine.KEY_SLAB_FLEX_SECONDARY }?.limit,
                                 topMeshDia = if (res.topMeshRequired > 0.0) res.topMeshBar.diameter.toDouble() else 0.0,
                                 topMeshSpacing = if (res.topMeshRequired > 0.0) res.topMeshBar.spacing.toDouble() else 0.0,
                                 topMeshAsReqFromEngine = if (res.topMeshRequired > 0.0) res.topMeshRequired else null
@@ -931,8 +931,8 @@ fun SlabScreen(
                                 isSafe = res.isSafe,
                                         incomplete = res.isSafe && !res.serviceabilityAssessed,
                                 utilizationRatio = res.utilizationRatio,
-                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
-                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit,
+                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.key == CalculatorEngine.KEY_SLAB_FLEX_MAIN }?.limit,
+                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.key == CalculatorEngine.KEY_SLAB_FLEX_SECONDARY }?.limit,
                                 topMeshDia = if (res.topMeshRequired > 0.0) res.topMeshBar.diameter.toDouble() else 0.0,
                                 topMeshSpacing = if (res.topMeshRequired > 0.0) res.topMeshBar.spacing.toDouble() else 0.0,
                                 topMeshAsReqFromEngine = if (res.topMeshRequired > 0.0) res.topMeshRequired else null
