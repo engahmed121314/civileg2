@@ -4006,6 +4006,15 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
+            if (id == "steel") {
+                // The drawing control lives on the Structure & BOM tab, subtab Shop Drawing Preview, and it is enabled
+                // only when that tab has a warehouse result and the page has a section to draw
+                // (SteelDesignScreen.kt:3109). The step used to press on whatever tab the report step left behind -
+                // the connections tab - so the control was not composed at all and the failure read "no node matches".
+                // The warehouse result is the one the case's own design step produced, so nothing here designs again.
+                k.tap(k.R_("steel_structure_tab"))
+                k.tap(k.R_("steel_shop_drawing"))
+            }
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
             val attempt = runCatching { exportDxf(k, "03-drawing", dxfButton) }
             val dxf = attempt.getOrNull()
