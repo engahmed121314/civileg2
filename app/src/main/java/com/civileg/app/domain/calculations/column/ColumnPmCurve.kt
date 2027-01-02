@@ -116,10 +116,11 @@ object ColumnPmCurve {
                     (split.reason ?: "no reason given")
             )
         }
-        // The diagram is built from steel areas and axial load; it places no bars, so the cover does not reach this
-        // engine. 40 mm is stated because the constructor requires a value, and the comment is the reason it cannot
-        // change any number here.
-        val engine = ECPColumn(coverMm = 40.0)
+        // The cover reaches this diagram: generateInteractionDiagram builds it at dPrimeMm(), which is the engine's
+        // cover plus the tie plus half the bar. The bars above were placed at [coverMm], so the engine is constructed
+        // with the same one - a hard 40 drew the curve of a section whose steel sits 10 mm deeper, which is why the
+        // basis string below can now say "the section's own d'" and mean it.
+        val engine = ECPColumn(coverMm = coverMm)
         // d' is left to the engine's own default rather than repeated here: the diagram the card draws is then the same
         // diagram the engine's capacity check reads, and a change to the inset moves both or neither.
         val x = engine.generateInteractionDiagram(
