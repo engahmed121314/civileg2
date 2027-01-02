@@ -857,7 +857,11 @@ fun FootingScreen(
                             modifier = Modifier.weight(1f),
                             enabled = !isExporting,
                             loading = isExporting,
-                            icon = Icons.Default.PictureAsPdf
+                            icon = Icons.Default.PictureAsPdf,
+                            // The handle goes through AppButton's own parameter, which puts the tag on the Button: a tag
+                            // on the modifier lands on the BoxWithConstraints around it, and a case that matched that
+                            // node would find the control and still be unable to press it.
+                            testTag = "footing_pdf_report"
                         )
 
                         AppButton(

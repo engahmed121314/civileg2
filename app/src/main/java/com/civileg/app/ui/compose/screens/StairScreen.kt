@@ -624,7 +624,11 @@ fun StairScreen(
                                     // The page swaps its design exports for this one when the run is refused, so the
                                     // artifact case cannot ask for pdf_report here: this control is the refusal's own
                                     // export, and it carries a handle the page owns.
-                                    modifier = Modifier.testTag("stair_refusal_record"),
+                                    // On the Button, not on the modifier: AppButton's modifier lands on the
+                                    // BoxWithConstraints around the button, so a tag there matches a node with no click
+                                    // action - which is why the artifact case reported this control as "not a control
+                                    // on this page" while the page was drawing it.
+                                    testTag = "stair_refusal_record",
                                     enabled = !isExporting,
                                     loading = isExporting,
                                     icon = Icons.Default.PictureAsPdf
@@ -824,7 +828,8 @@ fun StairScreen(
                             // A handle the page owns, so the artifact case never has to find this button by its text:
                             // the text matcher matched the label node inside the button, and scrolling to that node
                             // timed out at the case's report step on base and head alike.
-                            modifier = Modifier.weight(1f).testTag("stair_pdf_report"),
+                            modifier = Modifier.weight(1f),
+                            testTag = "stair_pdf_report",
                             enabled = !isExporting && com.civileg.app.utils.StairResultGate.isDesignUsable(res),
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf

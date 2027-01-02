@@ -687,7 +687,10 @@ fun WallOpeningScreen(
                             res.lintel?.let { l ->
                                 DesignResultRow(
                                     label = stringResource(R.string.wo_span_depth),
-                                    value = "L/d = ${"%.2f".format(l.spanToDepth)}  (h = ${"%.0f".format(l.depthMm)} mm, d = ${"%.0f".format(l.effectiveDepthMm)} mm)"
+                                    value = "L/d = ${"%.2f".format(l.spanToDepth)}  (h = ${"%.0f".format(l.depthMm)} mm, d = ${"%.0f".format(l.effectiveDepthMm)} mm)",
+                                    // The case's driven change (opening width 1200 -> 1500) has to move this row, and
+                                    // it finds it by this key rather than by the label it prints.
+                                    testTag = "row_wo_span_depth"
                                 )
                                 if (l.shearStressLimitMpa > 0.0) {
                                     DesignResultRow(

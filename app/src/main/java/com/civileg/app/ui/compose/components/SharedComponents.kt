@@ -306,7 +306,19 @@ fun DesignResultRow(
     value: String,
     labelColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * A stable key for this row's value, for a case that has to find the row again.
+     *
+     * A row is otherwise identified by the sentence it prints, and this component translates that sentence
+     * ([AdvancedLocale.loc]) before drawing it: an English label handed to a case as its search text does not exist
+     * on an Arabic page at all. That is how the shear wall's four declared rows read "absent" before and after a
+     * change that moved them - the harness was searching for a sentence the page never printed. A tag is what the
+     * page promises; a printed sentence is what it happens to say today.
+     *
+     * It goes on the value, not on the row, so a case reads the number rather than the label and the number together.
+     */
+    testTag: String? = null
 ) {
     // The label is the caller's English words. AdvancedLocale.loc returns the Arabic when the page has a key for it
     // and returns the string it was given when it does not, so a symbol, a unit or a label nobody has translated yet
@@ -320,7 +332,13 @@ fun DesignResultRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         AppText(labelText, fontSize = 13.sp, color = labelColor)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = valueColor)
+        AppText(
+            value,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            color = valueColor,
+            modifier = if (testTag == null) Modifier else Modifier.testTag(testTag)
+        )
     }
 }
 }

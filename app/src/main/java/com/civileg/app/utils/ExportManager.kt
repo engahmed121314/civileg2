@@ -100,6 +100,9 @@ class ExportManager(private val context: Context) {
     ): ExportBundle {
         outputDir.mkdirs()
 
+        // The reporter catches its own throwable and reports the reason through this hook. Without it the bundle could
+        // only say "the report was not written", which is the absence restated rather than a reason.
+        var reportFailure: String? = null
         val pdfFile = ProfessionalEnglishPdfReporter.generateReport(
             reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
             title = title,
@@ -110,7 +113,8 @@ class ExportManager(private val context: Context) {
             safetyChecks = safetyChecks,
             isSafe = isSafe,
             drawingBitmap = drawingBitmap,
-            outputPath = File(outputDir, "$baseName.pdf").absolutePath
+            outputPath = File(outputDir, "$baseName.pdf").absolutePath,
+            onFailure = { reason -> reportFailure = reason }
         )
 
         val dxfFile = drawing?.let {
@@ -122,9 +126,10 @@ class ExportManager(private val context: Context) {
         val failure = if (pdfFile == null) {
             val path = File(outputDir, "$baseName.pdf")
             runCatching { path.delete() }
-            Log.e(TAG, "PDF export failed for ${path.name}; no file kept")
-            "the report was not written"
+            Log.e(TAG, "PDF export failed for ${path.name}: ${reportFailure ?: "no reason given"}; no file kept")
+            reportFailure ?: "the report was not written"
         } else null
+        if (failure != null) notifyExportFailed(failure)
 
         if (openPdfOnComplete && pdfFile != null) {
             ExportUtils.openFile(context, pdfFile, "application/pdf")
@@ -266,8 +271,36 @@ class ExportManager(private val context: Context) {
             ExportUtils.openPdf(context, pdfFile)
         }
         if (dxfFile != null) notifyDxfSaved(dxfFile)
+        if (reportFailure != null) notifyExportFailed(reportFailure)
 
         return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile, failure = reportFailure)
+    }
+
+    /**
+     * An export that produced no document says so, and says why, on the page that asked for it.
+     *
+     * `ExportBundle.failure` has carried the reason since it was added, and every call site drops it: the page takes
+     * `bundle.pdfFile`, finds it null and does nothing, so a report that failed is indistinguishable from a tap that
+     * never registered, and the only evidence is a logcat line nobody reads on a phone. That is the same defect
+     * wherever it sits, so it is closed here rather than in twenty view models: the reason is shown from the one place
+     * every export passes through, with the same main-thread toast this class already uses for a DXF it saved.
+     *
+     * The sentence is the reason the reporter gave - the throwable's class and message, via [PdfReportFailure.reason]
+     * - not a generic "export failed": a page that says only that leaves the reader with nothing to act on and the
+     * next reader with nothing to search for.
+     *
+     * A page that grows an inline card reads the same [ExportBundle.failure] and prints it there; this is what every
+     * page gets until then.
+     */
+    private fun notifyExportFailed(reason: String) {
+        val message = try {
+            context.getString(R.string.export_pdf_failed, reason)
+        } catch (e: Exception) {
+            "Report not generated: $reason"
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(context.applicationContext, message, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun notifyDxfSaved(dxfFile: File) {

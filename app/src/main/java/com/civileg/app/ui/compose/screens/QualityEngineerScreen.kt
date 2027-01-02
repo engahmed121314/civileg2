@@ -3310,7 +3310,9 @@ internal fun ProjectSettingsDialog(
                 onClick = {
                     onSave(ProjectSettings(projectName, engineerName, companyName))
                 },
-                modifier = Modifier.testTag("qc-settings-save"),
+                // Through AppButton's own parameter: its modifier lands on the BoxWithConstraints around the
+                // button, and a tag there matches a node with no click action.
+                testTag = "qc-settings-save",
                 fillMaxWidth = false
             )
         },
