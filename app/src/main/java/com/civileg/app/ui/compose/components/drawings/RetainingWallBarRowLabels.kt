@@ -11,8 +11,8 @@ package com.civileg.app.ui.compose.components.drawings
  * These live here rather than inline in the table so the decision is a function that can be called and asserted, not a
  * string built inside a @Composable nothing can reach.
  */
-fun retainingWallBarDiaLabel(diaMm: Double, placeable: Boolean): String =
-    if (placeable && diaMm > 0.0) "\u00D8${(diaMm * 1000).toInt()}" else "\u2014"
+fun retainingWallBarDiaLabel(diaMetres: Double, placeable: Boolean): String =
+    if (placeable && diaMetres > 0.0) "\u00D8${(diaMetres * 1000).toInt()}" else "\u2014"
 
-fun retainingWallBarSpacingLabel(spacingMm: Double, placeable: Boolean): String =
-    if (placeable && spacingMm > 0.0) "@${(spacingMm * 1000).toInt()}mm" else "\u2014"
+fun retainingWallBarSpacingLabel(spacingMetres: Double, placeable: Boolean): String =
+    if (placeable && spacingMetres > 0.0) "@${(spacingMetres * 1000).toInt()}mm" else "\u2014"
