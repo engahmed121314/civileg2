@@ -18,6 +18,7 @@ tools/guards/test_note_rule_coverage_case.py
 tools/guards/test_dxf_bar_schedule_case.py
 tools/ci/test_check_sheet_paper_case.py
 tools/guards/named_argument_parity.py
+tools/guards/column_cover_call_sites.py
 tools/guards/test_named_argument_parity_case.py
 tools/harness/resource_xml_check.py --self-test
 tools/harness/resource_xml_check.py .

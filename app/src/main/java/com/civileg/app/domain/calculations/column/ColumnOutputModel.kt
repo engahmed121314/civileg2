@@ -19,6 +19,29 @@ object ColumnCover {
      * cover the calculation did not use. Otherwise the engine constant, which is what the other codes still read.
      */
     fun of(r: ColumnResult): Double = r.coverMm ?: mm(r.code)
+
+    /**
+     * What a plan take-off states about the cover the columns it designs are sized on, in the table's own words.
+     *
+     * The 2D plan collects no exposure class, so no cover table is read on that path and every column it designs is
+     * sized on this constant. The column page reads the code's table - ECP 203-2025 Table 4-13 in the group for all
+     * elements except walls and solid slabs, SBC 304-CR-18 and ACI 318M-14 Table 20.6.1.3.1 - so the same column can
+     * carry two covers, and the plan's is the one nobody sees. This sentence is the statement that fixes that: the
+     * number stays as it is until the plan collects the class, and the take-off says which number it is and why.
+     *
+     * Stated, not changed. The constant is below Table 4-13 for an ECP class 4 column at fcu at or below 25 N/mm2
+     * (40 against 45 mm), so moving it is an engineering decision about every column on the plan and not a tidy-up.
+     */
+    fun planStatement(code: DesignCode): String {
+        val cover = mm(code).toInt()
+        val table = when (code) {
+            DesignCode.ECP -> "ECP 203 Table 4-13"
+            DesignCode.SBC -> "SBC 304-CR Table 20.6.1.3.1"
+            DesignCode.ACI -> "ACI 318M Table 20.6.1.3.1"
+        }
+        return "Columns on this plan are sized on a fixed $cover mm cover: the plan does not collect the " +
+            "exposure class, so $table is not read here. The column page reads it."
+    }
 }
 
 /** Containment rule for the column verdict: a failed check outranks incompleteness. */

@@ -1949,6 +1949,12 @@ private fun QuantitiesTable(
         t.blockedReason?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
+        // The cover the columns were sized on, stated rather than left in the engine. The plan collects no exposure
+        // class, so no cover table is read on this path and the number is a constant; a reader of the steel below
+        // is entitled to know which one. Not an error colour: nothing here is wrong, it is a stated assumption.
+        t.columnCoverStatements.forEach {
+            Text(it, style = MaterialTheme.typography.bodySmall)
+        }
         if (!t.complete) Text(stringResource(R.string.plan2d_incomplete), color = MaterialTheme.colorScheme.error)
         t.elements.forEach { r ->
             // The block: one element, four lines. Its dimensions and its quantities on the first, the design saved for
