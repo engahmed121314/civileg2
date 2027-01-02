@@ -2107,7 +2107,13 @@ class CalculatorEngine @Inject constructor(
         var designCoverMm = resolvedCoverMm(preferredDiameter.toDouble())
         var engine = CalculationFactory.getColumnDesign(domainCode, coverMm = designCoverMm)
 
-        val grossArea = if (isCircular) PI * width * width / 4.0 else width * depth
+        // The section's own concrete area, formed once. A T's or an L's is not the box drawn around it, and every
+        // number the page prints from this one - the steel percentage, the minimum steel, the self-weight and the
+        // printed Ag - was taken on the box while the capacity and the steel were the section's. The circle was the
+        // same defect with the two halves swapped: there the ratio was right and the printed area was wrong; here the
+        // area is wrong and the ratio is the one reading it. section.areaMm2 is the expression the engine itself uses,
+        // so the page and the engine cannot disagree about how big the section is.
+        val grossArea = section?.areaMm2 ?: if (isCircular) PI * width * width / 4.0 else width * depth
 
         // ── Inclination: the member axis against the vertical ──
         // theta is measured from vertical. N = Nv cos(theta) - s H sin(theta) and V = H cos(theta) + s Nv sin(theta) for a
