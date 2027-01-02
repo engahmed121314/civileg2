@@ -59,7 +59,7 @@ class BeamResultRowShareTest {
         rule.setContent {
             MaterialTheme {
                 Box(modifier = Modifier.width(360.dp)) {
-                    ResultRow("التسليح العلوي للكمرة الكابولية عند وجه الدعم", refusal)
+                    BeamResultRow("التسليح العلوي للكمرة الكابولية عند وجه الدعم", refusal)
                 }
             }
         }
