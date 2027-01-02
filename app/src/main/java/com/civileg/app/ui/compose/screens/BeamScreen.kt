@@ -1068,8 +1068,8 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
 private fun ResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, fontSize = AppFontSize.Body)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+        AppText(label, fontSize = AppFontSize.Body, modifier = Modifier.testTag("resultRowLabel"))
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, modifier = Modifier.testTag("resultRowValue"))
     }
 }
 }
