@@ -4,11 +4,11 @@ import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.StepStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
 
 /**
  * Everything the page prints from the section's gross area is taken on the section, not on the box drawn around it.
@@ -19,8 +19,9 @@ import kotlin.math.PI
  * percentage, the minimum steel, the self-weight and the printed Ag were all the bounding box's while the capacity and
  * the steel beside them were the section's.
  *
- * The circle is the same defect with the halves swapped, and this test keeps its half fixed: there the ratio was already
- * taken on the circle, so the ratio must not move when this area becomes section-aware.
+ * The circle is the mirror case and its sheet states neither an area nor a ratio for the design steps: this engine has no
+ * circular P-M interaction, so the design steps are not run and the sheet says why. The circle test keeps that refusal
+ * fixed, because a ratio printed beside a refusal would be a number no check produced.
  *
  * The assertions read the sheet's own strings, because the defect is two printed numbers disagreeing: the area the
  * axial step states and the area the reinforcement step divided by.
@@ -82,16 +83,21 @@ class ColumnSectionAreaOnTheSectionTest {
     }
 
     @Test
-    fun `a circle's ratio was already on the circle and does not move`() {
+    fun `a circle's sheet states the refusal and no ratio`() {
         val d = 400.0
         val r = design(d, d, circular = true)
-        // The ratio is the one number on this sheet this change must not touch. The provided steel comes off the
-        // result rather than off the axial step, because a circular section's axial row is what the other patch in this
-        // pair turns into a refusal - this assertion has to hold whichever of the two lands first.
-        val circle = PI * d * d / 4.0
-        assertEquals(
-            "the circle's ratio is the provided steel over pi D squared / 4",
-            r.reinforcement.area / circle * 100.0, printedPercent(r), 0.05
+        // This engine has no circular P-M interaction, so the reinforcement step is not run on a circular section and
+        // the step says why (CalculatorEngine's refusal for a circular section). The sheet's real behaviour is the
+        // refusal; a percentage beside it would be a number no check produced.
+        val step = r.calculationSteps.first { it.stepNumber == 3 }
+        assertEquals("the reinforcement step is not run on a circular section", StepStatus.NOT_RUN, step.status)
+        assertTrue(
+            "the step states the refusal, and it printed: ${step.formulaWithValues}",
+            step.formulaWithValues.contains("the section is circular and this engine has no circular P-M interaction")
+        )
+        assertFalse(
+            "and no ratio is printed beside it: ${step.formulaWithValues}",
+            step.formulaWithValues.contains("ρ =")
         )
     }
 }

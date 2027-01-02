@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
 
 /**
  * The column sheet prints one gross area, and it is the area its own steel ratio was taken on.
@@ -70,11 +69,5 @@ class ColumnSheetStatesTheSectionsOwnAreaTest {
         val loadStep = r.calculationSteps.first { it.stepNumber == 1 }
         assertTrue("the load row still prints its number", loadStep.formulaWithValues.isNotEmpty())
         assertTrue("and it is not marked as unrun", loadStep.status != StepStatus.NOT_RUN)
-    }
-
-    @Test
-    fun `the circle and the square are different areas, which is why this test exists`() {
-        assertEquals(125663.7, PI * 400.0 * 400.0 / 4.0, 0.1)
-        assertEquals(160000.0, 400.0 * 400.0, 0.0)
     }
 }
