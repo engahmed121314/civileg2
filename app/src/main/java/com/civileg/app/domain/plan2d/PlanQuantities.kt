@@ -68,7 +68,14 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         /** Designed plan size (width, depth) per column type id, mm, from the design result. */
         val columnSizes: Map<String, Pair<Double, Double>> = emptyMap(),
         /** Designed plan size (length, width) per footing type id, mm, from the design result. */
-        val footingSizes: Map<String, Pair<Double, Double>> = emptyMap()
+        val footingSizes: Map<String, Pair<Double, Double>> = emptyMap(),
+        /**
+         * What the take-off states about the cover the columns were sized on, one sentence per code the plan
+         * designs, empty when no column was designed. The plan collects no exposure class, so the cover is the
+         * engine constant and this says so; a reader who sees the steel but not this sentence has no way to tell
+         * which cover produced it.
+         */
+        val columnCoverStatements: List<String> = emptyList()
     ) {
         val complete: Boolean
             get() = failures.isEmpty() && blockedReason == null && elements.none { it.reason != null }
@@ -93,6 +100,9 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         val colCache = HashMap<Pair<String, Double>, Result<CalculatorEngine.ColumnResult>>()
         val ftgCache = HashMap<String, Result<CalculatorEngine.FootingResult>>()
         var blocked: String? = null
+        // The codes whose columns this table actually designed, so the cover statement below names only what it
+        // applies to: a plan with no column gets no sentence about a column's cover.
+        val designedColumnCodes = LinkedHashSet<DesignCode>()
 
         for (e in state.elements) {
             val mark = state.markOf(e)
@@ -140,6 +150,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         if (!r.confirmedSafe) confirmed = false
                     }
                     if (designFailed) continue
+                    designedColumnCodes += t.code
                     rows += ElementRow(
                         mark, e.kind, t.name,
                         concreteM3 = concrete,
@@ -245,13 +256,22 @@ class PlanQuantities(private val engine: CalculatorEngine) {
             // One entry per type, whichever of its clear heights was designed last.
             columnSizes = colCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k.first to (it.width to it.depth) } }
                 .toMap(),
-            footingSizes = ftgCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k to (it.length to it.width) } }.toMap()
+            footingSizes = ftgCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k to (it.length to it.width) } }.toMap(),
+            columnCoverStatements = designedColumnCodes.map {
+                com.civileg.app.domain.calculations.column.ColumnCover.planStatement(it)
+            }
         )
     }
 
     private fun designColumn(t: ColumnTypeDef, clearHeightMm: Double) = engine.designColumn(
         width = t.widthMm, depth = t.depthMm, pu = t.puKn,
-        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = clearHeightMm
+        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = clearHeightMm,
+        // Stated, not defaulted: the plan collects no exposure class and no durability row, so it takes the code's
+        // constant cover - ColumnCover.mm, 40 mm for ECP and ACI and 50 mm for SBC - and the take-off prints
+        // ColumnCover.planStatement so a reader knows which cover the steel beside it was sized on. Passing null
+        // here is the decision, and the sentence is what says so; giving this parameter a default instead is what
+        // let the omission go unstated.
+        ecpCover = null
     )
 
     private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(

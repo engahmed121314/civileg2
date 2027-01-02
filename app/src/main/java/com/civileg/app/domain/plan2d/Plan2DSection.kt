@@ -283,7 +283,10 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                     runCatching {
                         engine.designColumn(
                             width = type.widthMm, depth = type.depthMm, pu = type.puKn,
-                            fcu = type.fcuMpa, fy = type.fyMpa, code = type.code, clearHeight = clear
+                            fcu = type.fcuMpa, fy = type.fyMpa, code = type.code, clearHeight = clear,
+                            // The same decision as the take-off's, stated at the second call site: the plan has no
+                            // exposure class to give, so the code's constant cover stands and the take-off says so.
+                            ecpCover = null
                         )
                     }
                 }
