@@ -41,8 +41,33 @@ class BeamNoteArabicTest {
     }
 
     @Test
-    fun `a bar-layout note is worded as an app assumption, not as a code rule`() {
+    fun `the compression-steel refusal is worded in Arabic and is not the over-reinforced warning`() {
+        // The card prints this sentence in place of a bar count when the engine refuses the row, so it is the one note
+        // the page shows without a warning beside it. BeamNoteArabicCoverageTest does not reach it: that test reads
+        // warnings.add and codeNotes.add, and this sentence travels in placementProblem. The case is here deliberately.
         val ar = BeamNoteArabic.note(
+            "Section needs compression steel: K = 0.1234 is over the singly reinforced limit K_max = 0.0912 " +
+                "at fcu = 25 N/mm2 and fy = 500 N/mm2 (ECP 203 4-2-1-2-د, Table 4-1 and Eq 4-4). No steel is " +
+                "issued for this row: the design needs a doubly reinforced section, which this path does not design."
+        )!!
+        assertTrue(ar, ar.contains("K = 0.1234"))
+        assertTrue(ar, ar.contains("K_max = 0.0912"))
+        assertTrue(ar, ar.contains("25"))
+        assertTrue(ar, ar.contains("500"))
+        assertTrue(ar, ar.contains("لا يُصدر تسليح"))
+
+        // Different sentences, so they must not share wording: the warning asks for compression steel, the refusal
+        // says none was issued.
+        val warning = BeamNoteArabic.note(
+            "Section is over the single-reinforcement limit (K=0.1234 > K_max=0.1111 = Rmax/gamma_c, " +
+                "ECP 203 Table 4-1 and Eq 4-4; fy between table rows interpolated). " +
+                "Compression steel required (Eq 4-6, 4-7) "
+        )
+        assertNotEquals(ar, warning)
+    }
+
+    @Test
+    fun `a bar-layout note is worded as an app assumption, not as a code rule`() {        val ar = BeamNoteArabic.note(
             "Bar layout: 3 dia 16: one row of 3 (3 fit per row at 25 mm clear)"
         )!!
         assertTrue(ar, ar.contains("افتراض تطبيقي وليس اشتراطاً من الكود"))
