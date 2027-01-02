@@ -853,8 +853,8 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(stringResource(R.string.beam_final_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(8.dp))
-            BeamResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
-            BeamResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            ReinforcementRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom)
+            ReinforcementRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop)
             BentUpRows(result.bentUp)
             
             if (result.stirrups.zones.isNotEmpty()) {
@@ -1081,6 +1081,25 @@ internal fun BeamResultRow(label: String, value: String) {
         AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, textAlign = TextAlign.End, modifier = Modifier.weight(0.55f).testTag("resultRowValue"))
     }
 }
+}
+
+/**
+ * One reinforcement row. A row the engine refused carries its reason in place of a bar count, and the page prints that
+ * reason in Arabic first, because the page is Arabic, with the engine's English sentence under it in the smaller size,
+ * because that is the sentence the sheet and the PDF carry and a reader moving between the two should find the same
+ * words. The engine's text is not rewritten for the page - [BeamNoteArabic] words it here - and a note it has not
+ * worded yet prints as the engine wrote it.
+ */
+@Composable
+private fun ReinforcementRow(label: String, row: CalculatorEngine.ReinforcementBar) {
+    val problem = row.placementProblem
+    val arabic = if (!row.placeable && problem != null) BeamNoteArabic.note(problem) else null
+    if (arabic != null && problem != null) {
+        BeamResultRow(label, arabic)
+        AppText(problem, fontSize = AppFontSize.Small)
+    } else {
+        BeamResultRow(label, row.barString)
+    }
 }
 
 @Composable

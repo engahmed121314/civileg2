@@ -50,6 +50,16 @@ object BeamNoteArabic {
             return "المقطع يتجاوز حد التسليح المفرد (K=${m.groupValues[1]} > K_max=${m.groupValues[2]} = Rmax/γc، " +
                 "ECP 203 جدول \u200e4-1\u200e ومعادلة 4-4). مطلوب حديد ضغط (معادلتا \u200e4-6\u200e و\u200e4-7\u200e)"
         }
+        // The refusal the card prints in place of a bar count. It is not the warning above: that one reports a K over
+        // the limit and asks for compression steel, this one is what the engine returns when it issues no steel at all.
+        // They are different sentences and must not share wording - a reader told "no steel is issued" is being told the
+        // row was refused, not warned about.
+        COMPRESSION_STEEL_REFUSAL.matchEntire(text)?.let { m ->
+            return "المقطع يحتاج تسليح ضغط: K = ${m.groupValues[1]} يتجاوز حد المقطع المسلح تسليحاً مفرداً " +
+                "K_max = ${m.groupValues[2]} عند fcu = ${m.groupValues[3]} N/mm2 و fy = ${m.groupValues[4]} N/mm2 " +
+                "(ECP 203 \u200e4-2-1-2\u200e-د، جدول \u200e4-1\u200e ومعادلة \u200e4-4\u200e). لا يُصدر تسليح لهذا " +
+                "الصف: التصميم يحتاج مقطعاً مسلحاً تسليحاً مزدوجاً، وهذا المسار لا يصممه."
+        }
         if (text.startsWith("Lever arm discriminant")) {
             return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203 البند \u200e4-2-1-2\u200e-د؛ مطلوب تسليح مزدوج)"
         }
@@ -566,6 +576,10 @@ object BeamNoteArabic {
     private val CITATION = Regex("""^(ECP 203|ACI 318|SBC 304|ECP 205).*(Section|Sec\.|Chapter)\s[\d.\-]+.*""")
     private val REVIEW_ROW = Regex("""^(.+): ([\d.]+) (\S+); limit ([\d.]+)\. (.+) \[(.+)\]$""")
     private val OVER_SINGLE = Regex("""^Section is over the single-reinforcement limit \(K=([\d.]+) > K_max=([\d.]+).*""")
+    private val COMPRESSION_STEEL_REFUSAL = Regex(
+        """^Section needs compression steel: K = ([\d.]+) is over the singly reinforced limit K_max = ([\d.]+) """ +
+            """at fcu = (\d+) N/mm2 and fy = (\d+) N/mm2 \(ECP 203 4-2-1-2-د, Table 4-1 and Eq 4-4\)\..*"""
+    )
     private val EFFECTIVE_DEPTH = Regex("""^Effective depth reduced from (\d+) to (\d+) mm because the bars need (\d+) rows.*""")
     private val QCU_UNCRACKED = Regex("""^q_cu\(uncracked\) = ([\d.]+) MPa.*""")
     private val QCU_CRACKED = Regex("""^q_cu\(cracked\) = ([\d.]+) MPa.*""")
