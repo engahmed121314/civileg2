@@ -90,7 +90,12 @@ object FrameAnalysisPdfExporter {
         result: FrameAnalysisResult?,
         slabs: List<SlabPanel> = emptyList(),
         sceneView: FrameSceneView? = null,
-        concreteResults: List<ConcreteMemberDesignResult> = emptyList()
+        concreteResults: List<ConcreteMemberDesignResult> = emptyList(),
+        /**
+         * The record's settings review state, read at the moment of export. False while the settings a reopened record
+         * carries have not been reviewed; the steel verdict line then says so instead of reading as a plain pass.
+         */
+        verdictTrusted: Boolean = true
     ): File {
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, "FrameAnalysis_${System.currentTimeMillis()}.pdf")
         try {
@@ -654,7 +659,7 @@ object FrameAnalysisPdfExporter {
                     }
                     // Steel section checks here are not verified against a supplied steel code
                     // edition, so a pass says PRELIMINARY and hedges the edition; DesignVerdict owns the wording.
-                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${DesignVerdict.steel(sr.assessed, sr.isSafe)}", arabicFont, 9f))
+                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${DesignVerdict.steel(sr.assessed, sr.isSafe, verdictTrusted)}", arabicFont, 9f))
                     if (!sr.assessed && sr.reason.isNotBlank())
                         document.add(styledEnglishParagraph("Not assessed: ${sr.reason}", arabicFont, 8f))
                     if (sr.klMm > 0.0)

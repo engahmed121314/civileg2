@@ -231,7 +231,8 @@ fun FrameWorkspaceScreen(
                 val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                     context, inputs.nodes, inputs.members, inputs.nodalLoads,
                     inputs.memberLoads, inputs.settings, shown,
-                    inputs.slabs, inputs.sceneView, concreteResults
+                    inputs.slabs, inputs.sceneView, concreteResults,
+                    verdictTrusted = viewModel.verdictTrusted.value ?: true
                 )
                 withContext(Dispatchers.Main) { shareFile(context, file, "application/pdf") }
             } catch (e: Exception) {
