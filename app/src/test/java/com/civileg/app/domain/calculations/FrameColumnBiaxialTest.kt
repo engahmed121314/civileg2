@@ -45,23 +45,28 @@ class FrameColumnBiaxialTest {
         val symmetricX = engine.uniaxialMomentCapacity(fcu, fy, 300.0, 600.0, split.symmetricTotalMm2, 1000.0)
         val check = FrameColumnBiaxial.check(fcu, fy, 300.0, 600.0, 50.0, 10.0, 16.0, 8, 1000.0, 50.0, 30.0, 2500.0)
         assertEquals(314.23, symmetricX, 0.5)
-        assertEquals(244.73, check.capacityXKnM, 0.5)
+        assertEquals(241.85, check.capacityXKnM, 0.5)
         assertTrue("the split route must not exceed the symmetric one", check.capacityXKnM < symmetricX)
     }
 
     @Test
     fun `the factor is Eq 6-47 with the alpha of the tabulated row at or below the ratio`() {
         // Pu(applied)/Pu = 1000 / 2500 = 0.40, which is the table's own 1.20 point: alpha = 1.20, not interpolated.
-        // factor = (50 / 244.735)^1.20 + (30 / 135.753)^1.20 = 0.3121, so the section passes.
+        // The engine now forms these capacities at the member's cover of 50 mm rather than the 40 mm constant it
+        // carried, so the three numbers below were re-taken at d' = 70 (cover 50 + tie 10 + a nominal half bar of 20):
+        // (50 / 241.8515)^1.20 + (30 / 126.7512)^1.20 = 0.3283, so the section still passes. An independent model of
+        // generateInteractionDiagram, calibrated by reproducing pins it was not tuned on (64.5951 against the test's
+        // 64.60 at d' = 50, 61.5355 against 61.54 at d' = 60, and this section's own pins at d' = 60), gives 0.3282564
+        // - so the re-take is checked against something other than the engine agreeing with itself.
         val r = FrameColumnBiaxial.check(fcu, fy, 300.0, 600.0, 50.0, 10.0, 16.0, 8, 1000.0, 50.0, 30.0, 2500.0)
         assertTrue(r.assessed)
         assertEquals(0.40, r.axialRatio, 1e-9)
         assertEquals(1.20, r.alphaC, 1e-9)
-        assertEquals(244.735, r.capacityXKnM, 0.01)
-        assertEquals(135.753, r.capacityYKnM, 0.01)
-        assertEquals(0.20430, r.utilizationX, 1e-4)
-        assertEquals(0.22100, r.utilizationY, 1e-4)
-        assertEquals(0.31210, r.factor, 1e-4)
+        assertEquals(241.8514624638, r.capacityXKnM, 1e-6)
+        assertEquals(126.7511909917, r.capacityYKnM, 1e-6)
+        assertEquals(0.20673846, r.utilizationX, 1e-6)
+        assertEquals(0.23668417, r.utilizationY, 1e-6)
+        assertEquals(0.3282563794, r.factor, 1e-6)
         assertTrue(r.passes)
         // The two terms are (0.20430)^1.2 = 0.14870 and (0.22100)^1.2 = 0.16341, so y carries the larger share and is
         // the two terms: (50/244.735)^1.20 = 0.14871 and (30/135.753)^1.20 = 0.16340, sum 0.31210.
