@@ -3445,7 +3445,16 @@ class PageArtifactTest {
             // The summary's verdict row label, printed unconditionally inside WarehouseResultSummary
             // (SteelDesignScreen.kt:584), which the case's own resultTag says was drawn. The verdict itself is the
             // engine's word and is asserted by the engine's tests; the page owes that it printed the row.
-            requiredPageRes = listOf(com.civileg.app.R.string.steel_status)
+            requiredPageRes = listOf(com.civileg.app.R.string.steel_status),
+            // The page's drawing control carries a label and no tag (SteelDesignScreen.kt:3932,
+            // stringResource(R.string.steel_export_dxf) = "Export DXF"), so it is named by that label. Until this line
+            // the DXF step fell back to the drawing pages' shared content description, found nothing and reported
+            // "the page offers no export button" on a page that has one.
+            //
+            // Naming it is not the same as reaching it: the control lives on the Structure/BOM tab and is enabled only
+            // once that tab has a structure result, so the step still needs that tab and its design driven before the
+            // press can land. That is the next patch in this series, and this line is what makes the failure say so.
+            dxfText = "Export DXF"
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.

@@ -450,6 +450,10 @@ object PageLabels {
         // so the artifact case fell back to the drawing pages' shared content description and reported a page with no
         // export button on a page that carries one.
         "wind_load" to "wind_load_export_dxf",
+        // hordi_slab is the same shape: HordiSlabScreen.kt tags its DXF control hordi_export_dxf and this table never
+        // named it, so the case fell back to the shared description, found nothing and reported a page with no export
+        // button on a page that carries one.
+        "hordi_slab" to "hordi_export_dxf",
         "strip" to "strip_export_dxf",
         "raft" to "raft_export_dxf",
         "seismic" to "seismic_export_dxf",
