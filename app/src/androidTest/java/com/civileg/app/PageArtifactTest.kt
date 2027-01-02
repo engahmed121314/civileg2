@@ -3349,6 +3349,13 @@ class PageArtifactTest {
         // selection, which is still a change of input the page has to respond to.
         "hordi_slab" -> PageSpec(
             open = "home_hordi_slab", design = "hordi_slab_design_button",
+            // The one tag this page carries is hordi_export_dxf (HordiSlabScreen.kt:694), and it sits inside
+            // `result?.let { res -> ... }` (:498) together with the report control. So it answers the question the
+            // run could not: was there a result when the export steps ran. Without it, a page that never produced a
+            // result and a page whose button is missing fail with the same sentence - "no node on the page matches
+            // this control's label" - and the reader cannot tell which page they are looking at. With it, a design
+            // that produced nothing fails here, by name, before the export steps are blamed for it.
+            resultTag = "hordi_export_dxf",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
