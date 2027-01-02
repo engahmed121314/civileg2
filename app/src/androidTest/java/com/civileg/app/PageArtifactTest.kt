@@ -2241,6 +2241,28 @@ class PageArtifactTest {
     }
 
     /**
+     * True when the page owes no drawing at all, in which case the step records that and does not fail the page.
+     *
+     * The contract keeps which pages owe 03-drawing.dxf, and this file keeps the same answer in [pagesOwingNoDxf]
+     * because a device run cannot read the repository's contract file. tools/ci/check-dxf-obligations.py compares the
+     * two and fails when they disagree in either direction, so the second list cannot drift: a page added to one and
+     * not the other is a page whose drawing obligation is decided by whichever list the reader happens to open.
+     *
+     * Before this, the DXF step asked every page for a drawing. concrete_mix has no DXF control and its contract line
+     * does not ask for one, and the step failed it for both at once (run 53276953745), writing "the page offers no
+     * export button, and its contract still asks for 03-drawing" - a claim about the contract that the contract does
+     * not make. The state recorded here is the one that is true: no drawing is owed, so none is missing.
+     */
+    private fun dxfNotOwed(k: SampleKit, id: String, name: String): Boolean {
+        if (id !in pagesOwingNoDxf) return false
+        k.write(name + ".txt",
+            "file=none\nnot_owed=true\nreason=the page owes no drawing: its line in tools/ci/page-artifact-contract.txt" +
+                " does not ask for " + name + ".dxf, and the page is in PageArtifactTest.pagesOwingNoDxf\n"
+        )
+        return true
+    }
+
+    /**
      * Why a page issued no DXF, written where the artifact keeps it and returned as the failure sentence.
      *
      * A page may refuse the export on purpose: the app's rule is that a PDF is a review document and is issued for the
@@ -3975,6 +3997,7 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
+            if (dxfNotOwed(k, id, "03-drawing")) return@step
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
             val attempt = runCatching { exportDxf(k, "03-drawing", dxfButton) }
             val dxf = attempt.getOrNull()
