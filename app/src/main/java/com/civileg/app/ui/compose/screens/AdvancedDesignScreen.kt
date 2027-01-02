@@ -2133,7 +2133,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         // preselected. The design refuses until both are chosen, which is the same rule the column door follows.
         if (form.slabCode == DesignCode.ECP) {
             Spacer(Modifier.height(8.dp))
-            AppText("Exposure class of the tension surface, ECP 203-2025 Table 4-11")
+            AppText("Exposure class of the tension surface, ECP 203 Table 4-11")
             Spacer(Modifier.height(4.dp))
             CodeChips(
                 options = EcpExposureClass.entries,

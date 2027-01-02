@@ -131,7 +131,7 @@ class ECPAdvancedSlab {
         passes: Int
     ): String = String.format(
         java.util.Locale.US,
-        "Cover %.0f mm: ECP 203-2025 Table 4-13, exposure class %d, fcu %.0f N/mm2, not less than the largest bar " +
+        "Cover %.0f mm: ECP 203 Table 4-13, exposure class %d, fcu %.0f N/mm2, not less than the largest bar " +
             "%.0f mm; the cover and the bar settled in %d pass%s",
         coverMm, exposureClass.number, fcu, barMm, passes, if (passes == 1) "" else "es"
     )
