@@ -2010,7 +2010,15 @@ object ElementDxfDrawings {
         thicknessMm: Double = 0.0,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, heightMm)
+        // The sheet carries the bar schedule beside the elevation, the way every other member's sheet does. Before this
+        // the wall's drawing had no schedule at all: tools/guards/dxf_bar_schedule.py read the exported file, found no
+        // MK/DIA/CUT/NO/KG header, and answered "nothing checked" (exit 2), which is a run that checked nothing and
+        // not a pass. The panel is measured from the rows, so the wall's own bars decide its width.
+        val th = (widthMm / 28.0).coerceIn(22.0, 150.0)
+        val panelW = maxOf(1800.0, widthMm * 0.55)
+        val panelLeft = widthMm + th * 4.0
+        val sheetW = panelLeft + panelW
+        ex.sheetFrame(sheetW, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "WALLS")
         // No floors: a run whose spacing is 0.0 holds no bars, and a 50 mm pitch would be a layout nothing designed.
         if (verticalSpacingMm > 0.0) {
@@ -2027,6 +2035,23 @@ object ElementDxfDrawings {
                 y += horizontalSpacingMm
             }
         }
+        // The two runs the elevation draws, scheduled by the count the sheet's own callouts print: SheetBarCallout
+        // .runCount is the loop above read back, so the schedule and the drawing cannot state different numbers. The
+        // cut lengths are the drawn lengths - a straight bar from cover to cover - and the basis line says so, because
+        // a hook or a lap the design did not state is not one this sheet may add.
+        val vertCount = SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm)
+        val horzCount = SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm)
+        val vertCut = heightMm - 2.0 * coverMm
+        val horzCut = widthMm - 2.0 * coverMm
+        val shapes = mutableListOf<BarShape>()
+        if (verticalBarDiaMm > 0.0 && vertCount > 0 && vertCut > 0.0) shapes += BarShape(
+            "1", listOf(0.0 to 0.0, 0.0 to vertCut), verticalBarDiaMm, verticalSpacingMm, vertCount, cutMm = vertCut,
+            basis = listOf("cover to cover, no hook or lap stated by the design")
+        )
+        if (horizontalBarDiaMm > 0.0 && horzCount > 0 && horzCut > 0.0) shapes += BarShape(
+            "2", listOf(0.0 to 0.0, horzCut to 0.0), horizontalBarDiaMm, horizontalSpacingMm, horzCount, cutMm = horzCut,
+            basis = listOf("cover to cover, no hook or lap stated by the design")
+        )
         // Boundary-element ties at the s0 the design reported, over the same zone the screen draws them: the end zone
         // runs min(story*1.5, H*0.3) from the base, and this sheet is one storey, so it is 0.3 H. Nothing is drawn when
         // no spacing was computed - a refused s0 is not a pitch, and a sheet that filled it with one would invent the
@@ -2040,9 +2065,22 @@ object ElementDxfDrawings {
             }
         }
         dimensionOutline(ex, widthMm, heightMm)
+        // Each scheduled mark is labelled on the drawing, not only in the table: the mark's circle sits in the wall
+        // beside the bar it names, with a short leader to it. A mark in a schedule that appears nowhere on the sheet
+        // is a row a reader cannot place.
+        val markR = th * 0.9
+        if (shapes.any { it.mark == "1" }) {
+            val bx = coverMm + verticalSpacingMm * 3.0
+            callout(ex, "1", bx - markR * 2.2, heightMm * 0.62, bx, heightMm * 0.62, markR)
+        }
+        if (shapes.any { it.mark == "2" }) {
+            val by = coverMm + horizontalSpacingMm * 3.0
+            callout(ex, "2", widthMm * 0.30, by + markR * 2.2, widthMm * 0.30, by, markR)
+        }
+        if (shapes.isNotEmpty()) barShapesPanel(ex, panelLeft, heightMm, panelW, heightMm, shapes, "BAR SCHEDULE")
         ex.notes(
             title,
-            widthMm,
+            sheetW,
             heightMm,
             "VERT " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm), verticalBarDiaMm, verticalSpacingMm),
             "HORZ " + SheetBarCallout.spacingText(SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm), horizontalBarDiaMm, horizontalSpacingMm),
