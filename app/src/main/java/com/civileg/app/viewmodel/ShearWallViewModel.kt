@@ -526,7 +526,10 @@ class ShearWallViewModel @Inject constructor(
             verticalSpacingMm = res.verticalReinforcement.spacing.toDouble(),
             horizontalBarDiaMm = res.horizontalReinforcement.diameter.toDouble(),
             horizontalSpacingMm = res.horizontalReinforcement.spacing.toDouble(),
-            tieSpacingMm = tieS ?: 0.0
+            tieSpacingMm = tieS ?: 0.0,
+            // The tie's own diameter, so the mark the elevation draws is in the schedule too. A result that states the
+            // pitch and not the diameter leaves the row out rather than pricing a bar nobody sized.
+            tieDiaMm = tieDia ?: 0.0
         )
     }
 
