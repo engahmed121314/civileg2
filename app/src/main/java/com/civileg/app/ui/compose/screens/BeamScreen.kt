@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -1066,7 +1067,7 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
 }
 
 @Composable
-private fun ResultRow(label: String, value: String) {
+internal fun ResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     // Both sides carry a weight, so the split is decided before anything is measured and neither side can be squeezed
     // to nothing. The row used to be two unweighted children under SpaceBetween: the label was measured first at its own
@@ -1076,8 +1077,8 @@ private fun ResultRow(label: String, value: String) {
     // label's side. A short label still starts at the left edge and a short value still ends at the right one, because
     // the value's share ends where the row does.
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppText(label, fontSize = AppFontSize.Body, modifier = Modifier.weight(0.45f))
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, textAlign = TextAlign.End, modifier = Modifier.weight(0.55f))
+        AppText(label, fontSize = AppFontSize.Body, modifier = Modifier.weight(0.45f).testTag("resultRowLabel"))
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, textAlign = TextAlign.End, modifier = Modifier.weight(0.55f).testTag("resultRowValue"))
     }
 }
 }
