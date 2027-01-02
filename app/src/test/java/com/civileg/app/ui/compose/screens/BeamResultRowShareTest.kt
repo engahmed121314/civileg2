@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
@@ -72,6 +73,24 @@ class BeamResultRowShareTest {
     /** The value the row is showing. setContent may only be called once per test, so the loop drives this. */
     private val shown = mutableStateOf(values.first())
 
+    /**
+     * Reads the value's text layout through the accessibility action, the way AppTextTest reads one.
+     *
+     * Not through the semantics configuration: getOrNull on SemanticsConfiguration is not on this Compose version's
+     * unit-test surface, and CI said so on 0138 ("Unresolved reference 'getOrNull' on receiver of type
+     * 'SemanticsConfiguration'"). The action is the supported route and it is the one the rest of this suite uses.
+     */
+    private fun layoutOfValue(): TextLayoutResult {
+        var captured: TextLayoutResult? = null
+        rule.onNodeWithTag("resultRowValue", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                action(layouts)
+                captured = layouts.firstOrNull()
+            }
+        return captured ?: throw AssertionError("the value node carries no TextLayoutResult, so nothing was measured")
+    }
+
     @Test
     fun everyValueKeepsItsShareOfTheRowWhenTheLabelIsLong() {
         rule.setContent {
@@ -89,10 +108,7 @@ class BeamResultRowShareTest {
             val row = rule.onRoot().fetchSemanticsNode().size.width
             val node = rule.onNodeWithTag("resultRowValue", useUnmergedTree = true).fetchSemanticsNode()
             val valueWidth = node.size.width
-            val layouts = mutableListOf<TextLayoutResult>()
-            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
-            val layout = layouts.firstOrNull()
-                ?: throw AssertionError("the value node carries no TextLayoutResult, so nothing was measured")
+            val layout = layoutOfValue()
 
             val share = valueWidth.toFloat() / row.toFloat()
             println(
