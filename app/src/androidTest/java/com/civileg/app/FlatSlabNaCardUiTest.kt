@@ -58,7 +58,7 @@ class FlatSlabNaCardUiTest {
             k.setField("Col Width (mm)", "4000")
             design("na")
             k.expect("na", "n/a", "Utilization Ratio")
-            val named = k.dumpHas("Invalid spans: column wider than span") ||
+            val named = k.dumpHas("Invalid spans — column wider than span") ||
                 k.dumpHas("بحور غير صالحة: عرض العمود أكبر من البحر")
             if (!named) k.failures += "NA: the card prints n/a without naming the check that was not formed"
             val gauge = gaugeLine()
