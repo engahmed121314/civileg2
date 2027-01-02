@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.entities.FrameColumnDesign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -97,8 +98,8 @@ class DesignVerdictTest {
             text.contains("| \${DesignVerdict.text(cr.isSafe, cr.basis)}")
         )
         assertTrue(
-            "the steel row must read the steel verdict",
-            text.contains("| \${DesignVerdict.steel(sr.assessed, sr.isSafe)}")
+            "the steel row must read the steel verdict, and hand it the record's review state rather than a constant",
+            text.contains("| \${DesignVerdict.steel(sr.assessed, sr.isSafe, verdictTrusted)}")
         )
         assertFalse(
             "a row on the frames sheet still composes its own verdict",
@@ -107,6 +108,38 @@ class DesignVerdictTest {
         assertTrue(
             "a result the route could not assess still prints the reason it states",
             text.contains("Not assessed: \${sr.reason}")
+        )
+    }
+
+    /**
+     * What the flag does to the words, beside the wiring test above.
+     *
+     * The wiring test reads the exporter's source and proves the row hands the verdict function the record's own flag;
+     * this proves what that flag is for. A row that passed a literal true would satisfy the first and fail here, and a
+     * row that dimmed a failure would fail the last two assertions.
+     */
+    @Test
+    fun `an unreviewed pass states the review, and a reviewed one does not`() {
+        val unreviewed = DesignVerdict.steel(assessed = true, isSafe = true, verified = false)
+        assertEquals(
+            "an unreviewed pass names the review as what is missing, in the verdict line",
+            "CHECKS PASS (PRELIMINARY - the settings this design was made under were not reviewed when the record " +
+                "was reopened)",
+            unreviewed
+        )
+        assertNotEquals(
+            "a reviewed pass does not carry the review clause",
+            DesignVerdict.steel(assessed = true, isSafe = true, verified = true),
+            unreviewed
+        )
+        // The flag may only ever take a pass away, which is the rule the on-screen badges follow too.
+        assertEquals(
+            "a failing member reads UNSAFE whatever the flag says",
+            "UNSAFE", DesignVerdict.steel(assessed = true, isSafe = false, verified = false)
+        )
+        assertEquals(
+            "a member the route could not check reads NOT ASSESSED whatever the flag says",
+            "NOT ASSESSED", DesignVerdict.steel(assessed = false, isSafe = false, verified = false)
         )
     }
 
