@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.domain.calculations.tankFixture
 import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -19,13 +20,9 @@ class SheetSteelBasisFactoryTest {
 
     @Test
     fun `the tank's schedule figure is issued as a quantity`() {
-        val result = CalculatorEngine.TankResult(
+        val result = tankFixture(
             type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
-            length = 4.0, width = 3.0, height = 2.5,
-            wallThickness = 0.25, baseThickness = 0.30,
-            wallReinforcement = CalculatorEngine.ReinforcementBar(),
-            isSafe = true, concreteVolume = 10.0, steelWeight = 1200.0, cost = 0.0,
-            code = DesignCode.ECP, steelFromSchedule = true
+            concreteVolumeM3 = 10.0, steelWeightKg = 1200.0, steelFromSchedule = true
         )
         val summary = tankDrawingSummary(result)
         assertEquals(TankSteelBasis.SCHEDULE_NOTE, summary.steelBasis)
@@ -38,13 +35,9 @@ class SheetSteelBasisFactoryTest {
         // The circular tank issues no schedule. The sheet must print no weight rather than a ratio standing in for a
         // take-off, and the sentence has to name why: a reader who sees 0.0 kg beside "no weight is computed" takes the
         // zero for a quantity, and here the zero is the absence of a take-off.
-        val result = CalculatorEngine.TankResult(
-            type = CalculatorEngine.TankType.CIRCULAR_GROUND,
-            length = 4.0, width = 4.0, height = 2.5,
-            wallThickness = 0.25, baseThickness = 0.30,
-            wallReinforcement = CalculatorEngine.ReinforcementBar(),
-            isSafe = true, concreteVolume = 10.0, steelWeight = 0.0, cost = 0.0,
-            code = DesignCode.ECP, steelFromSchedule = false
+        val result = tankFixture(
+            type = CalculatorEngine.TankType.CIRCULAR_GROUND, widthM = 4.0,
+            concreteVolumeM3 = 10.0, steelWeightKg = 0.0
         )
         val summary = tankDrawingSummary(result)
         assertEquals(TankSteelBasis.CIRCULAR_NOTE, summary.steelBasis)

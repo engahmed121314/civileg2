@@ -287,6 +287,9 @@ class EngineeringDetailExpansionTest {
             2 * (rect.length + rect.width) * (rect.baseThickness / 1000.0),
             rows[3].quantity, 1e-6
         )
+        // The row says which shape it bills, so a change of shape fails on the sentence rather than on a number that
+        // reads like a rounding error.
+        assertTrue("the base row names the edge it bills: ${rows[3].description}", rows[3].description.contains("base edges"))
         assertTrue("plan side is metres, not millimetres", rect.length in 1.0..30.0)
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T", rect)
         assertTrue(bbs.isNotEmpty() && bbs.all { it.totalWeightKg.isFinite() && it.totalWeightKg > 0.0 })

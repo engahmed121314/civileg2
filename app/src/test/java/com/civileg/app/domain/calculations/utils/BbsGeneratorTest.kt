@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.tankFixture
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.StirrupZone
@@ -612,21 +613,7 @@ class BbsGeneratorTest {
 
     @Test
     fun `tank bbs counts wall faces and both base directions`() {
-        val result = TankResult(
-            type = TankType.UNDERGROUND,
-            length = 4.0,
-            width = 3.0,
-            height = 2.5,
-            wallThickness = 0.25,
-            baseThickness = 0.30,
-            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
-            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
-            isSafe = true,
-            concreteVolume = 12.0,
-            steelWeight = 600.0,
-            cost = 0.0,
-            code = DesignCode.ECP
-        )
+        val result = tankFixture()
 
         val entries = BbsGenerator.generateTankBbs("T1", result)
 
@@ -641,21 +628,7 @@ class BbsGeneratorTest {
 
     @Test
     fun `tank bbs takes the cover the tank was designed with`() {
-        val result = TankResult(
-            type = TankType.UNDERGROUND,
-            length = 4.0,
-            width = 3.0,
-            height = 2.5,
-            wallThickness = 0.25,
-            baseThickness = 0.30,
-            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
-            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
-            isSafe = true,
-            concreteVolume = 12.0,
-            steelWeight = 600.0,
-            cost = 0.0,
-            code = DesignCode.ECP
-        )
+        val result = tankFixture()
         // The ECP engine records 35 mm (Table 2-21 water contact over Table 4-13 crack control).
         val designed = result.copy(coverMm = 35.0)
         val floorBase = BbsGenerator.generateTankBbs("T1", result).first { it.barMark == "02" }
