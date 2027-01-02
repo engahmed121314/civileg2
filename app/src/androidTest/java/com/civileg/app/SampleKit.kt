@@ -483,6 +483,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         stopReason = "found"
         // A LazyColumn's scroll range is an estimate and its maxValue can be Infinity until the list is measured,
         // so the extent is read but never used as a count: see the termination below.
+        //
+        // The estimate is also a ceiling the walk cannot pass by swiping. maxValue is the sum of the items the list
+        // has MEASURED, and the only thing that measures the items below is composing them - which a swipe does one
+        // screen at a time, against an extent that grows by the same amount. So a list longer than its own first
+        // estimate reads as exhausted while most of it is still below: on the waffle page the walk stopped at 8218 of
+        // an 8318 estimate and the export control sat in the part it never reached. dump() gets there because it
+        // jumps to the last index before it reads the extent, which forces the tail to compose - 16766 on that page.
+        // The walk does the same once, before it concludes there is nothing further down.
+        var jumpedToTail = false
         while (!shown) {
             heal()
             if (spins++ % 2 == 1) {
@@ -528,13 +537,28 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // scroll, or a section that grows on every read. It sits far above what any real page needs, and when it
             // trips the walk says so as its own finding instead of reporting a truncated capture.
             if (stagnant >= STAGNANT_SPINS && System.currentTimeMillis() - stillSince >= STILL_FLOOR_MS) {
+                // Stillness is the walk's conclusion only if the tail has been forced to compose. Without the jump a
+                // lazy list reads as exhausted at its own estimate, and the control the walk was sent for is never
+                // displayed - the failure then says "never displayed", which reads as a finding about the page.
+                if (!jumpedToTail) {
+                    jumpedToTail = true
+                    if (jumpToTail()) {
+                        stagnant = 0
+                        stillSince = System.currentTimeMillis()
+                        prevValue = Float.NaN
+                        prevMaxPx = -1f
+                        prevTexts = null
+                        continue
+                    }
+                }
                 stopReason = "exhausted"; break
             }
             if (spins > BACKSTOP_SPINS) { stopReason = "backstop"; break }
         }
         if (!shown) throw AssertionError(
             "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
-                pressPosition() + ")\nlast spins (merged / unmerged / displayed / scroll):\n" +
+                pressPosition() + ", tail forced: " + (if (jumpedToTail) "yes" else "no - the walk never jumped") +
+                ")\nlast spins (merged / unmerged / displayed / scroll):\n" +
                 walkTrace.joinToString("\n")
         )
         rule.waitForIdle()
@@ -553,6 +577,30 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val r = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
         PageScroll(r?.value?.invoke() ?: 0f, r?.maxValue?.invoke() ?: 0f, n.boundsInRoot.height)
     }.getOrDefault(PageScroll(0f, 0f, 0f))
+
+    /**
+     * Jump the page scroller to its last item, the way dump() does before it reads the extent, and say whether the
+     * page moved.
+     *
+     * A LazyColumn's VerticalScrollAxisRange.maxValue is the sum of the items it has measured, not the length of the
+     * page, and nothing a swipe does raises it by more than the swipe scrolls: the items below are composed only when
+     * the list reaches them, and until then they are not in the estimate. A walk that only swipes therefore stops at
+     * the estimate it started with - the waffle page's 8318, reached to 8218 - while the rest of the list, 16766 in
+     * the same units, sits below it. The jump composes the tail and the estimate becomes the page.
+     */
+    private fun jumpToTail(): Boolean {
+        val before = pageScroll()
+        val acted = runCatching {
+            rule.onAllNodes(hasScrollAction())[pageScrollerIndex()]
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+            true
+        }.getOrDefault(false)
+        rule.waitForIdle()
+        if (!acted) return false
+        val after = pageScroll()
+        return after.maxPx > before.maxPx || after.value != before.value
+    }
+
 
     /**
      * Where the page is scrolled to, in the page's own units, for a press record and a failure sentence.
