@@ -2007,6 +2007,15 @@ object ElementDxfDrawings {
         horizontalSpacingMm: Double,
         /** s0 of the boundary-element ties; 0 or negative draws none, which is what a refused s0 means. */
         tieSpacingMm: Double = 0.0,
+        /**
+         * The tie bar's diameter, mm; 0 = the result holds none, and then no tie is scheduled.
+         *
+         * A tie the elevation draws and the schedule omits is the one thing a reader checks the drawing against, so the
+         * row exists whenever the pitch and the diameter are both stated. The tie is drawn as a line across the wall at
+         * its pitch, so its cut is that drawn length, cover to cover, and the basis line says no hook or lap the design
+         * did not state has been added.
+         */
+        tieDiaMm: Double = 0.0,
         thicknessMm: Double = 0.0,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
@@ -2039,6 +2048,17 @@ object ElementDxfDrawings {
         // .runCount is the loop above read back, so the schedule and the drawing cannot state different numbers. The
         // cut lengths are the drawn lengths - a straight bar from cover to cover - and the basis line says so, because
         // a hook or a lap the design did not state is not one this sheet may add.
+        // The ties the loop below draws, counted by stepping the same way it does: one at every pitch from the first
+        // one above the cover, while it is inside the end zone (0.3 H, the extent the screen draws them over).
+        var tieCount = 0
+        if (tieSpacingMm > 0.0) {
+            val zoneMm = 0.3 * heightMm
+            var ty = coverMm + tieSpacingMm
+            while (ty <= zoneMm) {
+                tieCount++
+                ty += tieSpacingMm
+            }
+        }
         val vertCount = SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm)
         val horzCount = SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm)
         val vertCut = heightMm - 2.0 * coverMm
@@ -2051,6 +2071,13 @@ object ElementDxfDrawings {
         if (horizontalBarDiaMm > 0.0 && horzCount > 0 && horzCut > 0.0) shapes += BarShape(
             "2", listOf(0.0 to 0.0, horzCut to 0.0), horizontalBarDiaMm, horizontalSpacingMm, horzCount, cutMm = horzCut,
             basis = listOf("cover to cover, no hook or lap stated by the design")
+        )
+        if (tieDiaMm > 0.0 && tieCount > 0 && horzCut > 0.0) shapes += BarShape(
+            "3", listOf(0.0 to 0.0, horzCut to 0.0), tieDiaMm, tieSpacingMm, tieCount, cutMm = horzCut,
+            basis = listOf(
+                "boundary-element tie, drawn as a line across the wall at its pitch",
+                "cut is the drawn length; no hook or lap the design did not state is added"
+            )
         )
         // Boundary-element ties at the s0 the design reported, over the same zone the screen draws them: the end zone
         // runs min(story*1.5, H*0.3) from the base, and this sheet is one storey, so it is 0.3 H. Nothing is drawn when
@@ -2076,6 +2103,10 @@ object ElementDxfDrawings {
         if (shapes.any { it.mark == "2" }) {
             val by = coverMm + horizontalSpacingMm * 3.0
             callout(ex, "2", widthMm * 0.30, by + markR * 2.2, widthMm * 0.30, by, markR)
+        }
+        if (shapes.any { it.mark == "3" }) {
+            val tieY = coverMm + tieSpacingMm * 2.0
+            callout(ex, "3", widthMm * 0.70, tieY + markR * 2.2, widthMm * 0.70, tieY, markR)
         }
         if (shapes.isNotEmpty()) barShapesPanel(ex, panelLeft, heightMm, panelW, heightMm, shapes, "BAR SCHEDULE")
         ex.notes(

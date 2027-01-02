@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,13 +18,14 @@ import org.junit.Test
  */
 class ShearWallSheetScheduleTest {
 
-    private fun render(heightMm: Double = 15000.0): String = DxfExporter().renderToString(
+    private fun render(heightMm: Double = 15000.0, tieSpacingMm: Double = 0.0, tieDiaMm: Double = 0.0): String =
+        DxfExporter().renderToString(
         ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL SPECIAL",
             widthMm = 3000.0, heightMm = heightMm, coverMm = 25.0,
             verticalBarDiaMm = 12.0, verticalSpacingMm = 200.0,
             horizontalBarDiaMm = 10.0, horizontalSpacingMm = 200.0,
-            tieSpacingMm = 0.0, thicknessMm = 200.0,
+            tieSpacingMm = tieSpacingMm, tieDiaMm = tieDiaMm, thicknessMm = 200.0,
             summaryLines = listOf("STATUS: PASS")
         )
     )
@@ -71,5 +73,33 @@ class ShearWallSheetScheduleTest {
         assertTrue(drawn.contains("MK"))
         assertTrue(containsRun(drawn, listOf("%%c12", "2950", "200", "15")))
         assertTrue(containsRun(drawn, listOf("%%c10", "2950", "200", "15")))
+    }
+
+    /**
+     * The tie the elevation draws is in the schedule, counted the way the drawing places it.
+     *
+     * A bar drawn on the sheet and absent from its schedule is the one thing a reader checks the drawing against. The
+     * elevation draws the ties over the end zone (0.3 H) from the first pitch above the cover, so on a 15000 mm wall
+     * that is 175, 325 ... 4475 mm - 29 lines - and the schedule carries the same 29. The cut is the drawn line,
+     * cover to cover, which the basis line says in as many words.
+     */
+    @Test
+    fun the_tie_the_elevation_draws_is_in_the_schedule() {
+        val drawn = texts(render(tieSpacingMm = 150.0, tieDiaMm = 10.0))
+        assertTrue(drawn.contains("MK"))
+        assertTrue(
+            "the tie the elevation draws is not scheduled",
+            containsRun(drawn, listOf("%%c10", "2950", "150", "29"))
+        )
+        // And it is labelled on the drawing, not only in the table: the mark's own number is drawn on the elevation.
+        assertTrue("mark 3 is in the table and nowhere on the elevation", drawn.count { it == "3" } >= 1)
+    }
+
+    /** A result that states a tie pitch and no diameter schedules no tie rather than pricing a bar nobody sized. */
+    @Test
+    fun a_tie_pitch_with_no_diameter_leaves_the_row_out() {
+        val drawn = texts(render(tieSpacingMm = 150.0, tieDiaMm = 0.0))
+        assertTrue(drawn.contains("MK"))
+        assertFalse(containsRun(drawn, listOf("150", "29")))
     }
 }
