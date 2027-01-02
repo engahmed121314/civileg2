@@ -248,6 +248,13 @@ class CalculatorEngine @Inject constructor(
          * it, so selecting these rows by name breaks as soon as the page renders in the other language.
          */
         const val KEY_SLENDERNESS = "SLENDERNESS"
+        /**
+         * The two flexure rows of a slab, by identity rather than by name. A page that reads the required steel off
+         * these rows used to match on the printed English name, so a rename or a translation of the label silently
+         * emptied the number the sheet carries.
+         */
+        const val KEY_SLAB_FLEX_MAIN = "SLAB_FLEX_MAIN"
+        const val KEY_SLAB_FLEX_SECONDARY = "SLAB_FLEX_SECONDARY"
     }
 
     @Parcelize
@@ -4568,8 +4575,8 @@ class CalculatorEngine @Inject constructor(
                 unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                 minThickness = declaredMinT,
                 safetyChecks = listOf(
-                    DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),
-                    DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
+                    DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe, key = KEY_SLAB_FLEX_MAIN),
+                    DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe, key = KEY_SLAB_FLEX_SECONDARY),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
                 ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM))) +
                 (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck(
