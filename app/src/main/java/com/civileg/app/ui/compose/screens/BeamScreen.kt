@@ -1065,7 +1065,7 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
 }
 
 @Composable
-private fun ResultRow(label: String, value: String) {
+internal fun ResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         AppText(label, fontSize = AppFontSize.Body, modifier = Modifier.testTag("resultRowLabel"))
