@@ -36,6 +36,21 @@ object PageDumpRows {
     /** A row prints a label and a value. A third text at one coordinate is a container's merged text. */
     private const val ROW_MAX_TEXTS = 2
 
+    /**
+     * The status marks a page prints beside a row's value: how the row ended, not what it measured.
+     *
+     * A mark is neither a label nor a value, and it is not a third text either - it is the row's verdict, drawn at the
+     * end of the line. Two glyphs today, the pair ShearCheckRow draws (PileFoundationScreen.kt:1331); a page that
+     * prints a different one adds it here rather than being read as a container.
+     *
+     * Without this, a shear row (value, label, mark at one top) counted as three texts, the coordinate was dropped as
+     * a container's merged text, and the row was invisible to the reader: the pile page printed "0.05 / 1.30 MPa" and
+     * "قص الثقب" and the input-change check reported the row as absent in both dumps.
+     */
+    private val STATUS_MARKS = setOf("\u2713", "\u2717")
+
+    private fun isStatusMark(t: String): Boolean = t in STATUS_MARKS
+
     private fun text(raw: String): String = MORE.replace(raw.trim(), "")
 
     /** Every text with a real position, in page order. Lines whose node reported no bounds carry no place and are left out. */
@@ -68,7 +83,7 @@ object PageDumpRows {
      */
     private fun sentinelPositions(dump: String): Set<Pair<Int, Int>> =
         entries(dump).groupBy { it.top to it.left }
-            .filterValues { g -> g.map { it.text }.distinct().size > ROW_MAX_TEXTS }
+            .filterValues { g -> g.map { it.text }.distinct().count { !isStatusMark(it) } > ROW_MAX_TEXTS }
             .keys
 
     /** The entries that belong to a row: everything except the texts of a container's one coordinate. */
@@ -146,8 +161,11 @@ object PageDumpRows {
     fun rowValue(dump: String, label: String): String? {
         val wanted = text(label)
         for ((_, group) in rowEntries(dump).groupBy { it.top }.entries.sortedBy { it.key }) {
-            val ordered = group.sortedWith(compareByDescending<Entry> { it.left }.thenBy { it.text })
-            if (ordered.first().text != wanted) continue
+            // A status mark sits at the end of the row, past the label on an RTL line, so it is not the label and it is
+            // not a value: the row is read from the texts that are neither.
+            val ordered = group.filterNot { isStatusMark(it.text) }
+                .sortedWith(compareByDescending<Entry> { it.left }.thenBy { it.text })
+            if (ordered.isEmpty() || ordered.first().text != wanted) continue
             val value = ordered.drop(1).map { it.text }
             return if (value.isEmpty()) null else value.joinToString(" ")
         }
