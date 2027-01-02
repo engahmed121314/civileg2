@@ -55,6 +55,14 @@ class ACIShearWall : ShearWallDesign {
 
         // Cube to cylinder conversion
         private const val CUBE_TO_CYLINDER = 0.8
+
+        /**
+         * The tightest hoop pitch this page will state, mm. Not a code value: ACI sets a maximum spacing for these
+         * hoops, never a minimum, so this is the app's own practical floor - a pitch a detailer can place. It is named
+         * here rather than written at the one call site because the cap below can fall under it, and that collision is
+         * a refusal with a sentence, not a clamp.
+         */
+        private const val MIN_TIE_PITCH_MM = 50.0
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -573,9 +581,28 @@ class ACIShearWall : ShearWallDesign {
             BoundaryElementType.STANDARD -> minOf(beLength / 3.0, 8 * beBarDia, 150.0)
             BoundaryElementType.NONE -> 200.0
         }
+        // The two numbers that meet here are both this app's, not the code's: MIN_TIE_PITCH_MM is the tightest hoop
+        // pitch this page will state, and maxTieSp is the clause's cap - beLength/4 on a special element. On a short
+        // element the cap falls below the floor and no pitch satisfies both: a 150 mm zone caps a special element at
+        // 37.5 mm. The range used to be coerced, which threw "Cannot coerce value to an empty range: maximum 37.5 is
+        // less than minimum 50.0" on an input the page accepts; clamping to the cap instead would print 37 mm, a pitch
+        // this page says it will not go under. Neither is an answer, so the element is refused - before the coerceIn,
+        // which is the whole fix: the guard sits above the clamp rather than letting the clamp decide - and the
+        // sentence names the entered length, the length it became, and the length that would fix it.
+        if (maxTieSp < MIN_TIE_PITCH_MM) {
+            return BoundaryElementDesign(
+                beType, null, beLength,
+                String.format(
+                    "Boundary element (18.10.6.4): the %.0f mm zone entered is designed at %.0f mm, and a quarter of " +
+                        "that is %.1f mm, below the %.0f mm pitch this page will not go under, so the element is not " +
+                        "sized and its ties are not stated. Enter a boundary element of at least %.0f mm.",
+                    input.endZoneLength, beLength, maxTieSp, MIN_TIE_PITCH_MM, 4.0 * MIN_TIE_PITCH_MM
+                )
+            )
+        }
         val tieSpacing = if (reqVolRatio > 0 && coreL > 0) {
             (tieArea * (coreL - 2 * tieDia) / (reqVolRatio * Ach))
-                .coerceIn(50.0, maxTieSp)
+                .coerceIn(MIN_TIE_PITCH_MM, maxTieSp)
         } else maxTieSp
 
         return BoundaryElementDesign(beType, RebarResult(
