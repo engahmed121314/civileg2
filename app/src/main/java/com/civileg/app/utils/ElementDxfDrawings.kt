@@ -5095,7 +5095,7 @@ object ElementDxfDrawings {
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
         // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
         val firstFive = chars.take(5).sum()
-        val labelChars = "TOTAL (PRELIMINARY)".length + 2.0
+        val labelChars = "TOTAL".length + 2.0
         if (firstFive < labelChars) for (c in 0 until 5) chars[c] *= labelChars / firstFive
         val sumChars = chars.sum()
         // Monospace text is drawn about 0.72 of its height per character; shrink the text if the table is narrower than that.
@@ -5110,7 +5110,7 @@ object ElementDxfDrawings {
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
         val yTot = tTop - rowH * (rows.size + 1)
-        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", tsz, "TEXT")
+        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL", tsz, "TEXT")
         ex.addText(colX[5] + tsz * 0.4, yTot - rowH * 0.7, totalText, tsz, "TEXT")
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (rows.size + 1), "DIMENSIONS")
@@ -5756,7 +5756,7 @@ object ElementDxfDrawings {
             "ALL DIMENSIONS IN mm", "DO NOT SCALE FROM DRAWING"))
         val table = schedule.takeIf { it.isNotEmpty() }?.let { shapes ->
             val data = scheduleRows(shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark }), weightDecimals)
-            listOf(data.headers) + data.values + listOf(listOf("TOTAL (PRELIMINARY)", "", "", "", "", data.total))
+            listOf(data.headers) + data.values + listOf(listOf("TOTAL", "", "", "", "", data.total))
         }.orEmpty()
         // One full-width row band, separate from the shape sketches and title. Give every column enough room for
         // the actual strings at the body size, including the longest heading. The total spans the first five columns.

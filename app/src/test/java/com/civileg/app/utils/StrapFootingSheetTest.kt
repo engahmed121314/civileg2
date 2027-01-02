@@ -4,7 +4,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The strap footing sheet carries both pads, the strap, the calc's cover and a PRELIMINARY schedule, with no placeholder text. */
+/** The strap footing sheet carries both pads, the strap, the calc's cover and a PRELIMINARY schedule, with no placeholder text. The total row reads TOTAL and carries no status word: what is preliminary about the
+ * weights is stated in the sheet's note, where a reader meets the reason. */
 class StrapFootingSheetTest {
     @Test
     fun strapFootingSheet_drawsPadsStrapAndSchedule() {
@@ -16,8 +17,11 @@ class StrapFootingSheetTest {
             fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
         )
         val s = DxfExporter().renderToString(d)
-        listOf("1500", "1800", "5000", "700", "TOTAL (PRELIMINARY)", "COVER 60 mm", "CODE COVER NOT VERIFIED", "PROPERTY LINE")
+        listOf("1500", "1800", "5000", "700", "TOTAL", "COVER 60 mm", "CODE COVER NOT VERIFIED", "PROPERTY LINE")
             .forEach { assertTrue(it, s.contains(it)) }
+        // The total row states a quantity, not a status: the word that used to follow it was a verdict on a heading,
+        // and the reason the weights are preliminary is stated in the sheet's own note, not on the row.
+        assertFalse("the total row carries no status word", s.contains("TOTAL (PRELIMINARY)"))
         assertTrue(!s.contains("NOT ASSESSED"))
     }
 

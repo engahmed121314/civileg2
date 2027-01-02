@@ -16,8 +16,10 @@ class SheetColumnsTest {
 
     @Test
     fun `a column holds the line it was derived from, at any denominator`() {
-        // The widest line a panel prints on one line today: a schedule heading at the body size.
-        val widestLine = "TOTAL (PRELIMINARY)"
+        // A line the schedule prints across its first five columns at the body size. It used to be the total's
+        // label, "TOTAL (PRELIMINARY)"; the label now reads TOTAL and states no status, so the line this test derives
+        // the column from is the one the row still prints whole.
+        val widestLine = "TOTAL"
         val column = SheetColumns.panelColumnMm(widestLine.length)
         // The column is derived from the wider of that line and the caption floor, so what it holds is the floor -
         // 48 characters - and the line it was derived from fits inside it. The first cut of this test asserted the
