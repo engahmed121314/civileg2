@@ -211,7 +211,6 @@ class PageArtifactTest {
             k.waitVisible(k.R_("stair_drawing_title"))
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-            val taggedAfter = s.changeMustMoveTags.associateWith { k.tagText(it) }
             k.write("06-input-change.txt",
                 "field=span\nfrom=4.0\nto=5.0\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
@@ -972,9 +971,6 @@ class PageArtifactTest {
             scrollStartPanel(k, toEnd = false)
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
-            // Read before the change, by walking the page to each tag: a row below the fold is not composed until the
-            // page reaches it, so a read that does not look first reports absent for the rows it was written to find.
-            val taggedBefore = s.changeMustMoveTags.associateWith { k.tagText(it) }
             val before = k.screenTexts()
             k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
             val responded = k.textChanged(before, 60000)
@@ -4086,6 +4082,17 @@ class PageArtifactTest {
             }
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
+            // The rows this page declared must move are read from the page itself, by the tag the page puts on the
+            // row, before the change and after it. A row read only after the change cannot tell a move from a row
+            // that was never on the page, and a row named by the words it prints is a fact about today's locale
+            // rather than about the page: DesignResultRow translates its label before drawing it.
+            //
+            // The read walks the page to each tag, because a row below the fold is not composed until the page
+            // reaches it. That leaves the page at the last row it found, and the change is driven by a control that
+            // may sit above it - a press on a control the page has scrolled past lands at coordinates the page no
+            // longer shows - so the page is walked back to the top before anything is set.
+            val taggedBefore = s.changeMustMoveTags.associateWith { k.tagText(it) }
+            if (s.changeMustMoveTags.isNotEmpty()) k.toTop()
             if (tag != null) {
                 setTaggedField(tag, s.changeTo)
             } else if (label != null) {
@@ -4104,6 +4111,11 @@ class PageArtifactTest {
             k.textChanged(beforeLines, 120000)
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            // Read after the 05 dump, not before it: the walk moves the page, and the dump is the artifact that says
+            // what the page showed when the change landed. Then back to the top, for the same reason as the
+            // before-read - the steps after this one press controls, and the read leaves the page at a row.
+            val taggedAfter = s.changeMustMoveTags.associateWith { k.tagText(it) }
+            if (s.changeMustMoveTags.isNotEmpty()) k.toTop()
             val field = tag ?: label ?: pick ?: ""
             // The rows this page declared must move. Read the way the dump is meant to be read: the line under a label
             // is the value that label carries. "Some line changed" is not a test - a page that re-echoed the field it
