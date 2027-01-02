@@ -183,7 +183,7 @@ object WaffleBeamDesign {
         val t = tTotal
         val concrete = (input.lx * input.ly * t - lay.nx * lay.ny * lay.eMm * lay.eMm * input.ribHeight) / 1e9
         notes.add("Concrete takeoff (geometry only): slab volume minus ${lay.nx} x ${lay.ny} voids = ${"%.3f".format(concrete)} m3. Loads use the full-solid thickness envelope, not the lighter volume average.")
-        warnings.add("This page does not produce support-strip reinforcement, anchorage or fabrication lengths. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
+        warnings.add("This page does not produce support-strip reinforcement, anchorage or fabrication lengths, so the BBS and the steel BOQ are withheld. The drawing is still exported as a DXF from the drawing card. The listed checks apply only to simply supported internal ribs and thickness.")
         // Each row is named for what it carries. A row called "flexure and shear" carried flexure alone whenever
         // the shear gate was closed, so the rib row now says flexure, and a shear row exists only where a shear
         // capacity was actually computed.
