@@ -119,34 +119,25 @@ object ElementDxfDrawings {
          * the sheet says which of the two it is instead of printing it as a designed spacing.
          */
         stirrupSpacingNominal: Boolean = false
-    ): DxfDrawable = DxfDrawable { ex ->
+    ): DxfDrawable {
         // The sheet's text belongs to the paper here too. Sized off the beam - depth / 9, clamped to 50..110 model mm -
         // its labels printed at 1.00 to 2.20 mm on paper depending only on how deep the beam was, and the fit chose the
         // denominator from a drawing whose text was never part of the paper. The fit belongs to notes(), and it depends
         // on the text height, so it is solved by iteration the way the column's is: a measuring pass at the height a
         // candidate scale prints, ask notes() what scale that sheet fitted at, repeat until the answer stops moving.
-        // The measuring passes go into scratch exporters that are thrown away.
-        var denominator = SheetPaper.STANDARD_SCALES.first()
-        var settled: Int? = null
-        var tried = 0
-        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
-            val scratch = DxfExporter()
-            val fitted = beamSheetInto(scratch, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * denominator)
-            if (fitted == null) {
-                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
-                denominator = next
-            } else if (fitted == denominator) {
-                settled = fitted
-                break
-            } else {
-                denominator = fitted
-            }
-            tried++
-        }
+        //
+        // The iteration runs once per drawable, not once per draw. It reads nothing but the arguments above - no clock,
+        // no global - so drawing the same drawable a second time settled the same denominator again and threw the same
+        // measuring passes away. The denominator is what is cached; the sheet's own output is not, because the title
+        // block prints the date at draw time and two draws either side of midnight are not the same sheet.
+        val scale = settleDenominator { textHeightMm ->
+            beamSheetInto(DxfExporter(), title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, textHeightMm)
+        } ?: SheetPaper.STANDARD_SCALES.last()
         // No throw: a sheet path that throws produces nothing to measure. When the iteration cannot settle, the sheet
         // is drawn at the smallest standard scale and states it, so the artifact can measure what it got.
-        val scale = settled ?: SheetPaper.STANDARD_SCALES.last()
-        beamSheetInto(ex, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * scale)
+        return DxfDrawable { ex ->
+            beamSheetInto(ex, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * scale)
+        }
     }
 
     /** One pass of [beamSheet] at [textHeightMm] model millimetres per line. Returns the scale notes() fitted it at. */
@@ -2263,27 +2254,46 @@ object ElementDxfDrawings {
          *  price. Null = no stock length, or no lap rule for the selected code: no joint is drawn and no stock line printed,
          *  because there is no cut to state. */
         cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)? = null
-    ): DxfDrawable = DxfDrawable { ex ->
+    ): DxfDrawable {
         // One fit, not two. notes() is the function that fits this sheet to its paper, and it already chooses the
         // denominator from the drawing as it stands at the text height that denominator prints - so the drawing has
         // to be laid out at that height, and the height depends on the denominator. It is solved by iteration
         // instead of guessed: draw a measuring pass, ask notes() what scale that sheet fitted at, and repeat until
         // the answer stops moving. Then draw the sheet that ships, once, at the height it settled on.
         //
-        // The measuring passes go into scratch exporters that are thrown away, so nothing they register reaches the
-        // sheet - no deferred frame, no placed-text box, no queued dimension.
+        // The iteration runs once per drawable, not once per draw: it depends only on the arguments above, so a second
+        // draw settled the same denominator and discarded the same measuring passes. The denominator is what is cached,
+        // not the sheet - its title block prints the date at draw time.
+        val settled = settleDenominator { textHeightMm ->
+            raftSheetInto(DxfExporter(), title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
+                textHeightMm = textHeightMm)
+        }
+        val scale = requireNotNull(settled) {
+            "the raft sheet does not fit A3 at any standard scale: the drawing needs more paper than the largest " +
+                "scale prints, so the sheet is refused rather than printed without a scale"
+        }
+        return DxfDrawable { ex ->
+            raftSheetInto(ex, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
+                textHeightMm = SheetPaper.BODY_TEXT_MM * scale)
+        }
+    }
+
+    /**
+     * The denominator a sheet fits at, solved by iteration: a measuring pass at the height a candidate scale prints,
+     * the scale that pass fitted at, repeated until the answer stops moving. [measure] draws one pass into the exporter
+     * it makes itself and returns the scale that pass fitted at, or null when it fits at no standard scale.
+     *
+     * Returns null when no standard scale settles, and the caller decides what a sheet that does not fit means: the
+     * beam prints at the smallest scale and says so, the raft refuses.
+     */
+    private fun settleDenominator(measure: (textHeightMm: Double) -> Int?): Int? {
         var denominator = SheetPaper.STANDARD_SCALES.first()
         var settled: Int? = null
         var tried = 0
         while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
-            val scratch = DxfExporter()
-            val fitted = raftSheetInto(scratch, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes,
-                cutOf, textHeightMm = SheetPaper.BODY_TEXT_MM * denominator)
+            val fitted = measure(SheetPaper.BODY_TEXT_MM * denominator)
             if (fitted == null) {
-                // notes() found no standard scale for this sheet. Try the next larger denominator: the text gets
-                // smaller with it, so the sheet it has to hold shrinks. There is no second fit and no silent NTS.
-                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
-                denominator = next
+                denominator = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
             } else if (fitted == denominator) {
                 settled = fitted
                 break
@@ -2292,12 +2302,7 @@ object ElementDxfDrawings {
             }
             tried++
         }
-        val scale = requireNotNull(settled) {
-            "the raft sheet does not fit A3 at any standard scale: the drawing needs more paper than the largest " +
-                "scale prints, so the sheet is refused rather than printed without a scale"
-        }
-        raftSheetInto(ex, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
-            textHeightMm = SheetPaper.BODY_TEXT_MM * scale)
+        return settled
     }
 
     /**
