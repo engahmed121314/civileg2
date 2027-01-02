@@ -413,6 +413,12 @@ object ShearWallNoteArabic {
         rule("""^Boundary element \(18\.10\.6\.4\): the zone is not sized and no reason was recorded$""") {
             "عنصر حدي (18.10.6.4): المنطقة لا تُحدد، ولم يُسجل سبب"
         },
+        // The refusal the engine states when its own two numbers meet: a quarter of the zone is the clause's cap on the
+        // hoop pitch, and the page will not state a pitch under 50 mm. The sentence carries the length that fixes it,
+        // so the Arabic carries the same four numbers and the same instruction.
+        rule("""^Boundary element \(18\.10\.6\.4\): the (.+) mm zone entered is designed at (.+) mm, and a quarter of that is (.+) mm, below the (.+) mm pitch this page will not go under, so the element is not sized and its ties are not stated\. Enter a boundary element of at least (.+) mm\.$""") {
+            "العنصر الحدي (18.10.6.4): المنطقة المُدخلة بطول ${it.groupValues[1]} مم تُصمَّم عند ${it.groupValues[2]} مم، وربع ذلك ${it.groupValues[3]} مم، وهو أقل من ${it.groupValues[4]} مم، وهو أقل تباعد لا تنزل تحته هذه الصفحة؛ لذلك لا يُصمَّم العنصر ولا تُذكر كانتاته. أدخل عنصراً حدياً بطول ${it.groupValues[5]} مم على الأقل."
+        },
         rule("""^Boundary element longitudinal steel \(18\.10\.6\.4\): the print sets no minimum for the zone, so none is designed here and the zone carries the distributed vertical steel$""") {
             "التسليح الطولي للعنصر الحدي (18.10.6.4): لا تحدد الطبعة حدًا أدنى للمنطقة، فلا يُصمَّم هنا، وتحمل المنطقة التسليح الرأسي الموزع"
         },
