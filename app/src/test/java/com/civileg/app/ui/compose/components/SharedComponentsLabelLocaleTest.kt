@@ -79,9 +79,18 @@ class SharedComponentsLabelLocaleTest {
         return file.readText(charset = Charsets.UTF_8)
     }
 
+    /**
+     * The text of one declaration: from [marker] to the next top-level `fun`, or to the end of the file.
+     *
+     * It stops at the declaration boundary rather than after a fixed number of characters. A fixed window is a
+     * number the next author has to know: a KDoc added inside a parameter list pushed `AppText(labelText` 228
+     * characters past a 1400-character window, and this test then failed an assertion about code that was still
+     * in the function. The boundary is a fact about the file; the window was a guess.
+     */
     private fun window(source: String, marker: String): String {
         val at = source.indexOf(marker)
         assertTrue("$marker not found in SharedComponents.kt", at >= 0)
-        return source.substring(at, minOf(source.length, at + 1400))
+        val next = source.indexOf("\nfun ", at + marker.length)
+        return source.substring(at, if (next >= 0) next else source.length)
     }
 }
