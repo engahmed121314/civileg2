@@ -19,7 +19,12 @@ import kotlin.math.*
 
 class ECPAdvancedSlab {
     
-    private val baseSlab = ECPSlab()
+    /**
+     * The strip engine the solid, one-way, two-way, flat-plate, flat-slab and precast paths design through. It forms
+     * its own effective depth from its constructor's cover (d = t - cover - db/2), so it is rebuilt for each pass on
+     * the cover this page computed: otherwise the sheet would state a cover the steel was not designed on.
+     */
+    private var baseSlab = ECPSlab()
 
     // The cover loop's bounds. The two starting bars are the minima of the catalogues this class designs from:
     // ECPSlab designs with 8, 10, 12 and 14 mm bars, and the precast path below with 10, 12, 14 and 16 mm.
@@ -167,6 +172,10 @@ class ECPAdvancedSlab {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("slabType", slabType)
         InputGuard.notNull("loadCombination", loadCombination)
+
+        // The strip paths below design through ECPSlab, which builds d from its own cover. Hand it the same number
+        // this pass was computed on, so the depth, the steel and the note all come from one cover.
+        baseSlab = ECPSlab(coverMm)
 
         val warnings = mutableListOf<String>()
         val warningsEn = mutableListOf<String>()

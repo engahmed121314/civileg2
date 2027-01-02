@@ -88,6 +88,21 @@ class ECPAdvancedSlabCoverTest {
     }
 
     @Test
+    fun theSolidPathDesignsOnTheCoverTheSheetStates() {
+        // The strip paths design through ECPSlab, which forms d = t - cover - db/2 from its own cover. Until the cover
+        // was handed to it, a solid slab was designed on ECPSlab's default 20 mm whatever the table said, while the
+        // sheet printed the table's value. Class 4 above 25 N/mm2 is 35 mm against class 1's 20, so the same slab must
+        // come out with 15 mm less effective depth and therefore less shear capacity.
+        val classOne = solid(30.0, EcpExposureClass.FIRST, EcpDurabilityRow.CARBONATION_VERY_DRY)
+        val classFour = solid(30.0, EcpExposureClass.FOURTH, EcpDurabilityRow.CARBONATION_VERY_DRY)
+        assertTrue(
+            "15 mm less effective depth has to lower the shear capacity: class 1 " +
+                "${classOne.flexureResult.shearCapacity} against class 4 ${classFour.flexureResult.shearCapacity}",
+            classFour.flexureResult.shearCapacity < classOne.flexureResult.shearCapacity
+        )
+    }
+
+    @Test
     fun theLayoutMirrorsTheFlexureBarIntoBothLayers() {
         val r = solid(30.0, EcpExposureClass.FIRST, EcpDurabilityRow.CARBONATION_VERY_DRY)
         // The cover loop reads the largest bar in the result, and today that is the flexure bar because
