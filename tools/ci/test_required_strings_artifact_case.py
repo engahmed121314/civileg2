@@ -175,7 +175,33 @@ def main() -> int:
         elif "09-combined-page.txt does not print" not in out:
             failures.append("the second group's failure does not name its artifact: " + out)
 
-        # 8. Negative control: neither a sentence nor a reason is still a failure.
+        # 8. A refused run: the sentence is owed by the refusal document, and a declaration pointed back at the
+        # design report is refused rather than read - the page must not be made to print a report for a design it
+        # refused, which is the fix this rule exists to stop.
+        d = folder(root, "refused-against-report")
+        (d / "02-report.txt").write_text("a design report that should not exist\n" + REFUSAL + "\n", encoding="utf-8")
+        (d / "refused.txt").write_text("status=UNSUPPORTED_CASE\ndocument=08-continuity-report.pdf\n", encoding="utf-8")
+        (d / "07-required-report-strings.txt").write_text(
+            "# strings p must print in the exported report\n" + REFUSAL + "\n", encoding="utf-8")
+        code, out = run(d)
+        if code == 0:
+            failures.append("a refused run accepted a design report as its evidence")
+        elif "refused the design" not in out:
+            failures.append("the refusal rule is not named in the failure: " + out)
+
+        # 9. The same refused run, declaring against the refusal document, passes: the rule is about which file is
+        # owed, not about refusing the sentence.
+        d = folder(root, "refused-against-record")
+        (d / "refused.txt").write_text("status=UNSUPPORTED_CASE\ndocument=08-continuity-report.pdf\n", encoding="utf-8")
+        one_page_pdf(d / "08-continuity-report.pdf", textwrap.wrap(REFUSAL, 78))
+        (d / "07-required-report-strings.txt").write_text(
+            "# strings p must print in the exported report\n# artifact: 08-continuity-report.pdf\n" + REFUSAL + "\n",
+            encoding="utf-8")
+        code, out = run(d)
+        if code != 0:
+            failures.append("a refused run declaring its sentence against the refusal document failed: " + out)
+
+        # 10. Negative control: neither a sentence nor a reason is still a failure.
         d = folder(root, "neither")
         (d / "01-page.txt").write_text("a dump\n", encoding="utf-8")
         code, out = run(d)

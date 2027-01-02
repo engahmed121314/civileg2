@@ -256,6 +256,16 @@ class PageArtifactTest {
                 onPageArtifact = "08-continuous.txt",
                 inReportArtifact = "08-continuity-report.pdf"
             )
+            // The run refused, so this page owes no design report, and the sentence above is owed by the refusal
+            // record instead. Written down where the checker reads it: a page that refuses a design must not be made
+            // to produce a report to satisfy a check, and the gate needs to know which of the two it is looking at.
+            k.write("refused.txt",
+                "status=UNSUPPORTED_CASE\n" +
+                    "reason=" + com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL + "\n" +
+                    "document=08-continuity-report.pdf\n" +
+                    "means=this page refused the design, so it owes no 02-report.pdf; the sentence it owes is read " +
+                    "from the refusal document named above\n"
+            )
         }
 
         // A refused run still hands one thing over: the record of what was entered and what stopped it. That is a

@@ -23,6 +23,14 @@
 #     page's list of editable nodes: an index lands on whichever field happens to be second today, and a
 #     read-only dropdown is an editable node too.
 #
+# A refused design owes no design report. Where a case drives a page into a state the page refuses - a
+# declared continuity with no analysis model behind it, a type the lane does not carry - the page's answer
+# is the refusal record, and that document is the evidence: the sentence the case requires is read from it,
+# by name, through the "# artifact:" line in 07-required-report-strings.txt. The page must not be made to
+# print a report for a design it refused in order to satisfy this gate, and the checker refuses a report-side
+# declaration pointed back at 02-report.txt on a run that wrote refused.txt. The sentence itself is not
+# weakened for a refusal: it is the same sentence, owed by the other document.
+#
 # What a scripted sheet does not establish. A page's sheet can now be rendered to a real DXF without a device, and the
 # paper and overlap checkers run on that file. That is worth having, and it is worth exactly what a reader knows it did
 # not measure, so the limits are stated here, in the file that says what the gate establishes:

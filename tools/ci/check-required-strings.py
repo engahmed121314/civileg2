@@ -91,8 +91,18 @@ def check(folder: Path) -> int:
         declarations(folder / "07-required-strings.txt", PAGE_ARTIFACT, False)
         + declarations(folder / "07-required-report-strings.txt", REPORT_ARTIFACT, True)
     )
+    refused = folder / "refused.txt"
     for artifact, sentence, is_report in declared:
         count += 1
+        # A refused design owes no design report: its evidence is the refusal record, and the sentence it owes is
+        # read from that document. A declaration pointed back at the report on a refused run would be the gate
+        # asking a page to print a report for a design it refused - the defect this rule exists to stop - so it is
+        # an error here rather than a missing string below.
+        if is_report and refused.is_file() and artifact == REPORT_ARTIFACT:
+            missing.append(
+                f"{artifact} is a design report, and this run refused the design (refused.txt): the sentence is "
+                f"owed by the refusal document named there, not by a report the page must not produce: {sentence}")
+            continue
         text, problem = text_of(folder, artifact)
         if problem is not None:
             missing.append(f"{problem}, so this string could not be read: {sentence}")
