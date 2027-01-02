@@ -206,7 +206,7 @@ class ECPAdvancedSlab {
         // member, and a strip whose declarations are still incomplete, reports no number and no verdict: the reason
         // goes in the notes, and nothing is added to the missing-input list, so an optional check never holds the
         // page back.
-        val deflection = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability)
+        val deflection = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability, coverMm)
         val deflectionCheck = deflection.check
         codeNotes.addAll(deflection.notes)
         // The section at the drop edge is a second critical section, not a detail of the column section: the slab is
@@ -901,7 +901,8 @@ class ECPAdvancedSlab {
         deadLoad: Double,
         liveLoad: Double,
         flexure: SlabDesignResult,
-        declarations: EcpStripServiceability.Declarations?
+        declarations: EcpStripServiceability.Declarations?,
+        coverMm: Double
     ): Deflection {
         // Optional, and switched off: nothing is reported for a member the page could compute. A member the page
         // has no model for still says so, because that absence is a fact about the page and not a choice the user
@@ -921,7 +922,7 @@ class ECPAdvancedSlab {
         // ECP text: cracked section, Eq 4-70 to 4-73, live deflection by Eq 4-77, limits 4-78 and 4-79, incremental
         // 4-80.
         if (slab is SlabType.OneWay && slab.endCondition == EdgeCondition.SIMPLY_SUPPORTED) {
-            return checkOneWayStripDeflection(slab, fcu, fy, deadLoad, liveLoad, flexure, declarations)
+            return checkOneWayStripDeflection(slab, fcu, fy, deadLoad, liveLoad, flexure, declarations, coverMm)
         }
         // Everything else has no sourced model on this page, so it reports no number rather than an estimate.
         return Deflection(null, listOf(DEFLECTION_NO_MODEL_EN + slab.displayName + ".", DEFLECTION_NO_MODEL_AR))
@@ -943,7 +944,8 @@ class ECPAdvancedSlab {
         deadLoad: Double,
         liveLoad: Double,
         flexure: SlabDesignResult,
-        declarations: EcpStripServiceability.Declarations
+        declarations: EcpStripServiceability.Declarations,
+        coverMm: Double
     ): Deflection {
         val spanMm = slab.span * 1000.0 // the page's span is axis to axis, in metres
 
