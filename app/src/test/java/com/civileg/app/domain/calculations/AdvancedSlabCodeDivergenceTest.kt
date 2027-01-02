@@ -9,6 +9,16 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2, which is the case the old hard-coded 20 mm was silently assuming.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 class AdvancedSlabCodeDivergenceTest {
 
@@ -43,7 +53,10 @@ class AdvancedSlabCodeDivergenceTest {
         val dl = 4.0
         val ll = 3.0
 
-        val ecpRes = ecpEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE)
+        val ecpRes = ecpEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         val aciRes = aciEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE)
         val sbcRes = sbcEngine.designSlab(slabType, fcu, fy, dl, ll, null, LoadCombination.DEAD_LIVE, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15)
 
@@ -72,7 +85,10 @@ class AdvancedSlabCodeDivergenceTest {
     fun `a flat plate prints its own concrete in both engines`() {
         val plate = SlabType.FlatPlate(thickness = 400.0, panelLength = 6.0, panelWidth = 7.5, columnSize = 500.0)
         val expected = 6.0 * 7.5 * 400.0 / 1000.0   // 18.0 m3
-        val ecp = ecpEngine.designSlab(plate, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val ecp = ecpEngine.designSlab(plate, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         val aci = aciEngine.designSlab(plate, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
         assertEquals("ECP flat plate concrete: actual ${ecp.concreteVolume} against expected $expected",
             expected, ecp.concreteVolume, 1e-9)
@@ -88,7 +104,10 @@ class AdvancedSlabCodeDivergenceTest {
             supportConditions = supportConditions
         )
         val expected = 6.0 * 7.5 * 200.0 / 1000.0   // 9.0 m3
-        val ecp = ecpEngine.designSlab(pt, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val ecp = ecpEngine.designSlab(pt, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         val aci = aciEngine.designSlab(pt, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
         assertEquals("ECP post-tensioned concrete: actual ${ecp.concreteVolume} against expected $expected",
             expected, ecp.concreteVolume, 1e-9)
@@ -103,7 +122,10 @@ class AdvancedSlabCodeDivergenceTest {
             prestressType = PrestressType.PRETENSIONED
         )
         val expected = 6.0 * 1.2 * 250.0 / 1000.0   // 1.8 m3
-        val ecp = ecpEngine.designSlab(plank, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val ecp = ecpEngine.designSlab(plank, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         assertEquals("ECP precast concrete: actual ${ecp.concreteVolume} against expected $expected",
             expected, ecp.concreteVolume, 1e-9)
     }

@@ -6,6 +6,16 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.SlabType
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2, which is the case the old hard-coded 20 mm was silently assuming.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * A flat slab's concrete is its geometry: the panel area times its thickness, plus the drops' own volume.
@@ -26,7 +36,10 @@ class SlabDropVolumeTest {
 
     @Test
     fun `ECP and ACI print the same drop volume for the same geometry`() {
-        val ecp = ECPAdvancedSlab().designSlab(slab, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val ecp = ECPAdvancedSlab().designSlab(slab, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         val aci = ACIAdvancedSlab(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER).designSlab(slab, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
         assertEquals("ECP flat slab concrete: actual ${ecp.concreteVolume} against expected 9.4",
             9.4, ecp.concreteVolume, 1e-9)

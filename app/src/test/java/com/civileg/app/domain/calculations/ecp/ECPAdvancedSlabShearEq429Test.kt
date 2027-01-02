@@ -7,6 +7,17 @@ import com.civileg.app.domain.entities.SlabType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * ECP 203-2025 Eq 4-29: the concrete shear stress of a slab is qcu = 0.16 sqrt(fcu/gc), concrete only.
@@ -36,7 +47,9 @@ class ECPAdvancedSlabShearEq429Test {
             deadLoad = 4.0,
             liveLoad = 3.0,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
         )
         return result.shearCheck.shearCapacity
     }

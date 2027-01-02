@@ -244,6 +244,11 @@ private class AdvancedFormState {
     // The SBC 304-CR-18 Table 20.6.1.3.1 row the slab is covered by. The engines pick no row and hold no cover
     // of their own, so this is the only place the exposure is stated, and both the SBC and the ACI page read it.
     var slabCoverRow by mutableStateOf(SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER)
+    // ECP reads a slab's cover from the exposure class of its tension surface (Table 4-11) and from fcu in Table 4-13,
+    // and clause 2-4-3-2-7 floors it at Tables 2-21 to 2-23. Neither is preselected: a pre-filled class would put the
+    // hard-coded 20 mm back through the UI, so both start null and the ECP design refuses until they are chosen.
+    var slExposureClass by mutableStateOf<EcpExposureClass?>(null)
+    var slDurabilityRow by mutableStateOf<EcpDurabilityRow?>(null)
     var slabKind by mutableStateOf(SlabKind.SOLID)
     var slabCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
     var slWaffleMoment by mutableStateOf("")
@@ -417,7 +422,7 @@ private fun AdvancedFormState.columnSignature() = inputSignature(
 
 private fun AdvancedFormState.slabSignature(): String {
     val base = inputSignature(
-        slabCode, slabKind, slabCombo, slabCoverRow, slFcu, slFy, slDead, slLive, slThickness,
+        slabCode, slabKind, slabCombo, slabCoverRow, slExposureClass, slDurabilityRow, slFcu, slFy, slDead, slLive, slThickness,
         slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
         slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
         slEdge, slTwoSpans, slAdjacentSpans, slDropPanel, slColCapital, slTendon, slPrestressForce,
@@ -761,6 +766,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.slabCode) {
                 DesignCode.ECP -> ECPAdvancedSlab().designSlab(
                     type, fcu, fy, dead, live, null, form.slabCombo,
+                    requireEcpExposureClass(form.slExposureClass),
+                    requireEcpDurabilityRow(form.slDurabilityRow),
                     // Deflection is optional: with the switch off nothing is declared, so the check does not run,
                     // prints no verdict, and the page is complete without it.
                     if (form.slDeflectionOn) EcpStripServiceability.Declarations(
@@ -2121,6 +2128,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             Spacer(Modifier.height(4.dp))
             AppText(form.slabCoverRow.noteEn)
             Spacer(Modifier.height(4.dp))
+        }
+        // ECP: the class of the tension surface and the durability row, both of the print's own rows and neither
+        // preselected. The design refuses until both are chosen, which is the same rule the column door follows.
+        if (form.slabCode == DesignCode.ECP) {
+            Spacer(Modifier.height(8.dp))
+            AppText("Exposure class of the tension surface, ECP 203 Table 4-11")
+            Spacer(Modifier.height(4.dp))
+            CodeChips(
+                options = EcpExposureClass.entries,
+                selected = form.slExposureClass,
+                label = { c -> "${c.number} - " + if (com.civileg.app.utils.LocaleHelper.isArabic()) c.labelAr else c.labelEn },
+                onSelected = { form.slExposureClass = it }
+            )
+            EcpDurabilityTable.entries.forEach { table ->
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    "Cover: Table ${table.number}, " + if (com.civileg.app.utils.LocaleHelper.isArabic()) table.titleAr else table.titleEn,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                CodeChips(
+                    options = EcpDurabilityRow.entries.filter { it.table == table },
+                    selected = form.slDurabilityRow,
+                    label = { row -> "${row.coverMm.toInt()} mm - " + if (com.civileg.app.utils.LocaleHelper.isArabic()) row.labelAr else row.labelEn },
+                    onSelected = { form.slDurabilityRow = it }
+                )
+            }
         }
     }
     if (form.slabCode == DesignCode.SBC) {

@@ -8,6 +8,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * The punching capacity of the column section comes from the shared Eq 4-46 helper, so the 1.70 N/mm2 ceiling applies.
@@ -22,7 +33,9 @@ class ECPAdvancedSlabPunchingCeilingTest {
         val slab = SlabType.FlatPlate(thickness = 200.0, panelLength = 6.0, panelWidth = 6.0, columnSize = 400.0)
         val r = engine.designSlab(
             slabType = slab, fcu = fcu, fy = 420.0, deadLoad = 2.0, liveLoad = 3.0,
-            inventory = null, loadCombination = LoadCombination.DEAD_LIVE
+            inventory = null, loadCombination = LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
         )
         val punching = r.punchingShearCheck ?: error("the flat plate section must be checked")
         assertEquals("perimeter", 2280.0, punching.criticalPerimeter, 0.5)

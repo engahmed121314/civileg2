@@ -7,6 +7,17 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * The defects QA read in ECPAdvancedSlab: the negative punching demand (item 1), the precast span direction and units
@@ -18,7 +29,10 @@ class ECPAdvancedSlabDefectsTest {
     private fun supports(e: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED) = SlabSupportConditions(e, e, e, e)
 
     private fun design(slab: SlabType, fcu: Double = 30.0, dead: Double = 6.0, live: Double = 3.0) =
-        engine.designSlab(slab, fcu, 420.0, dead, live, null, LoadCombination.DEAD_LIVE)
+        engine.designSlab(slab, fcu, 420.0, dead, live, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
 
     // ---------- item 1: punching ----------
 
@@ -120,7 +134,9 @@ class ECPAdvancedSlabDefectsTest {
         // The bare 0.15 per cent that stood here gave 37.5, which is 40 per cent of the clause.
         val mild = engine.designSlab(
             SlabType.Hordi(250.0, 100.0, 500.0, 400.0, 150.0, 1.0, supports()),
-            25.0, 240.0, 1.0, 1.0, null, LoadCombination.DEAD_LIVE
+            25.0, 240.0, 1.0, 1.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
         )
         assertTrue("mild steel needs 62.5 mm2, the design asked ${mild.flexureResult.requiredReinforcement}",
             mild.flexureResult.requiredReinforcement >= 62.5 - 1e-6)
@@ -130,7 +146,9 @@ class ECPAdvancedSlabDefectsTest {
         // the two. The equality is exact: requiredReinforcement is the required area before any bar is chosen.
         val high = engine.designSlab(
             SlabType.Hordi(250.0, 100.0, 500.0, 400.0, 150.0, 1.0, supports()),
-            25.0, 420.0, 1.0, 1.0, null, LoadCombination.DEAD_LIVE
+            25.0, 420.0, 1.0, 1.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
         )
         assertEquals(37.5, high.flexureResult.requiredReinforcement, 1e-6)
         assertTrue("mild steel must ask for more than high grade on the same rib",

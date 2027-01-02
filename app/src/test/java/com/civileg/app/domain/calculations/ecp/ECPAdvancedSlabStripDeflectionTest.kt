@@ -7,6 +7,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+
+/**
+ * ECP 203-2025 Table 4-13, exposure class 1 with the very-dry carbonation row of Table 2-21: 20 mm of cover at fcu
+ * above 25 N/mm2. That is the case the old hard-coded 20 mm was silently assuming, so it is named here once and
+ * every number in this file is stated on it. A test about another class states its own.
+ */
+private val EXPOSURE_CLASS = EcpExposureClass.FIRST
+private val DURABILITY_ROW = EcpDurabilityRow.CARBONATION_VERY_DRY
+
 
 /**
  * Deflection is optional. With nothing declared it does not run: no row, no verdict, nothing in the missing-input
@@ -19,7 +30,9 @@ class ECPAdvancedSlabStripDeflectionTest {
     private val engine = ECPAdvancedSlab()
 
     private fun oneWay(declarations: EcpStripServiceability.Declarations?) = engine.designSlab(
-        SlabType.OneWay(200.0, 6.0, 1.0), 30.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE, declarations
+        SlabType.OneWay(200.0, 6.0, 1.0), 30.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE, serviceability = declarations,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
     )
 
     private fun supports() = SlabSupportConditions(
@@ -73,28 +86,40 @@ class ECPAdvancedSlabStripDeflectionTest {
 
     @Test
     fun aSolidSlabReportsNoDeflectionNumber() {
-        val r = engine.designSlab(SlabType.Solid(200.0, 6.0, 6.0, supports()), 30.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE, declarations)
+        val r = engine.designSlab(SlabType.Solid(200.0, 6.0, 6.0, supports()), 30.0, 420.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE, serviceability = declarations,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         assertNull(r.deflectionCheck)
         assertTrue(r.codeNotes.any { it.contains("Deflection is not computed for Solid Slab") })
     }
 
     @Test
     fun aTwoWaySlabReportsNoDeflectionNumber() {
-        val r = engine.designSlab(SlabType.TwoWay(200.0, 5.0, 6.0, supports()), 25.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE, declarations)
+        val r = engine.designSlab(SlabType.TwoWay(200.0, 5.0, 6.0, supports()), 25.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE, serviceability = declarations,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         assertNull(r.deflectionCheck)
         assertTrue(r.warnings.none { it.contains("eflection") })
     }
 
     @Test
     fun aTwoWaySlabWithTheSwitchOffStillSaysWhyThereIsNoNumber() {
-        val r = engine.designSlab(SlabType.TwoWay(200.0, 5.0, 6.0, supports()), 25.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE)
+        val r = engine.designSlab(SlabType.TwoWay(200.0, 5.0, 6.0, supports()), 25.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         assertNull(r.deflectionCheck)
         assertTrue(r.codeNotes.any { it.contains("Deflection is not computed for Two-Way") })
     }
 
     @Test
     fun aContinuousOneWaySlabReportsNoDeflectionNumber() {
-        val r = engine.designSlab(SlabType.OneWay(200.0, 6.0, 1.0, EdgeCondition.CONTINUOUS), 30.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE, declarations)
+        val r = engine.designSlab(SlabType.OneWay(200.0, 6.0, 1.0, EdgeCondition.CONTINUOUS), 30.0, 420.0, 4.0, 2.0, null, LoadCombination.DEAD_LIVE, serviceability = declarations,
+        exposureClass = EXPOSURE_CLASS,
+        durability = DURABILITY_ROW
+    )
         assertNull(r.deflectionCheck)
     }
 }
