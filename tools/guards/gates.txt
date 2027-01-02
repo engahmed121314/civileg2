@@ -48,3 +48,5 @@ tools/guards/test_entry_points_case.py
 # directions, including the one that bit twice: a page the matrix runs with no contract line, which fails at run
 # time with exit 6 and until now had nothing running the test that would have caught it before the run.
 tools/ci/test_page_contract_not_run_case.py
+tools/guards/no_arabic_indic_digits.py
+tools/guards/test_no_arabic_indic_digits_case.py
