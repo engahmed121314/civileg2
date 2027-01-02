@@ -1844,22 +1844,13 @@ class DxfExporter {
         /** One colour per row, or null for the layer's own colour; the row's text carries it. */
         rowColours: List<Int?> = emptyList()
     ): Double {
-        val glyphWidth = 0.62
         // A header written over two lines is measured by its longest line, not by the joined string: the column has to
-        // hold the words it actually prints.
+        // hold the words it actually prints. How the columns are proportioned is the writer's convention; how wide the
+        // ink draws is the renderer's measurement, and DxfTableFit keeps the two apart so a cell is set to a height its
+        // column can actually hold.
         val headerText = headers.map { it.split('\n') }
-        val natural = DoubleArray(headers.size) { c ->
-            val longest = (headerText[c] + rows.map { it.getOrElse(c) { "" } }).maxOf { it.length }
-            longest * glyphWidth * textHeight + textHeight * 1.4
-        }
-        val sum = natural.sum().coerceAtLeast(1.0)
-        val widths = DoubleArray(headers.size) { natural[it] * totalWidth / sum }
-        val colX = DoubleArray(headers.size)
-        var cursor = x
-        for (c in headers.indices) {
-            colX[c] = cursor
-            cursor += widths[c]
-        }
+        val widths = DxfTableFit.columnWidths(headerText, rows, textHeight, totalWidth)
+        val colX = DxfTableFit.columnOrigins(widths, x)
         val bottom = topY - rowHeight * (rows.size + headerLines)
         addLine2D(x, topY, x + totalWidth, topY, layer)
         for (r in 0 until rows.size + headerLines) addLine2D(x, topY - rowHeight * r, x + totalWidth, topY - rowHeight * r, layer)
@@ -1867,8 +1858,7 @@ class DxfExporter {
         addLine2D(x + totalWidth, topY, x + totalWidth, bottom, layer)
         for (c in 1 until headers.size) addLine2D(colX[c], topY, colX[c], bottom, layer)
 
-        fun fit(value: String, column: Int): Double =
-            minOf(textHeight, (widths[column] - textHeight * 0.6) / (value.length.coerceAtLeast(1) * glyphWidth))
+        fun fit(value: String, column: Int): Double = DxfTableFit.fitHeight(value, widths[column], textHeight)
 
         headerText.forEachIndexed { c, lines ->
             lines.forEachIndexed { k, line ->
