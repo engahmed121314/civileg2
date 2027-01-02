@@ -123,7 +123,7 @@ class ECPAdvancedSlabCoverTest {
         val r = solid(30.0, EcpExposureClass.SECOND, EcpDurabilityRow.CARBONATION_VERY_DRY)
         val line = r.codeNotes.firstOrNull { it.startsWith("Cover ") }
             ?: error("no cover line on the result: " + r.codeNotes)
-        assertTrue("the line names the table it came from", line.contains("ECP 203-2025 Table 4-13"))
+        assertTrue("the line names the table it came from", line.contains("ECP 203 Table 4-13"))
         assertTrue("the line names the class", line.contains("exposure class 2"))
         assertTrue("the line names the bar it was computed on", line.contains("largest bar"))
         // The bound is three. It is a guard rather than a live path: the cover is max(table, durability, bar) and
