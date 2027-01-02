@@ -37,6 +37,15 @@ cannot be placed by that key, so it is reported as a page-edge box rather than d
 clips at the media box and drops a word that sits wholly outside it, so what this sees is the
 overhang, not text placed entirely off the sheet.
 
+A note over the drawing is the other half, and it is judged by the strike-through rule the app already states:
+OfficeDrawingStandard.TextStrikeThrough, which DxfExporter applies when it places a string. The string's box is
+inset by EDGE_BAND of its height on every side and a drawn stroke is through the string only when the chord it
+cuts inside that glyph box is at least max(MIN_CROSSED_MM, MIN_CROSSED_SHARE of the crossed dimension). A line
+along the box's edge frames the string; one that clips its margin is not a strike-through; and a diagonal whose
+box swallows a note while its stroke passes clear of it is neither. The band percentage this checker used to
+decide on is still printed beside every verdict, with its units and its denominator, so a reader can see what
+the old rule saw without running the gate again. Filled geometry keeps the box rule at MIN_GEOMETRY_PCT.
+
 What this does not see: HATCH. A hatch keeps its boundary in a path-type flag rather than in a block, neither
 app parser draws it, and this checker does not read it - so hatching is uncovered by design, not by accident.
 
@@ -48,6 +57,7 @@ not open was never checked, and a caller that treats it as clean is reporting a 
 different fixes, and a caller that sees one number for both fixes neither.
 """
 import hashlib
+import math
 import re
 import subprocess
 import sys
@@ -57,6 +67,15 @@ from pathlib import Path
 
 ADVANCE = 0.62          # SheetText.ADVANCE_PER_HEIGHT: width of a character per unit of text height
 MIN_OVERLAP_PCT = 15.0  # shared area over the smaller box; below this two boxes are touching, not stacked
+MIN_GEOMETRY_PCT = 5.0  # the same rule for FILLED geometry only; a stroke is judged by the strike-through rule
+# The strike-through rule, as the app states it once and reads in two places: OfficeDrawingStandard.TextStrikeThrough,
+# which DxfExporter uses when it places a string. Two implementations on purpose - a gate that shared its code with
+# the thing it checks would not be a gate - but one rule, and these are its numbers, copied rather than reinterpreted:
+# the box is inset by EDGE_BAND of the string's HEIGHT on every side, and a segment counts only when the chord it cuts
+# inside that inset box is at least max(MIN_CROSSED_MM, MIN_CROSSED_SHARE of the box's crossed dimension).
+EDGE_BAND = 0.12
+MIN_CROSSED_MM = 8.0
+MIN_CROSSED_SHARE = 0.2
 PAGE_EDGE_TOL = 1.0     # points a PDF box may hang past its page edge before it is reported
 SCHEDULE_LAYER = re.compile(r"(?i)bbs|schedule|table")
 TOTAL_ROW = re.compile(r"(?i)\btotal\b|grand\s*total|الإجمالي|اجمالي")
@@ -375,8 +394,86 @@ def boxes_tie(dxf, boxes):
     return None
 
 
-def dxf_drawing_boxes(path):
-    """Bounding boxes of the drawn geometry, so a note can be checked against the drawing itself."""
+class Drawn:
+    """One drawn entity: the box it occupies, and the stroke it inks when it is a stroke.
+
+    segments is None for filled geometry, which is measured by its box, and a list of (x0, y0, x1, y1) for a
+    stroke, which is measured by the segments themselves. The distinction is the whole of this rule: a LINE's box
+    is the area the stroke passes through, not the area it covers, so a long diagonal across a sheet has a box that
+    swallows half the page while it inks a 1 mm line through it.
+    """
+
+    __slots__ = ("kind", "box", "where", "segments")
+
+    def __init__(self, kind, b, where, segments=None):
+        self.kind = kind
+        self.box = b
+        self.where = where
+        self.segments = segments
+
+
+def arc_segments(cx, cy, r, start_deg, end_deg, step_deg=3.0):
+    """A circle or an arc as chords, at [step_deg].
+
+    A curve is a stroke like a line, and its box is the area it passes through - the whole disc for a circle. Chords
+    are an approximation of the curve, and a stated one: at 3 degrees the sagitta on a 30 mm circle is under 0.01 mm,
+    which is far inside the millimetres this checker reports in. Nothing here decides a verdict by a fraction of a
+    millimetre.
+    """
+    span = end_deg - start_deg
+    if span <= 0:
+        span += 360.0
+    steps = max(1, int(abs(span) / step_deg))
+    out = []
+    px = py = None
+    for i in range(steps + 1):
+        a = math.radians(start_deg + span * i / steps)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        if px is not None:
+            out.append((px, py, x, y))
+        px, py = x, y
+    return out
+
+
+def segment_in_box(x0, y0, x1, y1, b):
+    """(length inside the box, the part that is inside) for a segment, by Liang-Barsky.
+
+    Zero length means the segment does not enter the box: it may touch an edge or pass beside it, and neither of
+    those strikes the text inside. This is the test the box rule could not make - the two rectangles of the
+    flat_slab pair intersected over 11.6 per cent of the note while both diagonals of the line's box run clear of the
+    note's band by 181 mm at their nearest point.
+    """
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - b[0]), (dx, b[2] - x0), (-dy, y0 - b[1]), (dy, b[3] - y0)):
+        if p == 0:
+            if q < 0:
+                return 0.0, None
+        else:
+            t = q / p
+            if p < 0:
+                if t > t1:
+                    return 0.0, None
+                if t > t0:
+                    t0 = t
+            else:
+                if t < t0:
+                    return 0.0, None
+                if t < t1:
+                    t1 = t
+    if t1 <= t0:
+        return 0.0, None
+    length = math.hypot(dx * (t1 - t0), dy * (t1 - t0))
+    return length, (x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1)
+
+
+def dxf_drawing_shapes(path):
+    """The drawn geometry, as the box it occupies and the stroke it inks, so a note is checked against the drawing.
+
+    A stroke is read as segments; filled geometry keeps its box. LWPOLYLINE and POLYLINE are named in the entity
+    filter and produce nothing - they are still not read, which is a gap this function does not close and the module
+    docstring says so, because a shape that produces no entry reads exactly like a shape that was measured and clean.
+    """
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     pairs = []
     i = 0
@@ -399,17 +496,94 @@ def dxf_drawing_boxes(path):
             if c not in ent:
                 ent[c] = v
             idx += 1
+        where = f"{path.name}:{start} ({kind})"
         try:
             if kind == "LINE":
                 x0, y0 = float(ent.get("10", "0")), float(ent.get("20", "0"))
                 x1, y1 = float(ent.get("11", "0")), float(ent.get("21", "0"))
-                out.append((box(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)),
-                            f"{path.name}:{start} ({kind})"))
-            elif kind in ("CIRCLE", "ARC"):
+                out.append(Drawn(kind, box(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)), where,
+                                 [(x0, y0, x1, y1)]))
+            elif kind == "CIRCLE":
                 cx, cy, r = float(ent.get("10", "0")), float(ent.get("20", "0")), float(ent.get("40", "0"))
-                out.append((box(cx - r, cy - r, 2 * r, 2 * r), f"{path.name}:{start} ({kind})"))
+                out.append(Drawn(kind, box(cx - r, cy - r, 2 * r, 2 * r), where, arc_segments(cx, cy, r, 0.0, 360.0)))
+            elif kind == "ARC":
+                cx, cy, r = float(ent.get("10", "0")), float(ent.get("20", "0")), float(ent.get("40", "0"))
+                a0 = float(ent.get("50", "0"))
+                a1 = float(ent.get("51", "360"))
+                out.append(Drawn(kind, box(cx - r, cy - r, 2 * r, 2 * r), where, arc_segments(cx, cy, r, a0, a1)))
         except ValueError:
             continue
+    return out
+
+
+def glyph_box(b):
+    """The part of a string's box that is glyph, by the app's own rule: the box inset by EDGE_BAND of its height.
+
+    The band is a fraction of the string's HEIGHT on every side, not of its length: a skim is a fraction of the glyph,
+    and read as a share of the box width it stops being a skim on a long label. On the flat slab's 3689 mm strip
+    labels that is what blanked 443 mm at each end.
+    """
+    band = EDGE_BAND * (b[3] - b[1])
+    return (b[0] + band, b[1] + band, b[2] - band, b[3] - band)
+
+
+def strike_through(note_box, shape):
+    """Whether a drawn entity is drawn THROUGH the string, with the numbers behind the answer.
+
+    Returns (struck, chord_mm, threshold_mm, crossed_mm, band_pct).
+
+    A stroke is measured as the chords it cuts inside the string's glyph box, and it is through only when one of them
+    is at least max(MIN_CROSSED_MM, MIN_CROSSED_SHARE of the crossed dimension) - the app's rule, which the exporter
+    applies when it places a string. A line along the box's edge frames the string; one that clips its margin is not a
+    strike-through; a diagonal whose box swallows a note but whose stroke passes 200 mm clear of it is neither.
+
+    band_pct is the number this checker used to decide on, kept as information: the shared area of the entity's box
+    and the note's, over the note's own band. It is printed beside every verdict so a reader can see what the old
+    rule saw without running the gate again.
+    """
+    nx0, ny0, nx1, ny1 = note_box
+    note_area = (nx1 - nx0) * (ny1 - ny0)
+    lb = (shape.box[0] - 0.5, shape.box[1] - 0.5, shape.box[2] + 0.5, shape.box[3] + 0.5)
+    ix = min(nx1, lb[2]) - max(nx0, lb[0])
+    iy = min(ny1, lb[3]) - max(ny0, lb[1])
+    band_pct = 100.0 * (ix * iy) / note_area if ix > 0 and iy > 0 and note_area > 0 else 0.0
+
+    if shape.segments is None:
+        # Filled geometry: box overlap is the thing itself, so the band rule stands, unchanged.
+        return band_pct >= MIN_GEOMETRY_PCT, 0.0, 0.0, 0.0, band_pct
+
+    gb = glyph_box(note_box)
+    if gb[2] <= gb[0] or gb[3] <= gb[1]:
+        return False, 0.0, 0.0, 0.0, band_pct
+    best = None  # (chord, threshold, crossed) for the segment that cuts the most, so the report can say what the
+    # threshold was even when nothing was cut: "0.0 mm against a 0.0 mm threshold" reads as a rule that cannot fire.
+    for x0, y0, x1, y1 in shape.segments:
+        chord, _part = segment_in_box(x0, y0, x1, y1, gb)
+        crossed = (gb[2] - gb[0]) if abs(x1 - x0) >= abs(y1 - y0) else (gb[3] - gb[1])
+        threshold = max(MIN_CROSSED_MM, MIN_CROSSED_SHARE * crossed)
+        if chord >= threshold:
+            return True, chord, threshold, crossed, band_pct
+        if best is None or chord > best[0]:
+            best = (chord, threshold, crossed)
+    if best is None:
+        return False, 0.0, 0.0, 0.0, band_pct
+    return False, best[0], best[1], best[2], band_pct
+
+
+def notes_over_drawing(items, shapes):
+    """(struck, note, shape, chord, threshold, crossed, band_pct) for every note a drawn entity comes near.
+
+    Near means the entity's box reaches the note's box at all - the same candidate set the band rule had, so the
+    numbers printed for a note are comparable with the ones this checker printed before the rule changed. Whether
+    any of them is a finding is the strike-through rule's answer, and only the struck ones decide the verdict.
+    """
+    out = []
+    for note in [it for it in items if it.is_note]:
+        for shape in shapes:
+            struck, chord, threshold, crossed, band_pct = strike_through(note.box, shape)
+            if band_pct <= 0.0 and chord <= 0.0:
+                continue
+            out.append((struck, note, shape, chord, threshold, crossed, band_pct))
     return out
 
 
@@ -696,39 +870,34 @@ def report(path):
             print_pairs("other", others)
         # A note laid over the drawing is the other half of the question, and only the DXF can answer
         # it: a PDF carries no geometry a text extractor can see.
-        drawn = dxf_drawing_boxes(path)
-        over = []
-        for note in [it for it in items if it.is_note]:
-            for b, where in drawn:
-                # A drawn line has no area, so the shared-area metric says nothing about it. What
-                # matters is how much of the note's own band the drawing cuts through: the line is
-                # given a half-unit of stroke on each side and the intersection is measured against
-                # the note box.
-                lb = (b[0] - 0.5, b[1] - 0.5, b[2] + 0.5, b[3] + 0.5)
-                ix = min(note.box[2], lb[2]) - max(note.box[0], lb[0])
-                iy = min(note.box[3], lb[3]) - max(note.box[1], lb[1])
-                if ix > 0 and iy > 0:
-                    note_area = (note.box[2] - note.box[0]) * (note.box[3] - note.box[1])
-                    pct = 100.0 * (ix * iy) / note_area if note_area > 0 else 0.0
-                    if pct >= 5.0:
-                        over.append((pct, note, b, where))
-        if not over:
+        near = notes_over_drawing(items, dxf_drawing_shapes(path))
+        over = [n for n in near if n[0]]
+        if not near:
             print("notes over the drawing: none")
         else:
-            for pct, note, b, where in over[:20]:
-                # The same rule as a text pair: name the line, place it, and say how much of it the drawing cuts
-                # through. A percentage without a box is a finding the reader has to go and find himself.
+            for struck, note, shape, chord, threshold, crossed, band_pct in near[:20]:
                 nx0, ny0, nx1, ny1 = note.box
-                print(f"notes over the drawing: {pct:.0f}% of the note  {note.text[:70]!r}")
+                b = shape.box
+                verdict = "STRUCK" if struck else "not struck"
+                print(f"notes over the drawing: {verdict}  {note.text[:70]!r}")
+                # The number the old rule decided on, with its units and its denominator, so a reader can see what
+                # this gate saw without running it again - and so the two rules can be compared on one line.
+                print(f"    box overlap {band_pct:.1f}% of the note's band (shared area over the note's own box)")
+                if shape.segments is None:
+                    print(f"    filled geometry: the box rule decides at {MIN_GEOMETRY_PCT:.0f}%")
+                else:
+                    print(f"    a drawn {shape.kind}: {chord:.1f} mm of chord inside the glyph box, against a "
+                          f"{threshold:.1f} mm threshold (crossed dimension {crossed:.1f} mm, edge band "
+                          f"{EDGE_BAND * (ny1 - ny0):.1f} mm = {EDGE_BAND:.0%} of the height)")
                 print(f"    note at ({nx0:.1f}, {ny0:.1f}) box {nx1 - nx0:.1f} x {ny1 - ny0:.1f} mm")
                 print(f"    drawn geometry at ({b[0]:.1f}, {b[1]:.1f}) box {b[2] - b[0]:.1f} x {b[3] - b[1]:.1f} mm")
                 print(f"    {note.where}")
-                print(f"    {where}")
+                print(f"    {shape.where}")
         # Every pair, not the notes and the total row: a short label stacked on another short label is the same
         # defect as a note stacked on a note, and it is the shape that got through. The four stacks on the beam
         # sheet were all shorter than NOTE_MIN_CHARS and none was a total row, so they printed as "other" and the
         # file exited 0.
-        drawn = [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over]
+        drawn = [(100.0, o[1], Item("drawn geometry", o[2].box, o[2].where)) for o in over]
         return pairs + drawn, totals
 
     if suffix == ".pdf":
@@ -883,6 +1052,34 @@ def _self_test():
             ("TEXT", "TEXT", 101, 400, 3.5, "NOT ISSUED"),
         ])
 
+        # The flat_slab pair, at the row's own coordinates: a note 6588 mm wide and 170 mm tall with a LINE whose
+        # box runs from (16000, 8950) to (20075, 10025) - a 4075 x 1075 box that clips 11.6 per cent of the note's
+        # band, and a stroke that runs clear of the band across the whole overlap: at x=19309 the (16000,8950) to
+        # (20075,10025) diagonal is at y=9822.9 against a band of 9471.5 to 9641.5, 181 mm below it, and the other
+        # diagonal is 181 mm above it. Boxed, this pair reports 12 per cent; as a stroke it does not touch the note.
+        # The note is the row's own text, which is what makes it a note at all: is_note needs NOTE_MIN_CHARS
+        # characters, and a short label would have made both fixtures pass by never being compared - the failure
+        # this test would otherwise be blind to.
+        flat_note = "BOT: 28 T8-105 (MIDDLE STRIP 3000 BOTH BANDS, 14 + 14)"
+        dxf(td / "flat_slab.dxf", [
+            ("TEXT", "TEXT", 19309.0, 9471.5, 170.0, flat_note),
+            ("LINE", "DRAWING", 16000.0, 8950.0, 20075.0, 10025.0),
+        ])
+        # A line along the note's own top edge: it frames the string. The box rule reports this at a high percentage -
+        # the line runs the note's whole length inside its box - and the strike-through rule must not, because the
+        # stroke is in the margin and no chord of it is inside the glyph box. This is the case the row asked for: a
+        # gate that cannot tell framing from striking is the same defect as one that cannot tell a diagonal from one.
+        dxf(td / "framed.dxf", [
+            ("TEXT", "TEXT", 19309.0, 9471.5, 170.0, flat_note),
+            ("LINE", "DRAWING", 19309.0, 9471.5, 25897.0, 9471.5),
+        ])
+        # And the same box with the stroke actually through the note: the line is drawn across the glyphs, so a check
+        # that stopped reporting here would be a check that measures nothing. Built rather than waited for, because
+        # a page that produces this shape may not come along for months.
+        dxf(td / "struck.dxf", [
+            ("TEXT", "TEXT", 19309.0, 9471.5, 170.0, flat_note),
+            ("LINE", "DRAWING", 19000.0, 9550.0, 26000.0, 9550.0),
+        ])
         # The diameter sign. A DXF stores it as the sequence %%c, so the sheet prints one glyph where the file
         # holds three characters - and this checker measured the characters. "28%%c18 @ 111 mm" is 13 glyphs and
         # was boxed as 16, 3.5 mm wider than the callout it draws, which is enough to report a clean sheet as
@@ -912,10 +1109,9 @@ def _self_test():
                 items = boxes_items(boxes_path_for(path))
                 pairs = findings(items)
                 totals = [p for p in pairs if p[1].is_total or p[2].is_total]
-                drawn = dxf_drawing_boxes(path)
-                over = [n for n in items if n.is_note for b, _ in drawn
-                        if min(n.box[2], b[2] + 0.5) - max(n.box[0], b[0] - 0.5) > 0
-                        and min(n.box[3], b[3] + 0.5) - max(n.box[1], b[1] - 0.5) > 0]
+                # The shipped rule, not a copy of it: a case test that re-implements the check measures its own
+                # arithmetic and passes while the checker does something else.
+                over = [n for n in notes_over_drawing(items, dxf_drawing_shapes(path)) if n[0]]
                 return bool(pairs), bool(totals), bool(over)
             items = pdf_lines(path)
             pairs = findings(items)
@@ -938,6 +1134,9 @@ def _self_test():
             "escape.dxf": (False, False, False),
             "escape_unicode.dxf": (False, False, False),
             "escape_stacked.dxf": (True, False, False),
+            "flat_slab.dxf": (False, False, False),
+            "struck.dxf": (False, False, True),
+            "framed.dxf": (False, False, False),
         }
         for name, want in cases.items():
             got = verdict(td / name)
@@ -945,6 +1144,46 @@ def _self_test():
             if got != want:
                 ok = False
             print(f"self-test {name}: {status} (stacked={got[0]} total_row={got[1]} drawing={got[2]}, wanted {want})")
+        # A case that cannot fail proves nothing, so each fixture is checked in both directions: the box percentage
+        # it produces, and the strike-through numbers behind the verdict. A fixture that stopped being a box overlap
+        # would pass the verdict cases for the wrong reason, and this is what says so.
+        def numbers(name):
+            """(band pct, chord, threshold, struck) for the fixture's one note and its one drawn line."""
+            notes = [it for it in boxes_items(boxes_path_for(td / name)) if it.is_note]
+            line = [sh for sh in dxf_drawing_shapes(td / name) if sh.kind == "LINE"][0]
+            if not notes:
+                return None
+            return strike_through(notes[0].box, line)
+
+        flat = numbers("flat_slab.dxf")
+        if flat is None:
+            print("self-test flat_slab: FAIL - the fixture has no note, so nothing was compared")
+            ok = False
+        elif flat[4] < MIN_GEOMETRY_PCT or flat[0] or flat[1] != 0.0:
+            print(f"self-test flat_slab: FAIL - box overlap {flat[4]:.1f}% (wanted >= {MIN_GEOMETRY_PCT}%), "
+                  f"struck={flat[0]} chord {flat[1]:.1f} mm (wanted 0.0)")
+            ok = False
+        else:
+            print(f"self-test flat_slab: ok - not struck, and not for want of looking: the box rule saw "
+                  f"{flat[4]:.1f}% of the note, the chord inside the glyph box is {flat[1]:.1f} mm against a "
+                  f"{flat[2]:.1f} mm threshold")
+
+        framed = numbers("framed.dxf")
+        if framed is None or framed[0]:
+            print(f"self-test framed: FAIL - a line along the note's own top edge frames it and must not be a strike, "
+                  f"got {framed}")
+            ok = False
+        else:
+            print(f"self-test framed: ok - a line along the note's top edge is not a strike: {framed[1]:.1f} mm of "
+                  f"chord against a {framed[2]:.1f} mm threshold, box overlap {framed[4]:.2f}% of the note")
+
+        struck = numbers("struck.dxf")
+        if struck is None or not struck[0] or struck[1] < struck[2]:
+            print(f"self-test struck: FAIL - a line drawn across the glyphs must be a strike, got {struck}")
+            ok = False
+        else:
+            print(f"self-test struck: ok - {struck[1]:.1f} mm of chord against a {struck[2]:.1f} mm threshold")
+
         # The on-screen canvas. These three stacks are the ones the footing page was photographed with on
         # 08-drawing.png, written the way the canvas dump writes them, and they are here so the canvas rule cannot be
         # lost the way it was never written: 04-overlaps was green over a canvas that printed text on itself.
