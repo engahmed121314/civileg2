@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -852,29 +853,29 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(stringResource(R.string.beam_final_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(8.dp))
-            ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
-            ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            BeamResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
+            BeamResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
             BentUpRows(result.bentUp)
             
             if (result.stirrups.zones.isNotEmpty()) {
                 AppText(stringResource(R.string.stirrups_distribution), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
                 result.stirrups.zones.forEach { zone ->
-                    ResultRow("${zone.name} (${String.format(Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
+                    BeamResultRow("${zone.name} (${String.format(Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
                 }
                 // [NEW] Display Multi-leg info
-                ResultRow(stringResource(R.string.beam_stirrup_legs), stringResource(R.string.beam_stirrup_branches, result.stirrups.numLegs))
+                BeamResultRow(stringResource(R.string.beam_stirrup_legs), stringResource(R.string.beam_stirrup_branches, result.stirrups.numLegs))
             } else {
-                ResultRow(stringResource(R.string.stirrups), result.stirrups.description)
+                BeamResultRow(stringResource(R.string.stirrups), result.stirrups.description)
             }
             // The applied moment and shear are not repeated here: the analysis card above prints them beside the
             // diagram that produced them, and a number that appears twice on one page reads as two numbers.
-            ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
-            ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
+            BeamResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
+            BeamResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
             // The deflection check on this page is the code's span/depth table, not a computed deflection: the card
             // prints the ratio that was compared and never a millimetre number the engine did not produce. Where the
             // table does not apply to the member, the row says so instead of printing a ratio nothing judged.
             result.deflectionCheck?.let { defl ->
-                ResultRow(
+                BeamResultRow(
                     stringResource(R.string.beam_deflection_ratio),
                     if (defl.tableApplies) "%.1f / %.1f".format(defl.ratioActual, defl.ratioLimit)
                     else stringResource(R.string.beam_deflection_not_run)
@@ -893,8 +894,8 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                     )
                 }
             }
-            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
-            ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
+            BeamResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
+            BeamResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
             SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
@@ -1038,12 +1039,12 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
     AppText(stringResource(R.string.beam_bent_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
     when (bent.status) {
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
-            ResultRow(stringResource(R.string.beam_bent_title), stringResource(R.string.beam_bent_bars_format, bent.bentBars.size, bent.barDiaMm.toInt(), bent.angleDeg.toInt()))
+            BeamResultRow(stringResource(R.string.beam_bent_title), stringResource(R.string.beam_bent_bars_format, bent.bentBars.size, bent.barDiaMm.toInt(), bent.angleDeg.toInt()))
             bent.bentBars.forEach { bar ->
                 AppText(stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm)), fontSize = AppFontSize.Small)
             }
             // The bars sit at one end of a propped cantilever and at both ends of the other cases, so the label follows the result.
-            ResultRow(
+            BeamResultRow(
                 stringResource(
                     if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY) R.string.beam_bent_shear_label_fixed
                     else R.string.beam_bent_shear_label
@@ -1051,7 +1052,7 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
                 stringResource(R.string.beam_bent_shear_format, bent.shearKn)
             )
             if (bent.capGoverned) AppText(stringResource(R.string.beam_bent_cap_note), fontSize = AppFontSize.Tiny)
-            ResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
+            BeamResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
             AppText(BeamNoteArabic.bentBasis(bent), fontSize = AppFontSize.Tiny)
             AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
         }
@@ -1066,7 +1067,7 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
 }
 
 @Composable
-private fun ResultRow(label: String, value: String) {
+internal fun BeamResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     // Both sides carry a weight, so the split is decided before anything is measured and neither side can be squeezed
     // to nothing. The row used to be two unweighted children under SpaceBetween: the label was measured first at its own
@@ -1076,8 +1077,8 @@ private fun ResultRow(label: String, value: String) {
     // label's side. A short label still starts at the left edge and a short value still ends at the right one, because
     // the value's share ends where the row does.
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppText(label, fontSize = AppFontSize.Body, modifier = Modifier.weight(0.45f))
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, textAlign = TextAlign.End, modifier = Modifier.weight(0.55f))
+        AppText(label, fontSize = AppFontSize.Body, modifier = Modifier.weight(0.45f).testTag("resultRowLabel"))
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, textAlign = TextAlign.End, modifier = Modifier.weight(0.55f).testTag("resultRowValue"))
     }
 }
 }
