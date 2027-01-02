@@ -933,7 +933,16 @@ item {
 
                     // Code Notes
                     if (res.codeNotes.isNotEmpty()) {
-                        item { FormulaCard(res.codeNotes, title = stringResource(R.string.fs_design_calcs_title)) }
+                        // The engine emits the English and carries the Arabic beside it on the result; the page picks by
+                        // the app's language, never by the phone's. With no Arabic collected the English shows.
+                        item {
+                            FormulaCard(
+                                com.civileg.app.domain.calculations.EngineNoteArabic.display(
+                                    res.codeNotes, res.noteArabic, LocaleHelper.isArabic()
+                                ),
+                                title = stringResource(R.string.fs_design_calcs_title)
+                            )
+                        }
                     }
 
                     // Export

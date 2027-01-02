@@ -3,11 +3,33 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.utils.LocaleHelper
 
 /**
- * Flat-slab engine text: Arabic in the Arabic build, English otherwise (tests and the English build).
- * Clause references, equation numbers and symbols (phi, Vu, Vc, f'c, Mo ...) stay in English in both. Text only: no value is computed here.
- * The English literal is the original text; code elsewhere matches on "NOT ASSESSED", which both versions keep.
+ * Flat-slab engine text: the English is what the engine emits, the Arabic is kept beside it for the screen.
+ *
+ * The surface picks the language, not the device. The sheet is English always - a drawing whose language follows the
+ * phone's setting is a drawing nobody can sign off - and the screen is the app's language. Nothing asks the phone what a
+ * drawing says.
+ *
+ * So this returns the English and registers the Arabic it was given with [EngineNoteArabic], keyed by that English. The
+ * page reads the Arabic back off the result it is drawing. Clause references, equation numbers and symbols (phi, Vu, Vc,
+ * f'c, Mo ...) stay in English in both. Text only: no value is computed here. The English literal is the original text;
+ * code elsewhere matches on "NOT ASSESSED", which both versions keep.
  */
-internal fun fsT(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
+internal fun fsT(ar: String, en: String): String = fsTWith(ar, en) { LocaleHelper.isArabic() }
+
+/**
+ * The gate itself, with the language question passed in so a test can ask both ways.
+ *
+ * Inside a result build: the English is emitted and the Arabic is kept, whatever the device says.
+ * Outside one: the surface still picks by the device, which is the defect the migration removes family by family. Nothing
+ * is left worse than it was while a family waits.
+ */
+internal fun fsTWith(ar: String, en: String, arabicUi: () -> Boolean): String {
+    if (EngineNoteArabic.isCollecting()) {
+        EngineNoteArabic.register(en, ar)
+        return en
+    }
+    return if (arabicUi()) ar else en
+}
 
 /**
  * What the ECP flat slab page designs by, and the frame detailing it does not apply.

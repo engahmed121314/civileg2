@@ -124,6 +124,8 @@ data class FlatSlabResult(
     /** English twin of [warnings], index-parallel; empty on a result that is not migrated (the export then prints [warnings]). */
     val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     val codeNotes: List<String> = emptyList(),
+    /** The Arabic of each note, keyed by the English the engine emitted. The sheet prints [codeNotes]; the screen shows this. */
+    val noteArabic: Map<String, String> = emptyMap(),
     val safetyChecks: List<SafetyCheckItem> = emptyList(),
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
     /** Y-direction reinforcement (null for engines that design X only). */
