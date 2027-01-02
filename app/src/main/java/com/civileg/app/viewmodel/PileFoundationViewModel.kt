@@ -392,6 +392,12 @@ internal fun pileSafetyChecks(res: PileDesignResult): List<GenericSafetyCheck> {
     // The row is the design's own verdict on the arrangement, not a demand against a capacity: it measured nothing,
     // so it prints no numbers. NaN is the renderer's "no measurement" and prints as --- in both cells, where 0.00 /
     // 0.00 beside PASS read as a comparison that was made and passed with nothing on either side.
+    //
+    // And it carries no verdict. A row with two dashes and a PASS is a pass formed from nothing: the reader cannot
+    // see what passed or by how much, and the engine's own steel rule is three conditions (area provided >= the
+    // minimum, the final area <= the maximum, the ratio <= 4%), so no single comparison in this row could carry it.
+    // informational prints INFO, keeps the row out of the PASS/FAIL tally and out of the banner's failed-row list;
+    // the design's verdict on the section stays where it belongs, in the banner above the table.
     safetyChecks.add(
         GenericSafetyCheck(
             name = "Pile longitudinal steel",
@@ -399,6 +405,7 @@ internal fun pileSafetyChecks(res: PileDesignResult): List<GenericSafetyCheck> {
             calculated = Double.NaN,
             limit = Double.NaN,
             unit = "",
+            informational = true,
             reason = if (res.pileReinforcement.isSafe)
                 "The arrangement is in the schedule; this row carries the design's verdict on it and no demand-to-capacity ratio."
             else
