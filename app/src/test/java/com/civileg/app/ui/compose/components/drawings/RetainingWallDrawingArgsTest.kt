@@ -3,6 +3,7 @@ package com.civileg.app.ui.compose.components.drawings
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -187,5 +188,32 @@ class RetainingWallDrawingArgsTest {
         assertEquals(0, retainingWallDrawingArgs(fullRecord(), 0).viewMode)
         assertEquals(2, retainingWallDrawingArgs(fullRecord(), 2).viewMode)
         assertEquals(DesignCode.ACI, retainingWallDrawingArgs(fullRecord(code = DesignCode.ACI), 0).designCode)
+    }
+
+    /**
+     * A row the engine refused carries the flag, not a bar.
+     *
+     * parseBarSpec answers a blank spec or "None" with a ReinforcementBar holding the constructor's defaults - diameter
+     * 12, spacing 0.0 - and placeable = false. The sheet printed those two numbers, so a refused base row read
+     * "Ø12 @0mm". The flag is what the table reads now, and this is the point where it is carried across.
+     */
+    @Test
+    fun a_refused_base_row_carries_the_flag_and_no_bar_numbers() {
+        val refused = CalculatorEngine.ReinforcementBar(description = "None", placeable = false)
+        val args = retainingWallDrawingArgs(fullRecord().copy(baseReinforcement = refused), 0)
+        assertFalse("a refused base row must not read as placeable", args.basePlaceable)
+        // The defaults it carries are the reason the flag, not the number, has to decide.
+        assertEquals(12, refused.diameter)
+        assertEquals(0.0, refused.spacing, 1e-9)
+        assertEquals("\u2014", retainingWallBarDiaLabel(args.baseRebarDia, args.basePlaceable))
+        assertEquals("\u2014", retainingWallBarSpacingLabel(args.baseRebarSpacing, args.basePlaceable))
+    }
+
+    @Test
+    fun a_placed_row_is_still_placeable_and_prints_its_numbers() {
+        val args = retainingWallDrawingArgs(fullRecord(), 0)
+        assertEquals(true, args.basePlaceable)
+        assertEquals("\u00D816", retainingWallBarDiaLabel(args.baseRebarDia, args.basePlaceable))
+        assertEquals("@200mm", retainingWallBarSpacingLabel(args.baseRebarSpacing, args.basePlaceable))
     }
 }

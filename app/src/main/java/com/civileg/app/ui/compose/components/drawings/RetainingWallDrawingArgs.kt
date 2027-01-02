@@ -35,6 +35,16 @@ data class RetainingWallDrawingArgs(
     val distRebarSpacing: Double,
     val baseRebarDia: Double,
     val baseRebarSpacing: Double,
+    /**
+     * Whether the engine could place the stem's and the base's bars at all.
+     *
+     * A row the engine refused comes back as a bar carrying the constructor's defaults - diameter 12, spacing 0.0 - and
+     * the sheet printed them: "Ø12 @0mm" is a diameter nobody selected and a pitch nobody formed, and only the two rows
+     * that already printed an em dash for a missing mesh escaped it. The flag the engine sets is carried here so the
+     * table can print the same em dash for a row that has no bars, instead of a number standing in for one.
+     */
+    val stemPlaceable: Boolean = true,
+    val basePlaceable: Boolean = true,
     val heelRebarDia: Double,
     val heelRebarSpacing: Double,
     val ka: Double?,
@@ -105,6 +115,8 @@ fun retainingWallDrawingArgs(
         distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+        stemPlaceable = res.stemReinforcement.placeable,
+        basePlaceable = res.baseReinforcement.placeable,
         // The heel top steel the design produced, not the stem distribution mesh it used to print.
         heelRebarDia = (res.heelReinforcement?.diameter ?: 0).toDouble() / 1000,
         heelRebarSpacing = (res.heelReinforcement?.spacing ?: 0).toDouble() / 1000,

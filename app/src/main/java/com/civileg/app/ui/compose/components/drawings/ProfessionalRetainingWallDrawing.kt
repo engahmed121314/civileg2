@@ -56,6 +56,9 @@ fun ProfessionalRetainingWallDrawing(
     distRebarSpacing: Double,
     baseRebarDia: Double,
     baseRebarSpacing: Double,
+    /** Whether the engine placed the stem's and the base's bars; false prints an em dash, not the constructor's defaults. */
+    stemPlaceable: Boolean = true,
+    basePlaceable: Boolean = true,
     /** The heel top steel the design produced. 0 = the result carried none, and the table row prints a dash rather
      *  than a number: the row used to print the stem distribution mesh, which is a different quantity. */
     heelRebarDia: Double = 0.0,
@@ -237,7 +240,8 @@ fun ProfessionalRetainingWallDrawing(
                 distRebarDia, distRebarSpacing,
                 heelRebarDia, heelRebarSpacing,
                 baseRebarDia, baseRebarSpacing, wallHeight,
-                innerRebarDia, innerRebarSpacing
+                innerRebarDia, innerRebarSpacing,
+                stemPlaceable, basePlaceable
             )
         }
 
@@ -290,6 +294,8 @@ fun ProfessionalRetainingWallDrawing(
         distRebarSpacing = args.distRebarSpacing,
         baseRebarDia = args.baseRebarDia,
         baseRebarSpacing = args.baseRebarSpacing,
+        stemPlaceable = args.stemPlaceable,
+        basePlaceable = args.basePlaceable,
         cover = args.cover,
         backfillAngle = args.backfillAngle,
         ka = args.ka,
@@ -776,7 +782,9 @@ private fun DrawScope.drawReinforcementTable(
     baseRebarDia: Double, baseRebarSpacing: Double,
     heelRebarDia: Double, heelRebarSpacing: Double,
     wallHeight: Double,
-    innerRebarDia: Double = 0.0, innerRebarSpacing: Double = 0.0
+    innerRebarDia: Double = 0.0, innerRebarSpacing: Double = 0.0,
+    /** False = the engine refused this row, so the cell prints an em dash instead of the bar's default numbers. */
+    stemPlaceable: Boolean = true, basePlaceable: Boolean = true
 ) {
     val tableLeft = 16f
     // One row taller when the wall carries a second vertical mesh (ECP 203 6-5-2-6), so the extra row still fits
@@ -815,8 +823,8 @@ private fun DrawScope.drawReinforcementTable(
     // Row 1: Main vertical stem bars
     val r1Y = tableTop + headerH
     drawRect(color = DrawingColorDefaults.TableRowAlt, topLeft = Offset(tableLeft, r1Y), size = Size(tableW, rowH))
-    val row1 = arrayOf("Vertical (Main)", "Soil Side", "Ø${(mainRebarDia * 1000).toInt()}",
-        "@${(mainRebarSpacing * 1000).toInt()}mm", "H+Ld")
+    val row1 = arrayOf("Vertical (Main)", "Soil Side", retainingWallBarDiaLabel(mainRebarDia, stemPlaceable),
+        retainingWallBarSpacingLabel(mainRebarSpacing, stemPlaceable), "H+Ld")
     cx = tableLeft
     for (i in row1.indices) {
         drawTextAnnotated(row1[i], cx + 6f, r1Y + rowH / 2f + 5f, DrawingColorDefaults.RebarBlue, 13f)
@@ -869,8 +877,8 @@ private fun DrawScope.drawReinforcementTable(
     // Row 3: Base bottom bars
     val r3Y = r2Y + rowH
     drawRect(color = DrawingColorDefaults.TableRowAlt, topLeft = Offset(tableLeft, r3Y), size = Size(tableW, rowH))
-    val row3 = arrayOf("Horiz. (Base)", "Bottom", "Ø${(baseRebarDia * 1000).toInt()}",
-        "@${(baseRebarSpacing * 1000).toInt()}mm", "B")
+    val row3 = arrayOf("Horiz. (Base)", "Bottom", retainingWallBarDiaLabel(baseRebarDia, basePlaceable),
+        retainingWallBarSpacingLabel(baseRebarSpacing, basePlaceable), "B")
     cx = tableLeft
     for (i in row3.indices) {
         drawTextAnnotated(row3[i], cx + 6f, r3Y + rowH / 2f + 5f, DrawingColorDefaults.RebarBlue.copy(alpha = 0.8f), 13f)
