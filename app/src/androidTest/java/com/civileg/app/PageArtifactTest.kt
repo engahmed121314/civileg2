@@ -440,6 +440,7 @@ class PageArtifactTest {
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(before).toSet()
+            val fromAxial = fieldText("axialLoad")
             setTaggedField("axialLoad", "1800")
             k.hideKeyboard()
             val beforeDesign = k.screenTexts()
@@ -448,13 +449,13 @@ class PageArtifactTest {
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
-                "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
+                "field=axialLoad\nfrom=" + fromAxial + "\nto=1800\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
-                k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
+                k.failures += "input change: axialLoad " + fromAxial + " -> 1800 left every visible line of the page unchanged"
             }
         }
 
@@ -4155,6 +4156,17 @@ class PageArtifactTest {
         }
         rule.onAllNodes(m)[index].performTextReplacement(value)
         rule.waitForIdle()
+        // A field the harness names by position is a field it cannot name: this one is the nth node that matches a
+        // label, and on a page that repeats a row the nth is only the right one by luck. So the write is read back
+        // and the record says what the box held. A page that tags its rows is typed into by tag and never here.
+        val readBack = runCatching {
+            rule.onAllNodes(m)[index].fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+        }.getOrNull() ?: "<no text>"
+        if (readBack != value) {
+            k.failures += "FIELD " + label + "[" + index + "]: typed " + value + " and the field reads " + readBack +
+                " - this row is named by position because its page tags no field_<id> for it"
+        }
     }
 
     /**
@@ -4186,6 +4198,24 @@ class PageArtifactTest {
         }
         rule.onAllNodes(tag)[0].performTextReplacement(value)
         rule.waitForIdle()
+    }
+
+    /**
+     * What the field actually holds, read back from the node rather than from the value the case sent.
+     *
+     * A literal in this file is not a measurement: "from=1500" was written into the record while the page held
+     * whatever it opened with, so a reader could not tell a case that moved a field from one that typed into the
+     * wrong one. The record prints this, and so does the sentence a failed input change leaves.
+     */
+    private fun fieldText(id: String): String {
+        val tag = hasTestTag("field_" + id)
+        // Scrolled to first: a field below the fold is not composed, and reading an uncomposed field would report
+        // "<absent>" for a page that has it, which is the same lie in the other direction.
+        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(tag) }
+        rule.waitUntil(20000) { rule.onAllNodes(tag).fetchSemanticsNodes().isNotEmpty() }
+        val nodes = rule.onAllNodes(tag).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return "<absent>"
+        return nodes[0].config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: "<no text>"
     }
 
     /**
