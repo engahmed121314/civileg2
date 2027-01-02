@@ -437,7 +437,11 @@ object PageLabels {
         // at all, which is why the report step failed with "no node on the page matches this control". The comment
         // this replaces said the connections tag was not on the page at all; it is.
         "steel" to "steel_export_pdf_connection_bolt",
-        "frame" to "frame_export_pdf_menu"
+        "frame" to "frame_export_pdf_menu",
+        // The two pages whose report control a bespoke case presses: their tags follow the sibling that already had
+        // one, StairScreen's "stair_pdf_report", and not the <page>_export_pdf name the rest of this map uses.
+        "stairs" to "stair_pdf_report",
+        "footing" to "footing_pdf_report"
     )
 
     /** The drawing control on every page that sets a tag, by the same pattern: <page>_export_dxf. */

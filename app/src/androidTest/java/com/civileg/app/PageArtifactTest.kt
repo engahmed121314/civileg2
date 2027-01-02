@@ -142,7 +142,7 @@ class PageArtifactTest {
         )
 
         k.step("pdf") {
-            val pdf = k.export("02-report", k.R_("pdf_report"))
+            val pdf = k.export("02-report", hasTestTag("stair_pdf_report"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
@@ -373,7 +373,7 @@ class PageArtifactTest {
         }
 
         k.step("pdf") {
-            val pdf = k.export("02-report", k.R_("pdf_report"))
+            val pdf = k.export("02-report", hasTestTag("footing_pdf_report"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
