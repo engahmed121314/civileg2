@@ -118,6 +118,10 @@ fun FrameAnalysisScreen(
     val errorMsg by viewModel.errorMessage.observeAsState()
     val validationIssues by viewModel.validationIssues.observeAsState(emptyList())
     val designNotice by viewModel.designNotice.observeAsState()
+    // What a reopened record's settings are, so a verdict is never shown beside settings the record did not state
+    // without saying so. The view model has computed both since the review machinery landed; nothing drew them.
+    val settingsHadBlock by viewModel.settingsHadBlock.observeAsState(false)
+    val settingsReviewRemaining by viewModel.settingsReviewRemaining.observeAsState(emptyList())
     val modelLoadVersion by viewModel.modelLoadVersion.observeAsState(0)
     val diagramType by viewModel.activeDiagramType.observeAsState(DiagramType.BMD)
     // The view pill row: the diagram views the canvas can draw today. REACT and CHECK join this row when their surfaces
@@ -230,6 +234,10 @@ fun FrameAnalysisScreen(
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
                 )
+            )
+            FrameSettingsNoticeBanner(
+                kind = frameSettingsNoticeKind(settingsHadBlock, settingsReviewRemaining),
+                remaining = settingsReviewRemaining
             )
             FramePillBar(
                 canRun = nodes.size >= 2 && members.isNotEmpty(),

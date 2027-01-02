@@ -409,6 +409,9 @@
     <string name="frame_no_saved_designs">لا توجد موديلات إطارات محفوظة بعد.</string>
     <string name="frame_design_saved">تم حفظ موديل الإطار</string>
     <string name="frame_design_loaded">تم فتح موديل الإطار</string>
+    <string name="frame_settings_restored_complete">استُعيدت الإعدادات من السجل المحفوظ: كل إعداد يعتمد عليه الحكم قُرئ من السجل.</string>
+    <string name="frame_settings_restored_gaps">استُعيدت الإعدادات من السجل المحفوظ، لكنه لا يذكر %1$s، فتبقى هذه على القيمة الافتراضية للتطبيق حتى تؤكدها. أكِّد كلاً منها قبل الوثوق بالحكم.</string>
+    <string name="frame_settings_legacy_record">حُفظ هذا السجل قبل أن تُحفظ الإعدادات معه، فكل إعداد يعتمد عليه الحكم على القيمة الافتراضية للتطبيق: %1$s. أكِّد كلاً منها قبل الوثوق بالحكم.</string>
     <string name="frame_draft_not_restored">المسودة المحفوظة للإطار موجودة ولم يمكن قراءتها، ففتحت الصفحة فارغة</string>
     <string name="frame_solve">حل</string>
     <string name="frame_info_nodes">العقد: %d</string>
