@@ -194,16 +194,16 @@ fun RaftFoundationScreen(
                             if (columns.size > 1) TextButton(onClick = { columns.remove(c) }) { AppText(stringResource(R.string.raft_remove)) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StrapInputField(c.x, "x (mm)", { c.x = it }, Modifier.weight(1f))
-                            StrapInputField(c.y, "y (mm)", { c.y = it }, Modifier.weight(1f))
+                            StrapInputField(c.x, "x (mm)", { c.x = it }, Modifier.weight(1f).testTag("field_colX_" + (i + 1)))
+                            StrapInputField(c.y, "y (mm)", { c.y = it }, Modifier.weight(1f).testTag("field_colY_" + (i + 1)))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StrapInputField(c.w, stringResource(R.string.raft_col_width), { c.w = it }, Modifier.weight(1f))
-                            StrapInputField(c.d, stringResource(R.string.raft_col_depth), { c.d = it }, Modifier.weight(1f))
+                            StrapInputField(c.w, stringResource(R.string.raft_col_width), { c.w = it }, Modifier.weight(1f).testTag("field_colW_" + (i + 1)))
+                            StrapInputField(c.d, stringResource(R.string.raft_col_depth), { c.d = it }, Modifier.weight(1f).testTag("field_colD_" + (i + 1)))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StrapInputField(c.pu, "Pu (kN)", { c.pu = it }, Modifier.weight(1f))
-                            StrapInputField(c.ps, "Ps (kN)", { c.ps = it }, Modifier.weight(1f))
+                            StrapInputField(c.pu, "Pu (kN)", { c.pu = it }, Modifier.weight(1f).testTag("field_colPu_" + (i + 1)))
+                            StrapInputField(c.ps, "Ps (kN)", { c.ps = it }, Modifier.weight(1f).testTag("field_colPs_" + (i + 1)))
                         }
                     }
                 }
