@@ -2881,6 +2881,65 @@ object ElementDxfDrawings {
      * not in the calc, so the bars are drawn straight and the schedule is PRELIMINARY.
      * Defaults keep the older call shape: stem at the right edge, constant stem thickness, only the main stem bars.
      */
+    /**
+     * The pressure block's box and the bar panel's left edge, laid out as one thing.
+     *
+     * The two used to be placed independently: the block from the section's own geometry (x = xb + r*1.5, unbounded
+     * to the right) and the panel from bw + r*14. Neither measured the other. On the page fixture that put the PA
+     * line's box at 831..2811 and the panel's left edge at 2256, so the line printed 555 mm into the panel and across
+     * the 03 mark in its first column: 180.0 x 117.3 mm of overlap, artifact run 53276953745. Shortening the line
+     * moved that collision rather than ending it, because the next longest line was already over the edge.
+     *
+     * So the block is measured once, at the height it prints at, and the panel starts after it. Wrapping was the
+     * other way and it does not fit: at the sheet's body size this block is five lines and the gap between the wall's
+     * back face and the panel is 756 mm, about eight characters, so wrapping needs nine or ten lines and runs into
+     * the section's own 01 callout above the block.
+     */
+    internal data class RetainingWallPressureLayout(
+        val lines: List<String>,
+        /** Left edge of every line's box, model mm. */
+        val left: Double,
+        /** Right edge of the widest line's box, model mm. */
+        val right: Double,
+        /** Where the bar panel starts: never left of its own place, and never over the block. */
+        val panelLeft: Double
+    )
+
+    /**
+     * Lays out the pressure block and returns where the panel may start.
+     *
+     * The advance is the renderer's, 0.72 of the height per character, not the DXF writer's 0.62: the sheet draws
+     * with a monospace paint at that size, and a box measured at 0.62 is a fifth too narrow (SheetTextRecorder).
+     */
+    internal fun retainingWallPressureLayout(
+        xb: Double, r: Double, bw: Double, labelH: Double,
+        ka: Double, paKnPerM: Double, paSoil: Double, paSurcharge: Double, paWater: Double,
+        soilDensity: Double, frictionAngleDeg: Double
+    ): RetainingWallPressureLayout {
+        val lines = buildList {
+            add("KA=${"%.3f".format(ka)}")
+            if (soilDensity > 0.0 && frictionAngleDeg > 0.0) {
+                add("GAMMA=${fmt(soilDensity)} kN/m3")
+                add("PHI=${fmt(frictionAngleDeg)} DEG")
+            }
+            // One fact per line: what the number is, its unit, and the theory it came from. A bare "kN/m" beside a
+            // drawn pressure diagram reads as a pressure, and the quantity is a force per metre run of wall - the
+            // engine's own field is "the active thrust the factors were computed on, kN per m run"
+            // (CalculatorEngine.kt:1047). This is the wording the sheet printed before it was shortened.
+            add("PA=${"%.1f".format(paKnPerM)} kN/m (ACTIVE THRUST, RANKINE)")
+            // The parts and their sum to PA, the unit carried on the PA line above. The surcharge is one of the
+            // parts, so a Ps line beside a total that already contains it would double-count it.
+            if (paSoil > 0.0 || paSurcharge > 0.0 || paWater > 0.0) {
+                add("SOIL ${"%.1f".format(paSoil)}+SURCH ${"%.1f".format(paSurcharge)}" +
+                    (if (paWater > 0.0) "+WATER ${"%.1f".format(paWater)}" else "") + "=PA")
+            }
+        }
+        val left = xb + r * 1.5
+        val right = left + lines.maxOf { it.length } * labelH * 0.72
+        val panelLeft = maxOf(bw + r * 14.0, right + r * 2.0)
+        return RetainingWallPressureLayout(lines, left, right, panelLeft)
+    }
+
     fun retainingWallSection(
         title: String,
         baseWidthMm: Double,
@@ -3044,6 +3103,16 @@ object ElementDxfDrawings {
             if (heelMm > 0.0) ex.addText(xb + heelMm * 0.35, tb + r * 1.2, "HEEL", labelH, "TEXT")
             ex.addText(xb + r * 1.5, totalH + r * 1.2, "BACKFILL SIDE", labelH, "TEXT")
         }
+        // One layout for the block and the panel: the panel's left edge follows the block's measured width, so the
+        // third neighbour cannot be the next collision either.
+        val pressureLayout = if (ka > 0.0 && paKnPerM > 0.0)
+            retainingWallPressureLayout(
+                xb, r, bw, labelH, ka, paKnPerM, paSoilKnPerM, paSurchargeKnPerM, paWaterKnPerM,
+                soilDensityKnM3, frictionAngleDeg
+            )
+        else null
+        val panelW = maxOf(1800.0, bw * 0.9)
+        val panelLeft = pressureLayout?.panelLeft ?: (bw + r * 14.0)
         if (showPressure) {
             // Backfill surface and the engine's active earth pressure on the back face (Rankine, level backfill as designed).
             if (heelMm > 0.0) ex.addLine2D(xb, totalH, bw, totalH, "DIMENSIONS")
@@ -3073,43 +3142,22 @@ object ElementDxfDrawings {
                     add(xb to yBase)
                 }
                 ex.addPolyline(profile, "DIMENSIONS", closed = true)
-                // One fact per line, at the sheet's text size: a single line carrying KA, GAMMA and PHI together ran
-                // from the back face across the schedule panel and printed through the panel's 5900 dimension. Each
-                // line here is short enough to stay in the section, and the block stacks upward from mid-height.
-                // Five lines, the five master drew, at the same positions. The block grows upward from mid-height
-                // (below), so a line added to it reaches into the "01" mark that sits at 0.62 of the height - the
-                // page's overlap check caught exactly that, 126.5 x 108.8 mm of the new line inside the mark. So the
-                // parts take the line the theory label held, and the theory joins the PA line: the widest line here
-                // is 23 characters against the 24 of "(ACTIVE THRUST, RANKINE)", which puts the block's box inside
-                // the box the sheet already had instead of beside a new one.
-                val pressureLines = buildList {
-                    add("KA=${"%.3f".format(ka)}")
-                    if (soilDensityKnM3 > 0.0 && frictionAngleDeg > 0.0) {
-                        add("GAMMA=${fmt(soilDensityKnM3)} kN/m3")
-                        add("PHI=${fmt(frictionAngleDeg)} DEG")
+                // The block's lines and its box come from retainingWallPressureLayout, which also decided where the
+                // panel starts. The block still stacks upward from mid-height, so the clearance to the section's own
+                // 01 mark is exactly what it was before this change.
+                val layout = pressureLayout
+                if (layout != null) {
+                    layout.lines.forEachIndexed { i, line ->
+                        ex.addText(
+                            layout.left,
+                            totalH * 0.5 + r * 1.2 * (layout.lines.size - 1 - i),
+                            line, labelH, "TEXT"
+                        )
                     }
-                    add("PA=${"%.1f".format(paKnPerM)} kN/m (RANKINE)")
-                    // The parts and their sum to PA, the unit carried on the PA line above. The surcharge is one of
-                    // the parts now, so a Ps line beside a total that already contains it would double-count it.
-                    // A wall with a water table makes this line longer, and the page asks for the depth now, so the
-                    // wet case reaches this block: the WATER part is appended when there is one. The depth itself is
-                    // stated in the summary block (RetainingWallWaterNote), not here, because a sixth line in this
-                    // block reaches into the "01" mark the page's overlap check measures.
-                    if (paSoilKnPerM > 0.0 || paSurchargeKnPerM > 0.0 || paWaterKnPerM > 0.0) {
-                        add("SOIL ${"%.1f".format(paSoilKnPerM)}+SURCH ${"%.1f".format(paSurchargeKnPerM)}" +
-                            (if (paWaterKnPerM > 0.0) "+WATER ${"%.1f".format(paWaterKnPerM)}" else "") + "=PA")
-                    } else {
-                        add("(ACTIVE THRUST, RANKINE)")
-                    }
-                }
-                pressureLines.forEachIndexed { i, line ->
-                    ex.addText(xb + r * 1.5, totalH * 0.5 + r * 1.2 * (pressureLines.size - 1 - i), line, labelH, "TEXT")
                 }
             }
         }
 
-        val panelW = maxOf(1800.0, bw * 0.9)
-        val panelLeft = bw + r * 14.0
         // The wall's schedule when the caller has it; the per-metre shape study only when no schedule could be built,
         // and then the caption says so instead of passing a per-metre take-off off as the wall's steel.
         val panelShapes = if (schedShapes.isNotEmpty()) schedShapes else shapes
