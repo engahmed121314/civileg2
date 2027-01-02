@@ -1470,6 +1470,7 @@
     <string name="footing_default_name">قاعدة F1</string>
     <string name="footing_inputs">مدخلات الأساس</string>
     <string name="footing_calc_steps">خطوات حساب القاعدة</string>
+    <string name="footing_service_load_basis_unknown" formatted="false">أساس حمل الخدمة غير معروف: هذه النتيجة لا تحمل حمل خدمة مُدخلاً Ps (محفوظة قبل وجود هذا الإدخال). التحمّل ومقاس المسطح غير معاد تصميمهما. أدخل Ps وأعد الحساب.</string>
     <string name="footing_bbs_title">جدول حصر حديد القاعدة</string>
     <string name="footing_boq_title">جدول كميات القاعدة</string>
     <string name="footing_allowable_pressure">ضغط التربة المسموح</string>

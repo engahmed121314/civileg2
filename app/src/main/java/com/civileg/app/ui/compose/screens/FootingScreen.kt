@@ -211,7 +211,7 @@ fun FootingScreen(
                 title = { AppText(stringResource(R.string.screen_footing_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -723,7 +723,7 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
                             SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
-                            ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
+                            ResultRow(stringResource(R.string.column_estimated_cost), stringResource(R.string.column_cost_unavailable))
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
                                 Spacer(Modifier.height(8.dp))
                                 AppText(
@@ -759,7 +759,7 @@ fun FootingScreen(
                 if (!res.isCombined && res.serviceLoadKn == null) {
                     item {
                         AppText(
-                            "Service-load basis unknown: this result has no entered service load Ps (saved before that input existed). Bearing and plan size are not redesigned. Enter Ps and calculate again.",
+                            stringResource(R.string.footing_service_load_basis_unknown),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
                     }
