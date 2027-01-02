@@ -50,6 +50,7 @@ import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.viewmodel.PileFoundationViewModel
+import com.civileg.app.viewmodel.ProjectViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -64,6 +65,8 @@ import com.civileg.app.ui.theme.onColorFor
 @Composable
 fun PileFoundationScreen(
     viewModel: PileFoundationViewModel = hiltViewModel(),
+    projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -73,6 +76,13 @@ fun PileFoundationScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
+    // The projects a design can be saved into, and the dialog's own state. selectedProjectId starts at the page's
+    // project when it was opened from one - FootingScreen.kt:138 does the same - so a page reached from a project
+    // saves into that project instead of asking the user to pick it again.
+    val projects by projectViewModel.allProjects.observeAsState(emptyList())
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var designName by remember { mutableStateOf("") }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
 
     // PDF drawing capture: the export embeds the view that is on screen right now.
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
@@ -1054,6 +1064,19 @@ fun PileFoundationScreen(
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
                         )
+
+                        // The save path this viewmodel already had and nothing on the page reached:
+                        // saveDesign(projectId, name) at PileFoundationViewModel.kt:344. Same control, same dialog
+                        // and the same disabled rule as the footing, beam and column pages, so one action has one
+                        // look across the family rather than a fifth shape.
+                        AppButton(
+                            label = stringResource(R.string.save),
+                            onClick = { showSaveDialog = true },
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.Save,
+                            containerOverride = MaterialTheme.colorScheme.secondary,
+                            contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
+                        )
                     }
                 }
 
@@ -1190,6 +1213,67 @@ fun PileFoundationScreen(
                     }
                 }
             }
+        }
+
+        // Save into a project. The dialog is FootingScreen's, line for line: a name, the project radios, and a Save
+        // that is disabled until a project is selected - a design saved into no project is a row no list can show.
+        if (showSaveDialog) {
+            AlertDialog(
+                onDismissRequest = { showSaveDialog = false },
+                title = { AppText(stringResource(R.string.save_design_in_project)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = designName,
+                            onValueChange = { designName = it },
+                            label = { AppText(stringResource(R.string.footing_name_hint)) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
+                        if (projects.isEmpty()) {
+                            AppText(
+                                stringResource(R.string.no_projects_available),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = AppFontSize.Small
+                            )
+                        } else {
+                            projects.forEach { project ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = selectedProjectId == project.id,
+                                        onClick = { selectedProjectId = project.id }
+                                    )
+                                    AppText(project.name, modifier = Modifier.padding(start = 8.dp))
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            viewModel.saveDesign(selectedProjectId, designName)
+                            showSaveDialog = false
+                        }
+                    )
+                },
+                dismissButton = {
+                    AppButton(
+                        label = stringResource(R.string.cancel),
+                        onClick = { showSaveDialog = false },
+                        style = AppButtonStyle.Text,
+                        fillMaxWidth = false
+                    )
+                }
+            )
         }
         }
     }
