@@ -48,3 +48,11 @@ tools/guards/test_entry_points_case.py
 # directions, including the one that bit twice: a page the matrix runs with no contract line, which fails at run
 # time with exit 6 and until now had nothing running the test that would have caught it before the run.
 tools/ci/test_page_contract_not_run_case.py
+
+# The pages that owe no drawing are kept twice: in tools/ci/page-artifact-contract.txt, which the workflow reads, and
+# in PageArtifactTest.pagesOwingNoDxf, which the device case reads because it cannot see the repository tree. A second
+# list is the only option there and a second list drifts, so the two are compared here in both directions. The
+# direction that was live: concrete_mix owes no drawing by its contract line, was not excused by the case, and the DXF
+# step failed it for a file nobody had asked for (run 53276953745).
+tools/ci/check-dxf-obligations.py
+tools/ci/test_dxf_obligations_case.py

@@ -91,12 +91,25 @@ hordi_slab       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-# wind_load and concrete_mix export a report and draw no sheet: the wind page reports pressures and coefficients and
-# designs no reinforcement, and the mix page reports a proportion and carries none either - both say so in their own
-# PageSpec, and neither has a DXF control on the screen for a case to press. So 03-drawing.dxf is not owed and the line
-# is short for the reason plan2d's is short, said here rather than left to be inferred from a page that has none. They
-# are declared rather than excused: a page with no line here fails the gate as an undeclared page, which is what both
-# of them did on every nightly run until this line.
+# concrete_mix and wind_load both carry a short line here, for two different reasons, and neither is an excuse.
+#
+# concrete_mix reports a proportion and carries no reinforcement, and it has no DXF control on the screen for a case to
+# press: its only export control is the report (ConcreteMixScreen.kt, testTag concrete_mix_export_pdf). That export does
+# hand a drawing to ExportManager, which writes it beside the PDF (DxfExporter.writeSibling), so a DXF does reach the
+# device's documents folder - it is not collected as 03-drawing.dxf, and this line does not ask for one.
+#
+# wind_load has the control and the exporter: WindLoadScreen.kt carries testTag wind_load_export_dxf, and
+# WindLoadViewModel.exportToDxf draws a sheet through ElementDxfDrawings.windLoadSheet. Whether it owes 03-drawing.dxf is
+# unverified rather than decided - no run has reached the page's results section, so no run has seen it produce one. The
+# line stays short until a run does, and it grows in the commit that shows the file.
+#
+# Both are declared rather than excused: a page with no line here fails the gate as an undeclared page, which is what
+# both of them did on every nightly run until this line.
+#
+# The case cannot read this file - it runs on a device against the app's assets, not the repository tree - so it keeps
+# the same answer in PageArtifactTest.pagesOwingNoDxf. The two are compared by tools/ci/check-dxf-obligations.py, which
+# fails when a page is in one and not the other, so a second list cannot drift into excusing a drawing this file asks
+# for or demanding one it does not.
 wind_load        01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 concrete_mix     01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
