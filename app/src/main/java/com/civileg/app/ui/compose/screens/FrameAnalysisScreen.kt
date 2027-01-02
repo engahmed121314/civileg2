@@ -1791,6 +1791,9 @@ internal fun ResultsTab(
     val members by viewModel.members.observeAsState(emptyList())
     val settings by viewModel.settings.observeAsState(FrameAnalysisSettings())
     val selectedCombination by viewModel.selectedCombination.observeAsState()
+    // The record's settings are what its verdict was computed under. While they are unreviewed, a member's pass is not
+    // this record's pass, and the badges below say so; a failure stays a failure either way.
+    val verdictTrusted by viewModel.verdictTrusted.observeAsState(true)
     Column(modifier = Modifier.fillMaxSize()) {
         // One chip per solved combination, plus the base solve. Nothing here is offered that the solver did not solve.
         val solved = result?.combinationSolves?.map { it.combination }.orEmpty()
@@ -1826,6 +1829,7 @@ internal fun ResultsTab(
                 members = members,
                 combinations = settings.loadCombinations,
                 settings = settings,
+                verdictTrusted = verdictTrusted,
                 onJointTypeChange = { viewModel.setJointLoadingType(it) },
                 onBracingChange = { viewModel.setColumnBracing(it) },
                 onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
@@ -1882,6 +1886,11 @@ internal fun ResultsTab(
     members: List<FrameMember>,
     combinations: List<LoadCombinationFrame> = emptyList(),
     settings: FrameAnalysisSettings = FrameAnalysisSettings(),
+    /**
+     * False while a reopened record's settings are unreviewed. It may only take a pass away: an unsafe member keeps its
+     * red badge and a member this route could not check keeps its neutral one.
+     */
+    verdictTrusted: Boolean = true,
     onJointTypeChange: (JointLoadingType) -> Unit = {},
     onBracingChange: (ColumnBracing) -> Unit = {},
     onBracingChangeMinor: (ColumnBracing) -> Unit = {},
@@ -1996,9 +2005,9 @@ internal fun ResultsTab(
             items(concreteResults) { cr ->
                 val column = cr.column
                 if (column != null) {
-                    ColumnResultCard(cr, column, combinations)
+                    ColumnResultCard(cr, column, combinations, verdictTrusted)
                 } else {
-                    ConcreteBeamResultCard(cr, combinations)
+                    ConcreteBeamResultCard(cr, combinations, verdictTrusted)
                 }
             }
         }
@@ -2013,20 +2022,28 @@ internal fun ResultsTab(
                         // not green, because neither a pass nor a failure was computed for it.
                         containerColor = when {
                             !sr.assessed -> MaterialTheme.colorScheme.surfaceVariant
-                            sr.isSafe -> Color(0xFFE8F5E9)
-                            else -> Color(0xFFFFEBEE)
+                            !sr.isSafe -> Color(0xFFFFEBEE)
+                            !verdictTrusted -> MaterialTheme.colorScheme.surfaceVariant
+                            else -> Color(0xFFE8F5E9)
                         }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (sr.assessed && sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                when {
+                                    // Unchanged for both states that existed before the flag: a member that was not
+                                    // checked and a member that failed both keep the warning icon.
+                                    !sr.assessed || !sr.isSafe -> Icons.Default.Warning
+                                    !verdictTrusted -> Icons.Default.RadioButtonUnchecked
+                                    else -> Icons.Default.CheckCircle
+                                },
                                 null,
                                 tint = when {
                                     !sr.assessed -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    sr.isSafe -> Color(0xFF4CAF50)
-                                    else -> Color(0xFFF44336)
+                                    !sr.isSafe -> Color(0xFFF44336)
+                                    !verdictTrusted -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    else -> Color(0xFF4CAF50)
                                 },
                                 modifier = Modifier.size(20.dp)
                             )
@@ -2036,12 +2053,13 @@ internal fun ResultsTab(
                         Spacer(Modifier.height(4.dp))
                         // The verdict in words, so a member this route could not check never reads as a computed failure.
                         AppText(
-                            com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
+                            com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe, verdictTrusted),
                             fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
                             color = when {
                                 !sr.assessed -> MaterialTheme.colorScheme.onSurfaceVariant
-                                sr.isSafe -> Color(0xFF2E7D32)
-                                else -> Color(0xFFC62828)
+                                !sr.isSafe -> Color(0xFFC62828)
+                                !verdictTrusted -> MaterialTheme.colorScheme.onSurfaceVariant
+                                else -> Color(0xFF2E7D32)
                             }
                         )
                         if (!sr.assessed && sr.reason.isNotBlank()) {
@@ -3072,22 +3090,37 @@ private fun SlendernessCard(
 @Composable
 private fun ConcreteBeamResultCard(
     cr: ConcreteMemberDesignResult,
-    combinations: List<LoadCombinationFrame>
+    combinations: List<LoadCombinationFrame>,
+    verdictTrusted: Boolean = true
 ) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        // A pass on an unreviewed record is not this record's pass: it reads neutral, and only a pass
+                        // is ever taken away. A failure keeps its red whatever the flag says.
+                        containerColor = when {
+                            !cr.isSafe -> Color(0xFFFFEBEE)
+                            !verdictTrusted -> MaterialTheme.colorScheme.surfaceVariant
+                            else -> Color(0xFFE8F5E9)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                when {
+                                    !cr.isSafe -> Icons.Default.Warning
+                                    !verdictTrusted -> Icons.Default.RadioButtonUnchecked
+                                    else -> Icons.Default.CheckCircle
+                                },
                                 contentDescription = null,
-                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when {
+                                    !cr.isSafe -> Color(0xFFF44336)
+                                    !verdictTrusted -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    else -> Color(0xFF4CAF50)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -3167,21 +3200,34 @@ private fun ConcreteBeamResultCard(
 private fun ColumnResultCard(
     cr: ConcreteMemberDesignResult,
     col: FrameColumnDesign,
-    combinations: List<LoadCombinationFrame>
+    combinations: List<LoadCombinationFrame>,
+    verdictTrusted: Boolean = true
 ) {
     val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            containerColor = when {
+                !col.isSafe -> Color(0xFFFFEBEE)
+                !verdictTrusted -> MaterialTheme.colorScheme.surfaceVariant
+                else -> Color(0xFFE8F5E9)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    when {
+                        !col.isSafe -> Icons.Default.Warning
+                        !verdictTrusted -> Icons.Default.RadioButtonUnchecked
+                        else -> Icons.Default.CheckCircle
+                    },
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when {
+                        !col.isSafe -> Color(0xFFF44336)
+                        !verdictTrusted -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> Color(0xFF4CAF50)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
