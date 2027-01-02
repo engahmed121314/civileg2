@@ -2909,15 +2909,15 @@ class PageArtifactTest {
             selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Fixed", "\u062a\u062b\u0628\u064a\u062a - \u062a\u062b\u0628\u064a\u062a")),
             tagged = listOf(
                 "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                // liveLoad 40, not 10, and the reason is the bent-up row's own gate: a bend is kept only when it lets
+                // liveLoad 34, not 10, and the reason is the bent-up row's own gate: a bend is kept only when it lets
                 // the SAME link go a step wider than the spacing the design would use without it, so the fixture has to
                 // start from links tighter than the 200 mm maximum. At dead 15 the self weight of a 300 x 500 section is
-                // 3.75 kN/m and it is in the load, so wu = 1.4 (15 + 3.75) + 1.6 x 40 = 90.2 kN/m and the shear at a fixed
-                // end is wu L / 2 = 225.6 kN. On d = 442 mm the concrete contributes 0.12 sqrt(fcu/1.5) b d = 71.2 kN, so
-                // the links are designed for the remaining 154.4 kN of web shear: two legs of 10 mm at 164 mm, tighter than
-                // the 200 mm maximum. One 16 mm bar bent at 45 degrees adds 51.9 kN and two add 103.8 kN, which takes the
-                // link design back to the 200 mm maximum - the step this case exists to show on the sheet.
-                "liveLoad" to "40", "fcu" to "30", "barDiameter" to "16"
+                // 3.75 kN/m and it is in the load, so wu = 1.4 (15 + 3.75) + 1.6 x 34 = 80.65 kN/m and the shear at a fixed
+                // end is wu L / 2 = 201.6 kN. On d = 442 mm that section designs two legs of 10 mm at 194 mm - the number
+                // ECPBeam.calculateShearReinforcement returns for it, and tighter than the 200 mm maximum - so one 16 mm
+                // bar bent at 45 degrees, which takes the link design back to the 200 mm maximum, is a step the row keeps.
+                // At live 40 the same section designs 164 mm and the step is two steps, which is a different case.
+                "liveLoad" to "34", "fcu" to "30", "barDiameter" to "16"
             ),
             // Both chips answered, for the reasons the beam case above sets out in full: the exposure class decides the
             // crack-width limit the check measures against, and an unanswered check leaves the beam not established and
@@ -2939,11 +2939,12 @@ class PageArtifactTest {
             selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Hinged", "\u062a\u062b\u0628\u064a\u062a - \u0645\u0641\u0635\u0644\u064a")),
             tagged = listOf(
                 "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                // liveLoad 30: the propped cantilever's fixed end takes 5 wu L / 8, so wu = 1.4 (15 + 3.75) + 1.6 x 30 =
-                // 74.2 kN/m puts Vu at 232.0 kN there - inside the band where the design's own links are tighter than the
-                // 200 mm maximum (158 mm here) and a bend at the fixed end widens them back to it. The span side takes
-                // 3 wu L / 8 and gets no bend, which is the other half of what this case shows.
-                "liveLoad" to "30", "fcu" to "30", "barDiameter" to "16"
+                // liveLoad 25: the propped cantilever's fixed end takes 5 wu L / 8, so wu = 1.4 (15 + 3.75) + 1.6 x 25 =
+                // 66.25 kN/m puts Vu at 207.0 kN there - the section designs two legs of 10 mm at 187 mm, tighter than the
+                // 200 mm maximum, and a bend at the fixed end widens them back to it. The span side takes 3 wu L / 8 and
+                // gets no bend, which is the other half of what this case shows. At live 30 the same end designs 158 mm,
+                // which is two steps from the maximum and a different case.
+                "liveLoad" to "25", "fcu" to "30", "barDiameter" to "16"
             ),
             preDesignTags = listOf("beam_exposure_FIRST", "beam_link_steel_MILD_PLAIN"),
             changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
