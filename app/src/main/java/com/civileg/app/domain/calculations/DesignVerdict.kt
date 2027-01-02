@@ -39,9 +39,28 @@ object DesignVerdict {
      * The steel member's verdict. Its three states stay distinct and its pass keeps the edition hedge word for word, as
      * the sheet printed it before this object existed; what changed is only that the wording now has one home.
      */
-    fun steel(assessed: Boolean, isSafe: Boolean): String = when {
+    /**
+     * Printed for a steel pass on a record whose settings were not reviewed when it was reopened.
+     *
+     * The pass still stands, and the line names the review as the thing that is missing rather than leaving the reader
+     * to read the code-edition hedge as the doubt. One clause, the fact and then a full stop: no reassurance and
+     * nothing that reads as advice.
+     */
+    const val STEEL_PASS_UNREVIEWED =
+        "CHECKS PASS (PRELIMINARY - the settings this design was made under were not reviewed when the record was " +
+            "reopened)"
+
+    /**
+     * The steel member's verdict, with the record's review state as a third flag.
+     *
+     * The order of the branches is the rule, and it is the same one the on-screen badges follow: the flag may only ever
+     * take a pass away. A member the route could not check is NOT ASSESSED, a member that fails is UNSAFE whatever the
+     * flag says, and the only thing [verified] changes is which sentence a pass is printed in.
+     */
+    fun steel(assessed: Boolean, isSafe: Boolean, verified: Boolean = true): String = when {
         !assessed -> STEEL_NOT_ASSESSED
-        isSafe -> STEEL_PASS
-        else -> "UNSAFE"
+        !isSafe -> "UNSAFE"
+        !verified -> STEEL_PASS_UNREVIEWED
+        else -> STEEL_PASS
     }
 }
