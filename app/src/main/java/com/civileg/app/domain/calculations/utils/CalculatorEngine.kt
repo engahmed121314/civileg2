@@ -2107,7 +2107,13 @@ class CalculatorEngine @Inject constructor(
         var designCoverMm = resolvedCoverMm(preferredDiameter.toDouble())
         var engine = CalculationFactory.getColumnDesign(domainCode, coverMm = designCoverMm)
 
-        val grossArea = if (isCircular) PI * width * width / 4.0 else width * depth
+        // The section's own concrete area, formed once. A T's or an L's is not the box drawn around it, and every
+        // number the page prints from this one - the steel percentage, the minimum steel, the self-weight and the
+        // printed Ag - was taken on the box while the capacity and the steel were the section's. The circle was the
+        // same defect with the two halves swapped: there the ratio was right and the printed area was wrong; here the
+        // area is wrong and the ratio is the one reading it. section.areaMm2 is the expression the engine itself uses,
+        // so the page and the engine cannot disagree about how big the section is.
+        val grossArea = section?.areaMm2 ?: if (isCircular) PI * width * width / 4.0 else width * depth
 
         // ── Inclination: the member axis against the vertical ──
         // theta is measured from vertical. N = Nv cos(theta) - s H sin(theta) and V = H cos(theta) + s Nv sin(theta) for a
@@ -3033,7 +3039,7 @@ class CalculatorEngine @Inject constructor(
             ),
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
-                width, depth, memberLengthMm, slenderness, slendernessLimit,
+                width, depth, memberLengthMm, grossArea, slenderness, slendernessLimit,
                 momentMagnifier, axialCapacity, reinforcementPercent,
                 slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
                 ecpMaxSlenderness, slendernessClass,
@@ -3164,7 +3170,22 @@ class CalculatorEngine @Inject constructor(
             ),
             axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
             astRequiredMm2 = 0.0,
-            concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
+            concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0,
+            // The two steps that work out a design - the steel it would have needed and the capacity it would have
+            // had - are not run on a refused section, and a row that prints their numbers under a refusal is a design
+            // the page says it did not make. The loads, the eccentricity and the slenderness were assessed and keep
+            // their rows; the sentence in the row says which numbers are missing and why, rather than a zero standing
+            // in for a number nobody computed.
+            calculationSteps = designed.calculationSteps.map { step ->
+                if (step.stepNumber == 3 || step.stepNumber == 4) {
+                    step.copy(
+                        formulaWithValues = "Not formed: the section is circular and this engine has no circular P-M interaction.",
+                        result = "No number here: see the circular-section refusal",
+                        status = StepStatus.NOT_RUN,
+                        isPass = false
+                    )
+                } else step
+            }
         ) else designed
     }
 
@@ -3301,6 +3322,14 @@ class CalculatorEngine @Inject constructor(
         fcu: Double, fy: Double,
         res: com.civileg.app.domain.entities.ReinforcementResult,
         width: Double, depth: Double, clearHeight: Double,
+        /**
+         * The gross area of the section this design is for, formed once by the caller: pi D squared / 4 for a circle,
+         * width x depth for a rectangle. This function prints it and no longer forms it, because the page formed it
+         * twice - here as width x depth, and at [grossArea] for the steel ratio - and on a circle the two disagreed.
+         * Required rather than defaulted: a default would let a caller print an area that is not the one its own
+         * ratios were taken on, which is the defect this parameter removes.
+         */
+        grossAreaMm2: Double,
         slenderness: Double, slendernessLimit: Double, momentMagnifier: Double,
         axialCapacity: Double, reinforcementPercent: Double,
         // ECP basis of step 5: He, the side it was divided by, the Table 6-8 ceiling and the band. The ACI / SBC branch
@@ -3385,7 +3414,10 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 4, title = "Axial Capacity", subtitle = "φPn",
                 formula = axialFormula,
-                formulaWithValues = "Ag = ${"%.0f".format(if (code == DesignCode.ECP) width * depth else width * depth)} mm², As = ${"%.0f".format(res.astProvided)} mm²",
+                // The area the steel ratio two steps above was divided by, not a second product. The ternary here used
+                // to have the same expression in both arms, so a circular section printed the square around it while
+                // the ratio printed beside it had been taken on the circle.
+                formulaWithValues = "Ag = ${"%.0f".format(grossAreaMm2)} mm², As = ${"%.0f".format(res.astProvided)} mm²",
                 // Both numbers already carry kN: a unit here printed "... Pu = 1059 kN kN" on the column sheet.
                 result = "φPn = ${"%.0f".format(axialCapacity)} kN · Pu = ${"%.0f".format(puDesign)} kN", unit = "",
                 codeReference = stepRef("4-2-1-3, Eq 4-12-a"),
