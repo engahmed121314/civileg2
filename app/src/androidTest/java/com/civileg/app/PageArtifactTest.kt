@@ -142,7 +142,7 @@ class PageArtifactTest {
         )
 
         k.step("pdf") {
-            val pdf = k.export("02-report", k.R_("pdf_report"))
+            val pdf = k.export("02-report", hasTestTag("stair_pdf_report"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
@@ -373,7 +373,7 @@ class PageArtifactTest {
         }
 
         k.step("pdf") {
-            val pdf = k.export("02-report", k.R_("pdf_report"))
+            val pdf = k.export("02-report", hasTestTag("footing_pdf_report"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
@@ -440,6 +440,7 @@ class PageArtifactTest {
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(before).toSet()
+            val fromAxial = fieldText("axialLoad")
             setTaggedField("axialLoad", "1800")
             k.hideKeyboard()
             val beforeDesign = k.screenTexts()
@@ -448,13 +449,13 @@ class PageArtifactTest {
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
-                "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
+                "field=axialLoad\nfrom=" + fromAxial + "\nto=1800\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
-                k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
+                k.failures += "input change: axialLoad " + fromAxial + " -> 1800 left every visible line of the page unchanged"
             }
         }
 
@@ -2908,15 +2909,15 @@ class PageArtifactTest {
             selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Fixed", "\u062a\u062b\u0628\u064a\u062a - \u062a\u062b\u0628\u064a\u062a")),
             tagged = listOf(
                 "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                // liveLoad 40, not 10, and the reason is the bent-up row's own gate: a bend is kept only when it lets
+                // liveLoad 34, not 10, and the reason is the bent-up row's own gate: a bend is kept only when it lets
                 // the SAME link go a step wider than the spacing the design would use without it, so the fixture has to
                 // start from links tighter than the 200 mm maximum. At dead 15 the self weight of a 300 x 500 section is
-                // 3.75 kN/m and it is in the load, so wu = 1.4 (15 + 3.75) + 1.6 x 40 = 90.2 kN/m and the shear at a fixed
-                // end is wu L / 2 = 225.6 kN. On d = 442 mm the concrete contributes 0.12 sqrt(fcu/1.5) b d = 71.2 kN, so
-                // the links are designed for the remaining 154.4 kN of web shear: two legs of 10 mm at 164 mm, tighter than
-                // the 200 mm maximum. One 16 mm bar bent at 45 degrees adds 51.9 kN and two add 103.8 kN, which takes the
-                // link design back to the 200 mm maximum - the step this case exists to show on the sheet.
-                "liveLoad" to "40", "fcu" to "30", "barDiameter" to "16"
+                // 3.75 kN/m and it is in the load, so wu = 1.4 (15 + 3.75) + 1.6 x 34 = 80.65 kN/m and the shear at a fixed
+                // end is wu L / 2 = 201.6 kN. On d = 442 mm that section designs two legs of 10 mm at 194 mm - the number
+                // ECPBeam.calculateShearReinforcement returns for it, and tighter than the 200 mm maximum - so one 16 mm
+                // bar bent at 45 degrees, which takes the link design back to the 200 mm maximum, is a step the row keeps.
+                // At live 40 the same section designs 164 mm and the step is two steps, which is a different case.
+                "liveLoad" to "34", "fcu" to "30", "barDiameter" to "16"
             ),
             // Both chips answered, for the reasons the beam case above sets out in full: the exposure class decides the
             // crack-width limit the check measures against, and an unanswered check leaves the beam not established and
@@ -2938,11 +2939,12 @@ class PageArtifactTest {
             selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Hinged", "\u062a\u062b\u0628\u064a\u062a - \u0645\u0641\u0635\u0644\u064a")),
             tagged = listOf(
                 "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                // liveLoad 30: the propped cantilever's fixed end takes 5 wu L / 8, so wu = 1.4 (15 + 3.75) + 1.6 x 30 =
-                // 74.2 kN/m puts Vu at 232.0 kN there - inside the band where the design's own links are tighter than the
-                // 200 mm maximum (158 mm here) and a bend at the fixed end widens them back to it. The span side takes
-                // 3 wu L / 8 and gets no bend, which is the other half of what this case shows.
-                "liveLoad" to "30", "fcu" to "30", "barDiameter" to "16"
+                // liveLoad 25: the propped cantilever's fixed end takes 5 wu L / 8, so wu = 1.4 (15 + 3.75) + 1.6 x 25 =
+                // 66.25 kN/m puts Vu at 207.0 kN there - the section designs two legs of 10 mm at 187 mm, tighter than the
+                // 200 mm maximum, and a bend at the fixed end widens them back to it. The span side takes 3 wu L / 8 and
+                // gets no bend, which is the other half of what this case shows. At live 30 the same end designs 158 mm,
+                // which is two steps from the maximum and a different case.
+                "liveLoad" to "25", "fcu" to "30", "barDiameter" to "16"
             ),
             preDesignTags = listOf("beam_exposure_FIRST", "beam_link_steel_MILD_PLAIN"),
             changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
@@ -3443,7 +3445,16 @@ class PageArtifactTest {
             // The summary's verdict row label, printed unconditionally inside WarehouseResultSummary
             // (SteelDesignScreen.kt:584), which the case's own resultTag says was drawn. The verdict itself is the
             // engine's word and is asserted by the engine's tests; the page owes that it printed the row.
-            requiredPageRes = listOf(com.civileg.app.R.string.steel_status)
+            requiredPageRes = listOf(com.civileg.app.R.string.steel_status),
+            // The page's drawing control carries a label and no tag (SteelDesignScreen.kt:3932,
+            // stringResource(R.string.steel_export_dxf) = "Export DXF"), so it is named by that label. Until this line
+            // the DXF step fell back to the drawing pages' shared content description, found nothing and reported
+            // "the page offers no export button" on a page that has one.
+            //
+            // Naming it is not the same as reaching it: the control lives on the Structure/BOM tab and is enabled only
+            // once that tab has a structure result, so the step still needs that tab and its design driven before the
+            // press can land. That is the next patch in this series, and this line is what makes the failure say so.
+            dxfText = "Export DXF"
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
@@ -3452,6 +3463,26 @@ class PageArtifactTest {
         "wind_load" -> PageSpec(
             open = "home_wind_load", design = "wind_calc_button",
             resultTag = "wind_load_export_pdf",
+            // The page refuses to calculate without the three site facts it has no default for: the basic speed, the
+            // exposure and the windward-opening state (WindLoadViewModel.buildInput names all three in one message).
+            // Until this line the case set none of them, so the page printed its "Not calculated. Enter: ..." card and
+            // every step after it failed on a page that had correctly refused - the report control, the CP basis
+            // string and the input-change pair all sit inside result?.let. The labels are the page's own strings
+            // (wind_speed, wind_topo) and the two chips are its own labels (wind_terrain_urban, wind_openings_enclosed).
+            labels = listOf(
+                "Basic Speed" to "45",
+                "Topography Kzt (1.0 = flat ground)" to "1.0"
+            ),
+            taps = listOf("Urban", "Enclosed, GCpi \u00b10.18"),
+            // The speed is the input this page exists to respond to, so the pair drives it. No printed row is named
+            // yet: the row that must move is on the summary cards, and naming it from a dump beats guessing a label
+            // here - the declaration is a row of its own, and the constant says so rather than passing quietly.
+            changeLabel = "Basic Speed", changeFrom = "45", changeTo = "60",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The page draws its building and carries a DXF control of its own (WindLoadScreen.kt:333,
+            // tag wind_load_export_dxf), so its sheet is part of what it owes. The case used to fall back to the
+            // drawing pages' shared description and report "the page offers no export button" on a page that has one.
+            dxfText = "Export DXF",
             calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement",
             scheduleNoneWhy = "the wind load page designs no reinforcement and schedules no bars: it reports pressures and coefficients",
             // The basis card under the pressures names the figure the coefficients were read from. It is printed
@@ -3975,6 +4006,15 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
+            if (id == "steel") {
+                // The drawing control lives on the Structure & BOM tab, subtab Shop Drawing Preview, and it is enabled
+                // only when that tab has a warehouse result and the page has a section to draw
+                // (SteelDesignScreen.kt:3109). The step used to press on whatever tab the report step left behind -
+                // the connections tab - so the control was not composed at all and the failure read "no node matches".
+                // The warehouse result is the one the case's own design step produced, so nothing here designs again.
+                k.tap(k.R_("steel_structure_tab"))
+                k.tap(k.R_("steel_shop_drawing"))
+            }
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
             val attempt = runCatching { exportDxf(k, "03-drawing", dxfButton) }
             val dxf = attempt.getOrNull()
@@ -4155,6 +4195,17 @@ class PageArtifactTest {
         }
         rule.onAllNodes(m)[index].performTextReplacement(value)
         rule.waitForIdle()
+        // A field the harness names by position is a field it cannot name: this one is the nth node that matches a
+        // label, and on a page that repeats a row the nth is only the right one by luck. So the write is read back
+        // and the record says what the box held. A page that tags its rows is typed into by tag and never here.
+        val readBack = runCatching {
+            rule.onAllNodes(m)[index].fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+        }.getOrNull() ?: "<no text>"
+        if (readBack != value) {
+            k.failures += "FIELD " + label + "[" + index + "]: typed " + value + " and the field reads " + readBack +
+                " - this row is named by position because its page tags no field_<id> for it"
+        }
     }
 
     /**
@@ -4186,6 +4237,24 @@ class PageArtifactTest {
         }
         rule.onAllNodes(tag)[0].performTextReplacement(value)
         rule.waitForIdle()
+    }
+
+    /**
+     * What the field actually holds, read back from the node rather than from the value the case sent.
+     *
+     * A literal in this file is not a measurement: "from=1500" was written into the record while the page held
+     * whatever it opened with, so a reader could not tell a case that moved a field from one that typed into the
+     * wrong one. The record prints this, and so does the sentence a failed input change leaves.
+     */
+    private fun fieldText(id: String): String {
+        val tag = hasTestTag("field_" + id)
+        // Scrolled to first: a field below the fold is not composed, and reading an uncomposed field would report
+        // "<absent>" for a page that has it, which is the same lie in the other direction.
+        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(tag) }
+        rule.waitUntil(20000) { rule.onAllNodes(tag).fetchSemanticsNodes().isNotEmpty() }
+        val nodes = rule.onAllNodes(tag).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return "<absent>"
+        return nodes[0].config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: "<no text>"
     }
 
     /**
