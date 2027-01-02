@@ -447,6 +447,16 @@ class FrameAnalysisViewModel @Inject constructor(
     val settingsReviewRemaining: LiveData<List<String>> get() = _settingsReviewRemaining
 
     /**
+     * Whether the reopened record carried a settings block at all (FrameSettingsCodec.Decoded.hadBlock).
+     *
+     * A record with no block is not a record with an empty one: it predates the block, so every setting the verdict
+     * depends on stands at the app default, and the page has to say that rather than the same sentence it uses for a
+     * record whose settings were read back.
+     */
+    private val _settingsHadBlock = MutableLiveData(false)
+    val settingsHadBlock: LiveData<Boolean> get() = _settingsHadBlock
+
+    /**
      * The engineer confirms one setting the record does not state, at the value now in use. This does not invent a
      * value and it is not a verdict: [verdictTrusted] stays false because the result on screen was computed before
      * the confirmation, and it stays false while any other blocking key is still unconfirmed.
@@ -1275,6 +1285,7 @@ class FrameAnalysisViewModel @Inject constructor(
                     _settingsReview.value = if (decoded.needsReview) decoded else null
                     _confirmedSettingKeys.value = emptySet()
                     _settingsReviewRemaining.value = if (decoded.needsReview) decoded.blocking else emptyList()
+                    _settingsHadBlock.value = decoded.hadBlock
                     _verdictTrusted.value = !decoded.blocksVerdict
                     _steelFy.value = steelFy
                     _result.value = null
