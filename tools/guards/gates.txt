@@ -48,3 +48,15 @@ tools/guards/test_entry_points_case.py
 # directions, including the one that bit twice: a page the matrix runs with no contract line, which fails at run
 # time with exit 6 and until now had nothing running the test that would have caught it before the run.
 tools/ci/test_page_contract_not_run_case.py
+tools/guards/test_patch_base_matches_tree_case.py
+
+# Two rows sat open for a month on one defect: a run that reads green without doing the work. A pull request
+# touching only markdown fired no workflow at all, so its head carried no checks and no gate; and a job that
+# completed as skipped was not read as a failure, so a run of five greens and one skip read as green. Both are
+# fixed in android.yml now, and neither fix is visible on a checks list - a paths-ignore entry and a missing line
+# in a shell loop look like nothing at all - so the shape is guarded: the guard fails if the pull_request trigger
+# regains a path filter, if the gate stops needing or stops reading a job, or if it accepts a skipped one. It was
+# checked against the two real defects and not only against fixtures: it fails on 7ac95cd075 (which added the
+# docs paths-ignore) and on 986f0c9760^ (before the cancelled-run judgement).
+tools/guards/ci_gate_measures_every_head.py
+tools/guards/test_ci_gate_measures_every_head_case.py
