@@ -727,10 +727,7 @@ fun FootingScreen(
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
                                 Spacer(Modifier.height(8.dp))
                                 AppText(
-                                    "Method: unified combined-footing design — centroid-balanced soil pressure, " +
-                                        "longitudinal and transverse bending, one-way and punching shear. " +
-                                        "ECP 203 uses the dedicated combined-footing engine; " +
-                                        "ACI 318 / SBC 304 route through the shared footing design interface.",
+                                    stringResource(R.string.footing_combined_method),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -775,13 +772,17 @@ fun FootingScreen(
                     // Bar bending schedule PRELIMINARY: cut lengths per SBC 304 tables on the drawing.
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AppText(
-                            if (res.isCombined)
-                                "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (" +
-                                    (if (selectedCode == DesignCode.ECP) "bend per ECP 203 Table 4-7; " else "bend source: -; ") +
-                                    "the 12 phi tail is this app's detailing convention, not a clause). No bend arc, no lap, no cut-off. Not for fabrication."
-                            else
-                                "Bar bending schedule: PRELIMINARY. " + com.civileg.app.domain.calculations.detailing.HookGeometry.LEG_NOTE + ". " +
-                                    (if (selectedCode == DesignCode.SBC) "Lap lengths are the SBC 304-CR tables." else "Lap source: -.") + " Not for fabrication.",
+                            stringResource(R.string.footing_bbs_status) + " " + (
+                                if (res.isCombined)
+                                    stringResource(R.string.footing_bbs_combined_head) +
+                                        stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_bbs_bend_ecp else R.string.footing_bbs_bend_none) +
+                                        stringResource(R.string.footing_bbs_combined_tail) + " " +
+                                        stringResource(R.string.footing_bbs_not_for_fabrication)
+                                else
+                                    com.civileg.app.domain.calculations.detailing.HookGeometry.LEG_NOTE + ". " +
+                                        stringResource(if (selectedCode == DesignCode.SBC) R.string.footing_bbs_lap_sbc else R.string.footing_bbs_lap_none) + " " +
+                                        stringResource(R.string.footing_bbs_not_for_fabrication)
+                                ),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
                         AppText(

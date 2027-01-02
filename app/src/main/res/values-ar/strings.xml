@@ -1471,6 +1471,15 @@
     <string name="footing_inputs">مدخلات الأساس</string>
     <string name="footing_calc_steps">خطوات حساب القاعدة</string>
     <string name="footing_service_load_basis_unknown" formatted="false">أساس حمل الخدمة غير معروف: هذه النتيجة لا تحمل حمل خدمة مُدخلاً Ps (محفوظة قبل وجود هذا الإدخال). التحمّل ومقاس المسطح غير معاد تصميمهما. أدخل Ps وأعد الحساب.</string>
+    <string name="footing_combined_method" formatted="false">الطريقة: تصميم موحّد للقاعدة المشتركة — ضغط تربة متوازن حول المركز، والانحناء الطولي والعرضي، والقص أحادي الاتجاه وقص الاختراق. يستخدم ECP 203 محرك القواعد المشتركة المخصص؛ ويمر ACI 318 / SBC 304 عبر واجهة تصميم القواعد المشتركة.</string>
+    <string name="footing_bbs_status" formatted="false">Bar bending schedule: PRELIMINARY.</string>
+    <string name="footing_bbs_combined_head" formatted="false">الحديد السفلي يمتد بطول القاعدة وعرضها ناقص الغطاء من الطرفين؛ والحديد العلوي يمتد بالطول نفسه زائد خطاف 90 درجة بذيل 12 phi (</string>
+    <string name="footing_bbs_bend_ecp" formatted="false">الثنية حسب ECP 203 جدول 4-7؛ </string>
+    <string name="footing_bbs_bend_none" formatted="false">مصدر الثنية: -؛ </string>
+    <string name="footing_bbs_combined_tail" formatted="false">ذيل 12 phi هو اصطلاح التفصيل في هذا التطبيق وليس بنداً). لا قوس ثنية ولا وصلة تراكب ولا قطع.</string>
+    <string name="footing_bbs_lap_sbc" formatted="false">أطوال التراكب من جداول SBC 304-CR.</string>
+    <string name="footing_bbs_lap_none" formatted="false">مصدر التراكب: -.</string>
+    <string name="footing_bbs_not_for_fabrication" formatted="false">غير صالح للتصنيع.</string>
     <string name="footing_bbs_title">جدول حصر حديد القاعدة</string>
     <string name="footing_boq_title">جدول كميات القاعدة</string>
     <string name="footing_allowable_pressure">ضغط التربة المسموح</string>
