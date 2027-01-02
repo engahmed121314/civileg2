@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.*
+import com.civileg.app.domain.calculations.EngineNoteArabic
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
@@ -131,7 +132,12 @@ class ECPFlatSlab : FlatSlabDesign {
     // MAIN ENTRY POINT
     // ══════════════════════════════════════════════════════════════
 
-    override fun design(input: FlatSlabInput): FlatSlabResult {
+    override fun design(input: FlatSlabInput): FlatSlabResult =
+        // The Arabic of every note this run writes is collected for this result and no other, and the collection ends
+        // however the build ends - a guard that throws must not leave this thread collecting.
+        EngineNoteArabic.collect { designGuarded(input) }
+
+    private fun designGuarded(input: FlatSlabInput): FlatSlabResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
@@ -843,6 +849,7 @@ class ECPFlatSlab : FlatSlabDesign {
             steelWeightPerPanel = steelWeight,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
+            noteArabic = EngineNoteArabic.snapshot(),
             safetyChecks = safetyChecks,
             calculationSteps = flatSlabCalculationSteps(
                 code = DesignCode.ECP,
