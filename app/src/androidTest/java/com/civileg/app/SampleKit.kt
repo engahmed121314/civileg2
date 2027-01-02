@@ -637,6 +637,30 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * list back to the first item after a design - so a single exists() at the moment of the tap sees neither, while
      * the dump's own walk composes both. This asks the page the way the dump does, and leaves it at the top.
      */
+    /**
+     * The text a tagged node prints, after walking the page to it.
+     *
+     * A read that only asks the composed tree is wrong on any page that scrolls: a row inside a LazyColumn below the
+     * form is not composed until the page reaches it, so such a read reports absent for exactly the rows it was
+     * written to find. [lookForTag] is the walk this suite already has - it starts at the top, moves the page until
+     * the tag is in the unmerged tree, and tells "not here" apart from "could not scroll" - so this is look, then
+     * read, and the read asks the same unmerged tree the walk asked, because a tag inside a merging parent is present
+     * and invisible to the merged one.
+     *
+     * Null means the row was not on the page after the walk, which is a fact about the page; an empty string would
+     * mean a row that is there and prints nothing, and the two are kept apart by the caller.
+     */
+    fun tagText(tag: String): String? {
+        if (lookForTag(tag) != TagLookup.FOUND) return null
+        return runCatching {
+            rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes()
+                .firstOrNull()
+                ?.config?.getOrNull(SemanticsProperties.Text)
+                ?.joinToString(" ") { it.text }
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
     fun lookForTag(tag: String): TagLookup {
         toTop()
         if (existsUnmerged(hasTestTag(tag))) return TagLookup.FOUND

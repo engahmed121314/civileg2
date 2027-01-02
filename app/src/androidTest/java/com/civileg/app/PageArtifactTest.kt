@@ -211,6 +211,7 @@ class PageArtifactTest {
             k.waitVisible(k.R_("stair_drawing_title"))
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            val taggedAfter = s.changeMustMoveTags.associateWith { k.tagText(it) }
             k.write("06-input-change.txt",
                 "field=span\nfrom=4.0\nto=5.0\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
@@ -961,6 +962,9 @@ class PageArtifactTest {
             scrollStartPanel(k, toEnd = false)
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
+            // Read before the change, by walking the page to each tag: a row below the fold is not composed until the
+            // page reaches it, so a read that does not look first reports absent for the rows it was written to find.
+            val taggedBefore = s.changeMustMoveTags.associateWith { k.tagText(it) }
             val before = k.screenTexts()
             k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
             val responded = k.textChanged(before, 60000)
@@ -2552,6 +2556,16 @@ class PageArtifactTest {
          */
         val changeMustMoveText: List<String> = emptyList(),
         /**
+         * Rows named by a key the page promises, read from the tree rather than from the dump's sentences.
+         *
+         * The other two lists name a row by the words it prints, and the shared row component translates those words
+         * before drawing them: a label handed over in English does not exist on an Arabic page. That is how the shear
+         * wall's four declared rows read "absent" both before and after a change that moved them - a false absence,
+         * which is worse than a false presence, because it sends a lane looking for a defect that is not there. A tag
+         * on the row's value (DesignResultRow's `testTag`) is a fact the page states; a sentence is a fact about today.
+         */
+        val changeMustMoveTags: List<String> = emptyList(),
+        /**
          * Rows the page must GAIN when the input changes, named by string resource.
          *
          * A check that only runs above a threshold has no row before and one after - the pile cap's punching and beam
@@ -3551,7 +3565,7 @@ class PageArtifactTest {
             // 1200 -> 1500 widens the opening in the same wall: the clear span grows and the lintel depth does not, so
             // the span/depth ratio the page prints has to move. It is the row that cannot stay put under this change,
             // and it is a string resource, so the case can name it and the run can record which way it went.
-            changeMustMove = listOf(com.civileg.app.R.string.wo_span_depth),
+            changeMustMoveTags = listOf("row_wo_span_depth"),
             // The results section and the two rows this recipe's design always prints. The fixture is built to
             // produce a lintel - a 1800 mm opening in a 3000 mm wall leaves 300 mm of depth, which is the design
             // this page exists for - so both `res.lintel?.let` rows are reached. Not declared: wo_stirrups, which
@@ -4092,8 +4106,11 @@ class PageArtifactTest {
                 s.changeMustMoveText
             for (label in namedRows) {
                 rowsNamed++
-                val was = valueUnder(beforeDump, label)
-                val now = valueUnder(after, label)
+                // The page translates a row's label before drawing it (DesignResultRow -> AdvancedLocale.loc), so a
+                // label given here in English is not the sentence on an Arabic page. Both forms are tried, and the
+                // answer is the one the page actually printed.
+                val was = valueUnderEitherLanguage(beforeDump, label)
+                val now = valueUnderEitherLanguage(after, label)
                 val state = when {
                     was == null || now == null -> "absent"
                     was != now -> "moved"
@@ -4127,7 +4144,26 @@ class PageArtifactTest {
                         (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
                 }
             }
-            if (namedRows.isEmpty() && s.changeRowsNoneWhy == null) {
+            for (tag in s.changeMustMoveTags) {
+                rowsNamed++
+                val was = taggedBefore[tag]
+                val now = taggedAfter[tag]
+                val state = when {
+                    was == null || now == null -> "absent"
+                    was != now -> "moved"
+                    else -> "unchanged"
+                }
+                rowLines.add("row " + tag + ": " + state + " (before=" + (was ?: "<no node with this tag>") +
+                    ", after=" + (now ?: "<no node with this tag>") + ")")
+                if (state != "moved") {
+                    k.failures += "INPUT CHANGE: the row tagged '" + tag + "' " + state + " when " + field +
+                        " went " + s.changeFrom + " -> " + s.changeTo + " (before=" +
+                        (was ?: "<no node with this tag>") + ", after=" + (now ?: "<no node with this tag>") + ")" +
+                        if (state == "absent") " - a tag the page does not draw is a page that stopped promising the" +
+                            " row, and a tag it draws with no text is a row that prints nothing" else ""
+                }
+            }
+            if (namedRows.isEmpty() && s.changeMustMoveTags.isEmpty() && s.changeRowsNoneWhy == null) {
                 k.failures += "INPUT CHANGE: " + id + " names no row that must move and gives no reason, so its " +
                     "pair would pass on any line changing at all: name the rows in changeMustMove, or say in " +
                     "changeRowsNoneWhy why this page has none"
@@ -4159,6 +4195,19 @@ class PageArtifactTest {
      * reported apart.
      */
     private fun valueUnder(dump: String, label: String): String? = PageDumpRows.rowValue(dump, label)
+
+    /**
+     * The value beside [label], trying the label as given and the form the page draws it in.
+     *
+     * The shared row component passes every label through AdvancedLocale.loc before drawing it, so an English label
+     * that has an Arabic translation is printed in Arabic and never appears in the dump as the English sentence a case
+     * named. The shear wall's four rows were declared that way and every one read "absent" on a run where the design
+     * moved them - the harness reporting its own search text as a page defect.
+     */
+    private fun valueUnderEitherLanguage(dump: String, label: String): String? =
+        valueUnder(dump, label) ?: runCatching {
+            com.civileg.app.ui.compose.screens.AdvancedLocale.loc(label)
+        }.getOrNull()?.takeIf { it != label }?.let { valueUnder(dump, it) }
 
     /** The page's design control, whether it is a string resource or a literal label. */
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
